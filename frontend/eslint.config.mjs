@@ -12,7 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "public/**",
   ]),
+  // 3D code changes objects every frame on purpose.
+  { files: ["three/**"], rules: { "react-hooks/immutability": "off", "react-hooks/refs": "off", "react-hooks/purity": "off" } },
 ]);
 
 export default eslintConfig;

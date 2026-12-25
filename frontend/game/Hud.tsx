@@ -1,0 +1,122 @@
+"use client";
+import { MOVES, POSES, RIDE, STATIONS } from "@/core/config";
+import type { Game, Item } from "@/core/engine";
+import { LEGS, progressOf, speedOf } from "@/core/engine";
+import { WHO_NAME, type Who } from "@/core/lines";
+import { SplitFlap } from "@/components/SplitFlap";
+
+export type Talk = { who: Who; text: string } | null;
+export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean } | null;
+/** A plain copy of what the screen needs, taken ten times a second. */
+export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number }; inFrame: boolean };
+
+export function snap(g: Game): Snap {
+  const t = g.task;
+  const task = t.kind === "reps" ? { title: MOVES[t.move].name, hint: MOVES[t.move].hint, done: t.done, target: t.target, kind: "reps", left: 0, rush: false, fill: 0 }
+    : t.kind === "pose" ? { title: POSES[t.pose].name, hint: POSES[t.pose].hint, done: 0, target: 1, kind: "pose", left: Math.ceil(t.leftMs / 1000), rush: t.rush, fill: t.heldMs / t.needMs }
+    : { title: "Hold the squat", hint: "Stay low for bonus money. Stand up any time.", done: Math.floor(t.heldMs / 1000), target: t.needMs / 1000, kind: "hold", left: 0, rush: false, fill: t.heldMs / t.needMs };
+  const total = { warmup: RIDE.warmupSeconds, countdown: RIDE.countdownSeconds, station: RIDE.stationSeconds, chai: RIDE.chai.seconds, cooldown: RIDE.cooldownSeconds }[g.phase as "warmup"] ?? 0;
+  return { phase: g.phase, left: Math.max(0, Math.ceil(total - g.phaseMs / 1000)), leg: g.leg, progress: Math.min(1, progressOf(g)), speed: speedOf(g), wallet: Math.floor(g.wallet), broke: g.brokeMs === null ? null : Math.ceil(g.brokeMs / 1000), combo: g.combo, express: Math.ceil(g.expressMs / 1000), task, inFrame: g.inFrame };
+}
+
+const MAX = RIDE.minSpeed + RIDE.maxPush + RIDE.express.speed;
+function Speedo({ speed }: { speed: number }) {
+  const f = Math.min(1, speed / MAX), n = 31;
+  return (
+    <div className="relative h-28 w-52 max-md:h-20 max-md:w-36" role="img" aria-label={`Train speed ${Math.round(speed * 40)} kilometres an hour`}>
+      <svg viewBox="0 0 208 112" className="absolute inset-0 size-full" aria-hidden>
+        {Array.from({ length: n }, (_, i) => { const q = i / (n - 1), a = Math.PI * (1 - q), c = Math.cos(a), s = Math.sin(a), on = q <= f, r = on ? 72 : 78; return <line key={i} x1={104 + c * r} y1={104 - s * r} x2={104 + c * 96} y2={104 - s * 96} stroke={on ? (q > 0.6 ? "#ee6c4d" : "#ffc61a") : "#fbf4e6"} strokeOpacity={on ? 1 : 0.4} strokeWidth={on ? 5 : 3} strokeLinecap="round" />; })}
+      </svg>
+      <p className="khand absolute inset-x-0 bottom-0 text-center text-5xl font-bold tabular-nums max-md:text-3xl">{Math.round(speed * 40)}<span className="ml-1 text-xl">km/h</span></p>
+    </div>
+  );
+}
+
+function Route({ s }: { s: Snap }) {
+  return (
+    <div className="board relative w-full max-w-3xl px-9 pb-3 pt-3 max-md:px-6">
+      <div className="relative mx-3 h-3 rounded-full bg-black/20">
+        <div className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-mauve transition-transform duration-200 ease-linear" style={{ transform: `scaleX(${s.progress})` }} />
+        {STATIONS.map((st, i) => <span key={st.name} className={`absolute top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-[#111] ${i <= s.leg ? "bg-mauve" : "bg-white"}`} style={{ left: `${(i / LEGS) * 100}%` }} />)}
+        <svg aria-hidden viewBox="0 0 40 28" className="absolute -top-2.5 h-8 w-11 -translate-x-1/2 transition-[left] duration-200 ease-linear" style={{ left: `${s.progress * 100}%` }}><rect x="1" y="2" width="38" height="22" rx="7" fill="#111" /><rect x="6" y="7" width="7" height="7" rx="1.500" fill="#ffc61a" /><rect x="16" y="7" width="7" height="7" rx="1.500" fill="#ffc61a" /><path d="M27 7h6q3 0 3 7h-9z" fill="#ffc61a" /></svg>
+      </div>
+      <div className="relative mt-3 h-5">{STATIONS.map((st, i) => <span key={st.name} className={`khand absolute -translate-x-1/2 text-lg font-bold max-md:text-sm ${i === s.leg || i === s.leg + 1 ? "" : "max-md:hidden"}`} style={{ left: `calc(${(i / LEGS) * 100}% + ${12 - (i / LEGS) * 24}px)` }}>{st.name}</span>)}</div>
+    </div>
+  );
+}
+
+export function Hud({ s, pays, onBuy, onPause, onSkip, sample }: { s: Snap; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onPause: () => void; onSkip: () => void; sample: boolean }) {
+  const riding = s.phase === "ride", shop = riding || s.phase === "station", story = s.phase === "argue" || s.phase === "question";
+  const showTask = riding || s.phase === "warmup" || s.phase === "argue";
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 text-cream md:p-5 [text-shadow:0_2px_10px_rgba(8,28,32,.85)]">
+      <div className="flex items-start justify-between gap-3 max-md:flex-wrap">
+        <div className={`rounded-xl px-4 py-2 [text-shadow:none] ${s.broke !== null ? "bg-stop text-white" : "bg-paper text-ink"}`} role="status" aria-label={`Wallet ${s.wallet} rupees`}>
+          <p className="khand text-6xl font-bold tabular-nums max-md:text-4xl">₹{s.wallet}</p>
+          <p className="khand text-lg font-bold">{s.broke !== null ? `Pay up in ${s.broke}` : "for your fare"}</p>
+        </div>
+        <div className="flex min-w-0 flex-1 justify-center [text-shadow:none] max-md:order-last max-md:basis-full"><Route s={s} /></div>
+        <div className="pointer-events-auto flex gap-2 [text-shadow:none]"><button className="btn btn-paper" onClick={onPause}>Pause</button></div>
+      </div>
+
+      <div className="flex flex-1 flex-col items-center justify-start pt-3 text-center">
+        {sample && <p className="khand mb-2 rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white [text-shadow:none] max-md:text-base">Sample ride, no real workout</p>}
+        {s.phase === "warmup" && <p className="khand text-3xl font-bold">Warm up, {s.left} s</p>}
+        {showTask && s.task.rush && <p className="khand pop w-fit rounded-md bg-coral px-6 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-2xl">Dhakka! Hold for ₹{RIDE.rush.pay}</p>}
+        {s.phase === "countdown" && <div className="-mt-1"><p className="khand text-4xl font-bold">{s.task.title}, next stop {STATIONS[Math.min(LEGS, s.leg + 1)].name}</p><p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
+        {s.phase === "station" && <div className="mt-[4vh] max-w-2xl">
+          <p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">{STATIONS[s.leg].hi} {STATIONS[s.leg].name}</p>
+          <p className="mt-4 text-2xl font-bold">Breathe. Leaving in {s.left}. To shop from there, hold one hand up: left for chai, right for express.</p>
+        </div>}
+        {s.phase === "chai" && <div className="mt-[8vh]"><p className="khand text-6xl font-bold">Chai break, {s.left} s</p><p className="text-2xl font-semibold">Fare is on hold. Shake it out.</p></div>}
+        {s.phase === "cooldown" && <div><p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">बोरिवली Borivali</p><p className="mt-3 text-2xl font-bold">You made it. Walk slowly and stretch, {s.left} s</p></div>}
+        <div aria-hidden className="relative h-0 w-full">{pays.map((p) => <span key={p.id} className={`khand floatpay absolute left-1/2 top-24 ml-[clamp(70px,13vw,210px)] text-6xl font-bold ${p.good ? "text-signal" : "text-[#ffb3a5]"}`}>{p.text}</span>)}</div>
+      </div>
+
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0 max-w-[23rem] max-md:max-w-[11.5rem]">
+          {showTask && <div key={s.task.title + s.task.rush} className="pop mb-3">
+            <h2 className="khand text-6xl font-bold max-md:text-3xl">{s.task.title}</h2>
+            <p className="mt-1 text-2xl font-semibold leading-tight max-md:text-base">{s.task.hint}</p>
+          </div>}
+          {showTask && s.task.kind !== "pose" && <><SplitFlap value={s.task.done} label={s.task.title} className="text-[7.5rem] max-md:text-5xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">of {s.task.target}{s.task.kind === "hold" ? " seconds" : ""}{s.combo >= RIDE.comboForBoost && riding ? `, combo ${s.combo}` : ""}</p></>}
+          {riding && s.task.kind === "pose" && <><SplitFlap value={s.task.left} label="Seconds left" className="text-[8.5rem] max-md:text-6xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">seconds to fit in</p></>}
+        </div>
+        <div className="flex flex-col items-end gap-3">
+          {!story && s.phase !== "cooldown" && s.phase !== "warmup" && <Speedo speed={s.speed} />}
+          <div className="pointer-events-auto flex flex-wrap justify-end gap-3 [text-shadow:none]">
+            {(s.phase === "warmup" || s.phase === "cooldown" || s.phase === "station" || s.phase === "chai") && <button className="btn btn-paper" onClick={onSkip}>{s.phase === "cooldown" ? "Finish" : "Go now"}</button>}
+            {shop && <><button className="btn btn-teal max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.chai.price} onClick={() => onBuy("chai")}>₹{RIDE.chai.price} Chai</button><button className="btn btn-go max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.express.price || s.express > 0} onClick={() => onBuy("express")}>{s.express > 0 ? `Express ${s.express}` : `₹${RIDE.express.price} Express`}</button></>}
+          </div>
+        </div>
+      </div>
+      {!s.inFrame && !sample && <div className="absolute inset-0 grid place-items-center bg-ink/70 text-center"><p className="khand max-w-xl text-6xl font-bold">Step back into the picture<span className="mt-3 block text-3xl">Everything is on hold until we see you</span></p></div>}
+    </div>
+  );
+}
+
+export function Bubble({ talk }: { talk: Talk }) {
+  if (!talk) return null;
+  const left = talk.who === "aunty";
+  return (
+    <div aria-live="polite" className={`pointer-events-none absolute top-[27%] z-20 w-[min(23rem,72vw)] max-md:top-[36%] ${left ? "left-3 md:left-[3%]" : "right-3 md:right-[3%]"}`}>
+      <div key={talk.text} className="bubble pop p-4"><p className="khand text-xl font-bold text-mauve">{WHO_NAME[talk.who]}</p><p className="mt-1 text-2xl font-bold leading-tight max-md:text-xl">{talk.text}</p></div>
+    </div>
+  );
+}
+
+export function ArguePanel({ story, who, level, onPick, onDone }: { story: NonNullable<Story>; who: Who; level: number; onPick: (t: string) => void; onDone: () => void }) {
+  return (
+    <div className="absolute inset-x-3 bottom-3 z-30 mx-auto max-w-2xl rounded-2xl border-3 border-ink bg-paper p-5 text-ink md:bottom-5">
+      {story.trust !== null && <div className="mb-4"><div className="khand flex justify-between text-xl font-bold"><span>Aunty Trust Meter</span><span>{Math.round(story.trust * 100)}%</span></div><div className="mt-1 h-4 overflow-hidden rounded-full border-2 border-ink bg-white"><div className="h-full w-full origin-left bg-coral transition-transform duration-500" style={{ transform: `scaleX(${story.trust})` }} /></div></div>}
+      {story.stage === "speaking" && <p className="khand text-3xl font-bold">Listen first. The mic is off.</p>}
+      {story.stage === "thinking" && <><p className="khand text-3xl font-bold">{WHO_NAME[who]} is thinking. Stand up and breathe.</p>{story.heard && <p className="mt-2 text-xl">You said: “{story.heard}”</p>}</>}
+      {story.stage === "listening" && (story.mic
+        ? <div className="flex items-center gap-5"><span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-stop" style={{ boxShadow: `0 0 0 ${4 + level * 22}px rgba(197,48,31,.25)` }}><svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span><div className="flex-1"><p className="khand text-3xl font-bold">Mic is on. Say it out loud!</p><p>Sent to Sarvam through our server, not stored by us.</p></div><button className="btn btn-paper" onClick={onDone}>Done</button></div>
+        : <form onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("reply"); if (typeof v === "string" && v.trim()) onPick(v.trim()); }}>
+            <div className="grid gap-2">{story.options.map((o) => <button type="button" key={o} className="min-h-12 rounded-lg border-3 border-ink px-4 py-2 text-left text-lg font-bold hover:bg-signal" onClick={() => onPick(o)}>{o}</button>)}</div>
+            <div className="mt-3 flex gap-2"><label className="sr-only" htmlFor="reply">Or type your own reply</label><input id="reply" name="reply" maxLength={200} autoComplete="off" placeholder="Or type your own" className="min-h-12 min-w-0 flex-1 rounded-lg border-3 border-ink bg-white px-4 text-lg" /><button className="btn btn-go !min-h-12 !text-xl">Say it</button></div>
+          </form>)}
+    </div>
+  );
+}

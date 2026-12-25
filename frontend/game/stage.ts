@@ -1,0 +1,63 @@
+// The 2D layer over the 3D train: the player's cut-out and the chalk outline to fill.
+import type { Shape, Joint } from "@/core/body";
+import type { PoseTracker } from "./pose";
+
+const YELLOW = "#ffc61a", GREEN = "#7df0c0";
+const LIMBS: [string, Joint, Joint, number][] = [
+  ["legs", "lHip", "lKne", 0.17], ["legs", "lKne", "lAnk", 0.13], ["legs", "rHip", "rKne", 0.17], ["legs", "rKne", "rAnk", 0.13],
+  ["armLu", "lSho", "lElb", 0.115], ["armLf", "lElb", "lWri", 0.095], ["armRu", "rSho", "rElb", 0.115], ["armRf", "rElb", "rWri", 0.095],
+];
+
+export class Stage {
+  private person = document.createElement("canvas"); private line = document.createElement("canvas"); private tint = document.createElement("canvas");
+  constructor(private el: HTMLCanvasElement) {}
+
+  begin() {
+    const dpr = 1, w = Math.round(this.el.clientWidth * dpr), h = Math.round(this.el.clientHeight * dpr);
+    if (this.el.width !== w || this.el.height !== h) { this.el.width = w; this.el.height = h; }
+    this.el.getContext("2d")!.clearRect(0, 0, w, h);
+  }
+  /** Image units to pixels: the camera picture fills the height, centred. */
+  private map(aspect: number) { const H = this.el.height; return { k: H, x: (this.el.width - aspect * H) / 2 }; }
+
+  player(t: PoseTracker, cutout: boolean) {
+    const c = this.el.getContext("2d")!, { k, x } = this.map(t.aspect), w = Math.round(t.aspect * k);
+    if (t.video.readyState < 2) return;
+    if (!cutout || !t.hasMask) {
+      c.save(); c.globalAlpha = 0.92; c.translate(x + w, 0); c.scale(-1, 1); c.drawImage(t.video, 0, 0, w, k); c.restore(); return;
+    }
+    const W = Math.round(t.aspect * 720), H = 720;
+    for (const e of [this.person, this.tint]) if (e.width !== W) { e.width = W; e.height = H; }
+    const p = this.person.getContext("2d")!, q = this.tint.getContext("2d")!;
+    p.save(); p.clearRect(0, 0, W, H); p.translate(W, 0); p.scale(-1, 1); p.filter = "blur(1.5px)"; p.drawImage(t.mask, 0, 0, W, H); p.filter = "none"; p.globalCompositeOperation = "source-in"; p.drawImage(t.video, 0, 0, W, H); p.restore();
+    // a paper-sticker edge so the player reads clearly against the busy train
+    q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, W, H); q.drawImage(this.person, 0, 0); q.globalCompositeOperation = "source-in"; q.fillStyle = "#fbf4e6"; q.fillRect(0, 0, W, H);
+    const o = k * 0.006;
+    for (let i = 0; i < 8; i++) c.drawImage(this.tint, x + Math.cos((i * Math.PI) / 4) * o, Math.sin((i * Math.PI) / 4) * o, w, k);
+    c.drawImage(this.person, x, 0, w, k);
+  }
+
+  outline(s: Shape, aspect: number, opts: { ok: Record<string, boolean>; fill: number; dim?: boolean }) {
+    const c = this.el.getContext("2d")!, { k, x } = this.map(aspect), L = this.line;
+    if (L.width !== this.el.width || L.height !== this.el.height) { L.width = this.el.width; L.height = this.el.height; }
+    const g = L.getContext("2d")!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, L.width, L.height);
+    const X = (v: number) => x + v * k, Y = (v: number) => v * k;
+    const tor = Math.abs(s.lHip.y - s.lSho.y) * k, edge = Math.max(5, k * 0.011);
+    g.lineCap = "round"; g.lineJoin = "round";
+    const col = (name: string) => (opts.ok[name === "legs" || name === "torso" ? "hips" : name] ? GREEN : YELLOW);
+    const paint = (grow: number, solid?: string) => {
+      const set = (n: string) => { g.strokeStyle = g.fillStyle = solid ?? col(n); };
+      for (const [n, a, b, w] of LIMBS) { set(n); g.lineWidth = tor * w * 2 + grow; g.beginPath(); g.moveTo(X(s[a].x), Y(s[a].y)); g.lineTo(X(s[b].x), Y(s[b].y)); g.stroke(); }
+      set("torso"); g.lineWidth = tor * 0.26 + grow;
+      g.beginPath(); g.moveTo(X(s.lSho.x), Y(s.lSho.y)); g.lineTo(X(s.rSho.x), Y(s.rSho.y)); g.lineTo(X(s.rHip.x), Y(s.rHip.y)); g.lineTo(X(s.lHip.x), Y(s.lHip.y)); g.closePath(); g.stroke(); g.fill();
+      const headR = (s.lSho.y - s.nose.y) * k * 0.72; g.beginPath(); g.ellipse(X(s.nose.x), Y(s.nose.y) - headR * 0.12, headR * 0.86 + grow / 2, headR * 1.12 + grow / 2, 0, 0, 7); g.fill();
+    };
+    paint(edge * 2.9, "#10262b"); paint(edge * 2); g.globalCompositeOperation = "destination-out"; paint(0, "#000");
+    c.save(); c.globalAlpha = opts.dim ? 0.45 : 1; c.drawImage(L, 0, 0); c.restore();
+    if (opts.fill > 0) { // the shape fills from the feet up while the pose is held
+      g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, L.width, L.height); paint(0, GREEN);
+      const top = Y(s.nose.y) - tor * 0.5, bottom = Y(Math.max(s.lAnk.y, s.rAnk.y)) + tor * 0.15, y = bottom - (bottom - top) * Math.min(1, opts.fill);
+      c.save(); c.globalAlpha = 0.5; c.beginPath(); c.rect(0, y, L.width, L.height); c.clip(); c.drawImage(L, 0, 0); c.restore();
+    }
+  }
+}
