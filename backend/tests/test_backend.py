@@ -1,0 +1,100 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+import main  # noqa: E402
+import sarvam  # noqa: E402
+from rules import RateLimiter, is_contradiction, pain_level, verdict_from  # noqa: E402
+
+
+@pytest.fixture
+def client(monkeypatch):
+    for name in ("talk_limit", "line_limit", "status_limit"):
+        monkeypatch.setattr(main, name, RateLimiter(1000))
+    monkeypatch.setenv("SARVAM_API_KEY", "")
+    return TestClient(main.app)
+
+
+@pytest.mark.parametrize("text,level", [
+    ("Mera pair dukh raha hai", "possible"),
+    ("मेरे घुटने में दर्द है", "possible"),
+    ("I feel dizzy", "possible"),
+    ("chest pain ho raha hai", "urgent"),
+    ("I have a pain in my chest", "urgent"),
+    ("सीने में दर्द है", "urgent"),
+    ("saans nahi aa rahi", "urgent"),
+    ("I can't breathe", "urgent"),
+    ("Aunty main subah se khada hoon", "none"),
+    ("Seat meri hai", "none"),
+])
+def test_pain(text, level):
+    assert pain_level(text) == level
+
+
+def test_verdict_needs_confidence():
+    assert verdict_from({"choice": "rejected", "probabilities": {"convinced": .3, "unsure": .3, "rejected": .4}})[0] == "unsure"
+    assert verdict_from({"choice": "convinced", "probabilities": {"convinced": .8, "unsure": .1, "rejected": .1}}) == ("convinced", pytest.approx(.85))
+    assert verdict_from({}) == ("unsure", 0)
+
+
+def test_only_confident_contradiction_counts():
+    assert is_contradiction({"choice": "contradiction", "probabilities": {"contradiction": .9}})
+    assert not is_contradiction({"choice": "contradiction", "probabilities": {"contradiction": .6}})
+    assert not is_contradiction({"choice": "unclear", "probabilities": {"contradiction": .1}})
+
+
+def test_rate_limit_resets():
+    r = RateLimiter(2, 60)
+    assert [r.allow("a", 0), r.allow("a", 1), r.allow("a", 2), r.allow("b", 2), r.allow("a", 61)] == [True, True, False, True, True]
+
+
+def test_pain_stops_everything_before_any_ai_call(client, monkeypatch):
+    async def boom(*_a, **_k):
+        raise AssertionError("no AI call may run after a pain report")
+    monkeypatch.setattr(sarvam, "decide", boom)
+    monkeypatch.setattr(sarvam, "write_json", boom)
+    for path in ("/api/argue", "/api/question"):
+        assert client.post(path, data={"text": "chest pain"}).json() == {"heard": "chest pain", "pain": "urgent"}
+
+
+def test_argue_and_question_flow(client, monkeypatch):
+    seen = {}
+
+    async def decide(state, questions):
+        seen["state"] = state
+        return {"pain": {"noul": .01}, "verdict": {"choice": "convinced", "probabilities": {"convinced": .9}},
+                "match": {"choice": "contradiction", "probabilities": {"contradiction": .93}}}
+
+    async def write(system, payload, name, properties):
+        seen["payload"] = payload
+        return {"text": "Theek hai, baitho.", "speech": "ठीक है, बैठो।", "topic": "boarding_station", "claim": "Dadar"}
+
+    async def speak(text, who):
+        return b"mp3"
+    monkeypatch.setattr(sarvam, "decide", decide)
+    monkeypatch.setattr(sarvam, "write_json", write)
+    monkeypatch.setattr(sarvam, "speak", speak)
+    r = client.post("/api/argue", data={"text": "Subah se khada hoon"}).json()
+    assert r["verdict"] == "convinced" and r["reply"] == {"text": "Theek hai, baitho.", "audio": "bXAz"}
+    r = client.post("/api/question", data={"text": "Dadar se", "claims": json.dumps([{"topic": "boarding_station", "claim": "Andheri"}])}).json()
+    assert r["result"] == "contradiction" and seen["state"]["earlier_claims"][0]["claim"] == "Andheri"
+
+
+def test_no_key_is_a_clean_error(client):
+    r = client.post("/api/argue", data={"text": "please aunty"})
+    assert r.status_code == 502 and "KEY" not in r.text
+
+
+def test_limits(client):
+    assert client.get("/api/line/nope").status_code == 404
+    assert client.post("/api/argue", files={"audio": ("a.webm", b"0" * 1_600_000, "audio/webm")}).status_code == 413
+
+
+def test_frontend_lines_match():
+    root = Path(__file__).parents[2]
+    front = json.loads((root / "frontend" / "core" / "lines.json").read_text(encoding="utf-8"))
+    assert front == main.LINES
