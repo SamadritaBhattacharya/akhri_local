@@ -20,7 +20,7 @@ Akhri Local is a workout game for the Sarvam Year-End Hackathon, "Hit the Gym" t
 
 - `frontend/`: Next.js (App Router) + TypeScript + Tailwind + Three.js (React Three Fiber) + GSAP
 - `backend/`: Python FastAPI. In development, Next.js forwards `/api/*` to it.
-- Hosting: one Render service (`Dockerfile`, `render.yaml`). Python serves the built pages and the API.
+- Hosting: one Render service (`Dockerfile`, `render.yaml`). Python serves the built pages and the API. `docker compose up --build` runs the same image locally on port 10000.
 - MediaPipe Pose Landmarker, in the browser, inside a Web Worker
 - Web Audio API for grunt loudness, `MediaRecorder` for voice clips
 - `localStorage` for progress, wrapped in try/catch

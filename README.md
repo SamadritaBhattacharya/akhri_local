@@ -46,6 +46,16 @@ npm run dev
 
 Open http://localhost:3000. To check your key, open http://localhost:3000/status and press **Test all four**.
 
+### Or with Docker
+
+Put `SARVAM_API_KEY` in `.env`, then run:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:10000. This runs the same `Dockerfile` that Render uses, so it is a good check before a deploy. Render itself does not read `docker-compose.yml`.
+
 ## Which Sarvam product does what
 
 | Product | Model | Job in the game | Code |

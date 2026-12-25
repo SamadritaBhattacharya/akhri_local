@@ -1,0 +1,20 @@
+# The whole game in one command: docker compose up --build
+# Then open http://localhost:10000
+# Render does not read this file. It builds the same Dockerfile, using render.yaml.
+services:
+  akhri-local:
+    build: .
+    ports:
+      - "10000:10000"
+    environment:
+      PORT: "10000"
+    env_file: # your SARVAM_API_KEY, read when it starts and never copied into the image
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:10000/api/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
