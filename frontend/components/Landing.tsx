@@ -87,7 +87,7 @@ export default function Landing() {
               <span className="rise block">The last train</span>
               <span className="rise block text-signal" style={{ animationDelay: ".12s" }}>runs on your sweat</span>
             </h1>
-            <p className="rise mt-6 max-w-lg text-xl leading-snug md:text-2xl" style={{ animationDelay: ".24s" }}>A workout game for your camera and your voice. Reps earn the fare. Run out of money and you walk home.</p>
+            <p className="rise mt-6 max-w-lg rounded-xl bg-ink/75 px-4 py-3 text-xl leading-snug md:text-2xl" style={{ animationDelay: ".24s" }}>A workout game for your camera and your voice. Reps earn the fare. Run out of money and you walk home.</p>
           </div>
           <div className="rise pointer-events-auto mt-9 flex flex-wrap gap-4" style={{ animationDelay: ".36s" }}>
             <Link href="/play" className="btn btn-go">Catch the train</Link>
@@ -174,7 +174,7 @@ export default function Landing() {
 
         <section data-shot="5" className="flex min-h-[115svh] flex-col items-center justify-center px-5 text-center">
           <p data-in className="modak text-[clamp(3.4rem,13vw,11rem)] text-signal [text-shadow:0_6px_0_#10262b]">चलो, चढ़ो!</p>
-          <p data-in className="mt-4 max-w-xl text-2xl font-semibold leading-snug text-cream [text-shadow:0_2px_18px_rgba(8,28,32,.9)]">Churchgate to Borivali, about six minutes. You need two metres of floor and an excuse.</p>
+          <p data-in className="mt-4 max-w-xl rounded-xl bg-ink/75 px-5 py-3 text-2xl font-semibold leading-snug text-cream">Churchgate to Borivali, about six minutes. You need two metres of floor and an excuse.</p>
           <div data-in className="mt-9 flex flex-wrap justify-center gap-4">
             <Link href="/play" className="btn btn-go !px-10 !text-3xl">Catch the train</Link>
             <Link href="/play?sample=1" className="btn btn-paper">Watch a sample ride</Link>

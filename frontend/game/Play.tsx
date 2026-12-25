@@ -21,8 +21,8 @@ import { Mic, hush, isSpeaking, preload, sayLine, sayReply } from "./voice";
 const RideScene = dynamic(() => import("@/three/RideScene"), { ssr: false });
 type Screen = "setup" | "loading" | "calibrate" | "ride" | "card" | "unwell" | "urgent";
 
-const AUNTY_OPTIONS = ["Aunty, subah se khada hoon, pair resignation de rahe hain.", "Seat do, agle station pe chai main pilaunga.", "Seat meri hai!"];
-const TC_OPTIONS = ["Churchgate se chadha, ghar ja raha hoon.", "Dadar se chadha, dost ki shaadi hai.", "Yaad nahi, sir."];
+const AUNTY_OPTIONS = ["Aunty, subah 6 baje ki train pakdi thi, tab se seat nahi mili.", "Seat do, agle station pe chai meri taraf se.", "Seat meri hai!"];
+const TC_OPTIONS = ["Churchgate se aa rahe hain, ghar jaana hai.", "Dadar se aa rahe hain, dost ki shaadi hai.", "Yaad nahi, sir."];
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export default function Play() {
