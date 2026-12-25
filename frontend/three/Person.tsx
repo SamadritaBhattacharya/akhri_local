@@ -19,7 +19,7 @@ export const LOOKS: Record<"hero" | "aunty" | "tc" | "conductor", Look> = {
 };
 
 // Metres, y down like the camera picture, then flipped when drawn.
-export const RIG: Stand = { cx: 0, footY: 0, kneeY: -0.45, hipY: -0.84, shoY: -1.33, noseY: -1.62, hipW: 0.2, shoW: 0.4, leg: 0.78, torso: 0.49, arm: 0.53 };
+export const RIG: Stand = { cx: 0, footY: 0, kneeY: -0.45, hipY: -0.84, shoY: -1.33, noseY: -1.62, hipW: 0.2, shoW: 0.4, leg: 0.78, torso: 0.49, arm: 0.53, stance: 0.1 };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const cap = new THREE.CapsuleGeometry(1, 1, 8, 18);

@@ -1,7 +1,8 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SPECS, buildShape, measure, mix, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
+import { SPECS, buildShape, mix, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
+import { Fitter } from "@/core/fit";
 import { RIDE, STATIONS } from "@/core/config";
 import { LEGS, buy, newGame, resolveStory, skipPhase, speedOf, step, type Game, type GameEvent, type Item } from "@/core/engine";
 import { LINES, type LineId, type Who } from "@/core/lines";
@@ -41,7 +42,7 @@ export default function Play() {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null), mic = useRef<Mic | null>(null), beat = useRef<Beat | null>(null);
-  const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null);
+  const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter());
   const hold = useRef({ paused: false, thinking: false, pain: false });
   const run = useRef(0); // changes when a ride ends, so late replies are dropped
   const pick = useRef<((t: string | null) => void) | null>(null), rec = useRef<ReturnType<Mic["record"]> | null>(null);
@@ -218,7 +219,7 @@ export default function Play() {
       }
       if (id !== run.current) return;
       const g = newGame(prefs.level, prefs.sore, isSample ? 0 : progress.adjust);
-      if (isSample) { g.leg = Math.min(LEGS - 1, Math.max(0, Number(new URLSearchParams(location.search).get("leg")) || 0)); skipPhase(g); stand.current = SAMPLE_STAND; } else stand.current = null;
+      if (isSample) { g.leg = Math.min(LEGS - 1, Math.max(0, Number(new URLSearchParams(location.search).get("leg")) || 0)); skipPhase(g); stand.current = SAMPLE_STAND; } else { stand.current = null; fit.current = new Fitter(); }
       game.current = g; live.broke = false; live.mood = 0; live.speed = 0;
       setGuest("coach"); setHud(snap(g)); setScreen(isSample ? "ride" : "calibrate");
     } catch (e) {
@@ -234,7 +235,7 @@ export default function Play() {
     if (screen !== "calibrate" && screen !== "ride") return;
     const st = new Stage(canvas.current!), b = (beat.current ??= new Beat());
     if (screen === "ride") b.start();
-    let raf = 0, last = performance.now(), hudAt = 0, still = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1; let sum: Stand[] = [];
+    let raf = 0, last = performance.now(), hudAt = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(100, now - last); last = now;
@@ -246,19 +247,18 @@ export default function Play() {
       if (t) st.player(t, true);
 
       if (screen === "calibrate") {
-        const ok = !!body && standingStraight(body);
-        if (ok) { sum.push(measure(body!)); still += dt; } else { still = 0; sum = []; }
-        const guide: Stand = { cx: aspect / 2, footY: 0.92, kneeY: 0.72, hipY: 0.52, shoY: 0.26, noseY: 0.15, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28 };
-        st.outline(buildShape(SPECS.stand, guide), aspect, { ok: ok ? { hips: true, armLu: true, armLf: true, armRu: true, armRf: true } : {}, fill: still / 1500 });
-        if (now - hudAt > 150) { hudAt = now; setStatus(!body ? "Step back until your whole body fits" : ok ? "Hold still" : "Show your feet and stand tall"); }
-        if (still >= 1500) {
-          const avg = {} as Stand; for (const k of Object.keys(sum[0]) as (keyof Stand)[]) avg[k] = sum.reduce((a, s) => a + s[k], 0) / sum.length;
-          stand.current = avg; if (t) t.locked = true; sfx.win(); setScreen("ride"); void say("aunty_welcome", true);
-        }
+        const guide: Stand = { cx: aspect / 2, footY: 0.92, kneeY: 0.72, hipY: 0.52, shoY: 0.26, noseY: 0.15, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28, stance: 0.05 };
+        const f = fit.current, { outline, ok, done } = f.first(body, dt, guide);
+        st.outline(buildShape(SPECS.stand, outline), aspect, { ok: ok ? { hips: true, armLu: true, armLf: true, armRu: true, armRf: true } : {}, fill: f.filled });
+        if (now - hudAt > 150) { hudAt = now; setStatus(!body ? "Step back until your whole body fits" : ok ? "Hold still" : standingStraight(body) ? "Good spot. Now stand still" : "Show your feet and stand tall"); }
+        if (done) { stand.current = f.stand; if (t) t.locked = true; sfx.win(); setScreen("ride"); void say("aunty_welcome", true); }
         return;
       }
 
       const h = hold.current, frozen = h.paused || h.pain || h.thinking;
+      // Keep the outline on the player, except while they are meant to be holding a squat.
+      const low = g.phase === "argue" || (g.task.kind === "pose" && !!SPECS[g.task.pose].drop), placed = sample ? live.sampleStand : fit.current.follow(body, dt, !low);
+      if (!sample) stand.current = fit.current.stand;
       if (!frozen) {
         const ev = step(g, dt, body, stand.current); if (ev.length) handle(ev);
         if (sample && g.phase === "ride" && g.leg !== shoppedLeg && g.wallet >= 100) { shoppedLeg = g.leg; purchase(g.leg === 2 ? "chai" : "express"); } // so the sample shows the shop too
@@ -274,12 +274,10 @@ export default function Play() {
       const urgent = g.brokeMs !== null ? g.brokeMs : g.task.kind === "pose" && g.phase === "ride" ? g.task.leftMs : g.phase === "countdown" ? 1000 : Infinity;
       if (!frozen && urgent < 10000 && now - beepAt > (urgent < 4000 ? 500 : 1000)) { beepAt = now; sfx.beep(urgent < 4000); }
 
-      const target = targetSpec(g), base = sample ? live.sampleStand : stand.current;
+      const target = targetSpec(g), base = placed;
       if (target && base && !frozen && !(g.phase === "ride" && !g.inFrame)) {
-        shown = mix(shown, target, 1 - Math.exp(-dt / 70));
-        // follow the player sideways a little, so nobody has to stand on an exact spot
-        const cx = body && !sample ? base.cx + ((body.lAnk.x + body.rAnk.x) / 2 - base.cx) * 0.9 : base.cx;
-        st.outline(buildShape(shown, { ...base, cx }), aspect, { ok: g.task.kind === "pose" ? g.ok : {}, fill: g.task.kind === "reps" ? 0 : g.task.heldMs / g.task.needMs });
+        shown = mix(shown, target, 1 - Math.exp(-dt / 110));
+        st.outline(buildShape(shown, base), aspect, { ok: g.task.kind === "pose" ? g.ok : {}, fill: g.task.kind === "reps" ? 0 : g.task.heldMs / g.task.needMs });
       }
       if (now - hudAt > 100) { hudAt = now; setHud(snap(g)); }
     };

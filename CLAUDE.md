@@ -33,7 +33,7 @@ The game is now a money game on a 3D train: reps earn the fare, and ₹0 gets yo
 
 | Stage | Limit | Task | Unlock line |
 |---|---|---|---|
-| Camera setup | none | Full body in view, record standing position | none |
+| Camera setup | none | Full body in view, outline moves onto the player, stand still 1.2 s to measure | none |
 | Warm-up | 45 s | March, arm circles | "Aaj toh train pakadni hai!" |
 | 1. Catch the Bus | 45 s | 30 march steps, dodges, ducks, 10 reaches | "Roko bhaiya!" |
 | Rest | 30 s | Story plays | none |
@@ -72,6 +72,7 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Runs fully in the browser. AI never counts reps.
 - Use one small state machine per move, as pure functions that take landmarks and return events. This makes them testable without a camera.
 - Measure relative to the player's own standing position, not fixed pixel values.
+- The outline must fit the player, never a fixed spot. `frontend/core/fit.ts` slides it onto them at camera setup, measures only when they stand still, follows their feet during the ride, and measures again when they stand tall and still. A held squat must never become the new standing size.
 - Smooth the landmarks and use separate "down" and "up" thresholds so jitter does not double count.
 - Squat: hips drop past the threshold, then full stand. Half squats count only on Easy.
 - March: knee near hip height, lower on Easy.

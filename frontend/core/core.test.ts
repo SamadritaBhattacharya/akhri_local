@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
 import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
+import { Fitter } from "./fit";
 import { count, newCounter } from "./moves";
 import { PROGRESS, afterRide } from "./save";
 import { moveSpec, sampleBody } from "./sample";
@@ -136,5 +137,41 @@ describe("choosing the player", () => {
     expect(pickPlayer([move(me, 0.6), move(me, 0.05)], hip.x * 2, hip)).toBe(1);
     expect(pickPlayer([move(me, 0.6)], hip.x * 2, hip)).toBe(-1);
     expect(pickPlayer([], hip.x * 2, null)).toBe(-1);
+  });
+});
+
+describe("fitting the outline to the player", () => {
+  // The same player, further away (k < 1) and somewhere else in the picture.
+  const place = (b: Body, k: number, dx: number, dy: number) => Object.fromEntries(Object.entries(b).map(([j, p]) => [j, { ...p, x: p.x * k + dx, y: p.y * k + dy }])) as Body;
+  const stand = at(SPECS.stand), far = place(stand, 0.7, 0.5, 0.2);
+  const run = (f: Fitter, b: (t: number) => Body, ms: number) => { let done = false; for (let t = 0; t < ms && !done; t += 16) done = f.first(b(t), 16, S).done; return done; };
+  const near = (a: { cx: number; footY: number; hipY: number }, b: Body, tol = 0.012) => { const m = measure(b); for (const k of ["cx", "footY", "hipY"] as const) expect(Math.abs(a[k] - m[k])).toBeLessThan(tol); };
+  it("takes the player's own size and place", () => {
+    const f = new Fitter(); expect(run(f, () => far, 4000)).toBe(true); near(f.stand!, far);
+  });
+  it("does not measure somebody who is still walking back", () => {
+    const f = new Fitter(), size = (t: number) => 1 - t / 5000; // about 20% smaller every second
+    expect(run(f, (t) => place(stand, size(t), 0.667 * (1 - size(t)), 0.45 * (1 - size(t))), 2500)).toBe(false);
+  });
+  it("fits again when the player steps back and stands still", () => {
+    const f = new Fitter(); run(f, () => stand, 4000);
+    for (let t = 0; t < 4000; t += 16) f.follow(far, 16, true);
+    near(f.stand!, far); near(f.follow(far, 16, true)!, far);
+  });
+  it("keeps counting when the player moves away in the middle of a march", () => {
+    const f = new Fitter(), c = newCounter(); let ok = 0; run(f, () => stand, 4000);
+    for (let t = 0; t < 22000; t += 33) {
+      const b = place(at(moveSpec("march", t)), t < 5000 ? 1 : 0.7, t < 5000 ? 0 : 0.5, t < 5000 ? 0 : 0.2);
+      f.follow(b, 33, true); if (count("march", c, b, f.stand!, "normal") === "rep_ok" && t > 8800) ok++;
+    }
+    expect(ok).toBeGreaterThanOrEqual(23); // 24 steps in 13.2 s
+    near(f.stand!, far, 0.03);
+  });
+  it("never takes a held squat or a march as the new standing size", () => {
+    for (const spec of [SPECS.squatB, mix(SPECS.stand, SPECS.squatB, 0.4), SPECS.marchA]) {
+      const f = new Fitter(); run(f, () => stand, 4000);
+      for (let t = 0; t < 8000; t += 16) f.follow(at(spec), 16, true);
+      expect(Math.abs(f.stand!.hipY - S.hipY)).toBeLessThan(0.005);
+    }
   });
 });

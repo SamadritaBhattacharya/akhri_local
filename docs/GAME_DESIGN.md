@@ -12,7 +12,7 @@ What makes it ours: **the train is the workout machine.** Speed, money, rest and
 
 | Part | Time | What happens |
 |---|---|---|
-| Camera setup | until you fit | Stand inside the outline for 1.5 s so the game can measure you |
+| Camera setup | until you fit | The outline moves onto you. Stand still for 1.2 s so the game can measure you |
 | Warm-up | 45 s, can skip | Easy marching, no fare |
 | Churchgate to Dadar | about 1 min | March, reach, first poses |
 | Dadar to Bandra | about 1 min | Squats, then **Seat Fight** with Aunty |
@@ -60,7 +60,7 @@ Sore areas swap moves for gentler ones. The swaps are drafts and need a trainer'
 
 AI never counts reps. MediaPipe finds the joints in the browser, and a small state machine per move decides.
 
-- Everything is measured against your own standing position.
+- Everything is measured against your own standing position. The outline follows you and measures again when you move closer or further back and stand still.
 - "Down" and "up" have separate limits, so a shaky camera does not count twice.
 - Half squats earn nothing on Fast local and Virar fast.
 - If your legs are hidden, nothing counts.

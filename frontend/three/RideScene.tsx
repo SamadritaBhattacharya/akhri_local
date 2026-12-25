@@ -27,7 +27,7 @@ function Rig({ sample }: { sample: boolean }) {
     const y = (h: number) => (1 - v.set(0, h, HERO_Z).project(c).y) / 2, a = size.width / size.height;
     const px = (x: number, h: number) => ((v.set(x, h, HERO_Z).project(c).x + 1) / 2) * a;
     const foot = y(0.04), hip = y(-RIG.hipY), sho = y(-RIG.shoY - 0.02);
-    live.sampleStand = { cx: px(0, 0.8), footY: foot, kneeY: (foot + hip) / 2, hipY: hip, shoY: sho, noseY: y(-RIG.noseY), hipW: px(RIG.hipW / 2, 0.8) - px(-RIG.hipW / 2, 0.8), shoW: px(RIG.shoW / 2, 1.3) - px(-RIG.shoW / 2, 1.3), leg: foot - hip, torso: hip - sho, arm: (hip - sho) * 1.08 };
+    live.sampleStand = { cx: px(0, 0.8), footY: foot, kneeY: (foot + hip) / 2, hipY: hip, shoY: sho, noseY: y(-RIG.noseY), hipW: px(RIG.hipW / 2, 0.8) - px(-RIG.hipW / 2, 0.8), shoW: px(RIG.shoW / 2, 1.3) - px(-RIG.shoW / 2, 1.3), leg: foot - hip, torso: hip - sho, arm: (hip - sho) * 1.08, stance: (px(RIG.hipW / 2, 0.8) - px(-RIG.hipW / 2, 0.8)) / 2 };
   });
   return null;
 }

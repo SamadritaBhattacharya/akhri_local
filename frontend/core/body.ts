@@ -13,7 +13,7 @@ export type Shape = Record<Joint, XY>;
 const JOINTS = Object.keys(IDX) as Joint[];
 
 /** Body measurements taken while the player stands still. Everything is judged relative to these. */
-export type Stand = { cx: number; footY: number; kneeY: number; hipY: number; shoY: number; noseY: number; hipW: number; shoW: number; leg: number; torso: number; arm: number };
+export type Stand = { cx: number; footY: number; kneeY: number; hipY: number; shoY: number; noseY: number; hipW: number; shoW: number; leg: number; torso: number; arm: number; stance: number };
 
 export function toBody(landmarks: { x: number; y: number; visibility?: number }[], aspect: number): Body {
   const out = {} as Body;
@@ -60,6 +60,7 @@ export function measure(b: Body): Stand {
   return {
     cx: hip.x, footY: ank.y, kneeY: mid(b.lKne, b.rKne).y, hipY: hip.y, shoY: sho.y, noseY: b.nose.y, leg, torso,
     hipW: Math.max(0.03, Math.abs(b.rHip.x - b.lHip.x)), shoW: Math.max(0.06, Math.abs(b.rSho.x - b.lSho.x)),
+    stance: Math.min(Math.max(Math.abs(b.rAnk.x - b.lAnk.x), Math.abs(b.rHip.x - b.lHip.x)), Math.abs(b.rSho.x - b.lSho.x) * 1.2) / 2, // how wide this player stands
     arm: torso * 1.08, // arms are often bent while standing, so estimate from the torso
   };
 }
@@ -125,7 +126,7 @@ export function buildShape(spec: Spec, s: Stand): Shape {
     const seg = (from: XY, deg: number, len: number): XY => ({ x: from.x + sign * Math.sin((deg * Math.PI) / 180) * len, y: from.y + Math.cos((deg * Math.PI) / 180) * len });
     const E = seg(S, arm[0], s.arm * 0.52);
     const W = seg(E, arm[1], s.arm * 0.48);
-    const planted = { x: s.cx + sign * (s.hipW / 2 + foot * s.leg), y: s.footY };
+    const planted = { x: s.cx + sign * (s.stance + foot * s.leg), y: s.footY };
     const straight = kneeAt(H, planted, s.leg, sign);
     const up = { x: H.x + sign * s.leg * 0.04, y: H.y + s.leg * 0.12 };
     const K = { x: straight.x + (up.x - straight.x) * lift, y: straight.y + (up.y - straight.y) * lift };
@@ -167,4 +168,4 @@ export function shapeToBody(shape: Shape): Body {
   for (const j of JOINTS) out[j] = { ...shape[j], v: 1 };
   return out;
 }
-export const SAMPLE_STAND: Stand = { cx: 0.667, footY: 0.93, kneeY: 0.73, hipY: 0.53, shoY: 0.27, noseY: 0.16, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28 };
+export const SAMPLE_STAND: Stand = { cx: 0.667, footY: 0.93, kneeY: 0.73, hipY: 0.53, shoY: 0.27, noseY: 0.16, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28, stance: 0.05 };
