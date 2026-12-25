@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, shapeToBody, smooth, standingStraight, visible, type Body, type Spec } from "./body";
+import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
+import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
+import { count, newCounter } from "./moves";
+import { moveSpec, sampleBody } from "./sample";
+
+const at = (spec: Spec) => shapeToBody(buildShape(spec, S));
+const PERIODS: Record<MoveId, [number, number]> = { march: [1100, 2], reach: [2200, 1], squat: [2600, 1], lunge: [4400, 2], punch: [1900, 2] };
+
+function reps(move: MoveId, cycles: number, level: Level, jitter = 0, scale = 1) {
+  const c = newCounter(); let ok = 0, bad = 0, seed = 7; let prev: Body | null = null;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * jitter;
+  for (let t = 0; t < PERIODS[move][0] * cycles + 700; t += 33) {
+    const raw = at(t < PERIODS[move][0] * cycles ? mix(moveSpec(move, 0), moveSpec(move, t), scale) : moveSpec(move, 0));
+    for (const j of Object.values(raw)) { j.x += rnd(); j.y += rnd(); }
+    prev = smooth(prev, raw);
+    const e = count(move, c, prev, S, level);
+    if (e === "rep_ok") ok++; if (e === "rep_bad") bad++;
+  }
+  return { ok, bad };
+}
+
+describe("rep counting", () => {
+  it.each(Object.keys(PERIODS) as MoveId[])("counts every real %s, even with camera jitter", (m) => {
+    expect(reps(m, 10, "normal", 0.012)).toEqual({ ok: 10 * PERIODS[m][1], bad: 0 });
+  });
+  it("10 half squats count as 0 on Normal and 10 on Easy", () => {
+    expect(reps("squat", 10, "normal", 0, 0.5)).toEqual({ ok: 0, bad: 10 });
+    expect(reps("squat", 10, "easy", 0, 0.5)).toEqual({ ok: 10, bad: 0 });
+  });
+  it("standing still with jitter counts nothing", () => {
+    const c = Object.fromEntries((Object.keys(PERIODS) as MoveId[]).map((m) => [m, newCounter()]));
+    for (let i = 0; i < 600; i++) { const b = at(SPECS.stand); b.lHip.y += Math.sin(i * 1.7) * 0.012; b.rHip.y += Math.sin(i * 1.7) * 0.012; b.lKne.y -= Math.abs(Math.sin(i)) * 0.012; for (const m of Object.keys(PERIODS) as MoveId[]) expect(count(m, c[m], b, S, "easy")).toBeNull(); }
+  });
+  it("does not count hidden legs", () => {
+    const b = at(SPECS.squatB); b.lAnk.v = 0.1;
+    const c = newCounter(); expect(count("squat", c, b, S, "normal")).toBeNull(); expect(c.phase).toBe("ready");
+  });
+});
+
+describe("outline", () => {
+  it.each(Object.keys(POSES) as PoseId[])("%s matches itself, not a plain stand, and tolerates standing off-centre", (p) => {
+    expect(isMatch(matchPose(at(SPECS[p]), SPECS[p], S))).toBe(true);
+    expect(isMatch(matchPose(at(SPECS.stand), SPECS[p], S))).toBe(false);
+    const moved = at(SPECS[p]); for (const j of Object.values(moved)) j.x += 0.15;
+    expect(isMatch(matchPose(moved, SPECS[p], S))).toBe(true);
+  });
+  it("reads a standing player", () => {
+    const b = at(SPECS.stand); expect(standingStraight(b)).toBe(true); expect(standingStraight(at(SPECS.squatB))).toBe(false);
+    expect(measure(b).leg).toBeCloseTo(S.leg, 1);
+    expect(visible(b)).toBe(true);
+  });
+});
+
+function ride(level: Level, sore: Parameters<typeof newGame>[1] = [], onStep?: (g: Game) => void, lazy = false) {
+  const g = newGame(level, sore); const log: GameEvent[] = []; let t = 0;
+  while (g.phase !== "won" && g.phase !== "lost" && t < 1_800_000) {
+    log.push(...step(g, 33, lazy ? at(SPECS.stand) : sampleBody(g, t), S)); t += 33;
+    if (g.phase === "argue") log.push(...resolveStory(g, { won: true, extra: 0, move: "squat" }));
+    if (g.phase === "question") log.push(...resolveStory(g, { won: false, extra: 3, move: "lunge" }));
+    onStep?.(g);
+  }
+  return { g, log, t };
+}
+
+describe("the ride", () => {
+  it.each(Object.keys(LEVELS) as Level[])("a steady player gets home on %s, meeting both characters once", (level) => {
+    const { g, log, t } = ride(level);
+    expect(g.phase).toBe("won");
+    expect(log.filter((e) => e.type === "argue")).toHaveLength(1);
+    expect(log.filter((e) => e.type === "question")).toHaveLength(1);
+    expect(log.filter((e) => e.type === "station")).toHaveLength(4);
+    expect(t / 60000).toBeGreaterThan(3); expect(t / 60000).toBeLessThan(10);
+  });
+  it("standing still gets you thrown off after a warning", () => {
+    const { g, log } = ride("normal", [], undefined, true);
+    expect(g.phase).toBe("lost");
+    expect(log.findIndex((e) => e.type === "broke")).toBeLessThan(log.findIndex((e) => e.type === "lost"));
+  });
+  it("sore knees never see squats or lunges", () => {
+    ride("normal", ["knees"], (g) => { if (g.task.kind === "reps") expect(["squat", "lunge"]).not.toContain(g.task.move); if (g.task.kind === "pose") expect(g.task.pose).not.toBe("namaste"); });
+    expect(swap("squat", ["knees", "shoulders"])).toBe("march");
+  });
+  it("money buys speed and rest, and only if you have it", () => {
+    const g = newGame("normal"); g.phase = "ride"; g.task = makeTask(g);
+    expect(buy(g, "express")[0].type).toBe("too_poor");
+    g.wallet = 120;
+    expect(buy(g, "express")[0].type).toBe("bought"); expect(buy(g, "express")[0].type).toBe("too_poor");
+    buy(g, "chai"); expect(g.phase).toBe("chai");
+    const w = g.wallet; step(g, 1000, at(SPECS.stand), S); expect(g.wallet).toBe(w);
+  });
+  it("freezes when the player leaves the picture", () => {
+    const g = newGame("normal"); g.phase = "ride"; step(g, 2000, null, S);
+    const before = { d: g.distance, w: g.wallet }; step(g, 5000, null, S);
+    expect(g.inFrame).toBe(false); expect({ d: g.distance, w: g.wallet }).toEqual(before);
+  });
+  it("caps extra reps at five per leg", () => {
+    const g = newGame("normal"); g.phase = "argue"; resolveStory(g, { won: false, extra: 50, move: "squat" });
+    expect(g.task).toMatchObject({ kind: "reps", target: RIDE.extraRepCap });
+  });
+});
