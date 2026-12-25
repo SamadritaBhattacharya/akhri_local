@@ -67,7 +67,7 @@ export function measure(b: Body, feet = feetSeen(b)): Stand {
   const ank = feet ? mid(b.lAnk, b.rAnk) : { x: kne.x, y: hip.y + (kne.y - hip.y) * 2 };
   const leg = Math.max(0.1, ank.y - hip.y), torso = Math.max(0.08, hip.y - sho.y);
   return {
-    cx: hip.x, footY: ank.y, kneeY: kne.y, hipY: hip.y, shoY: sho.y, noseY: b.nose.y, leg, torso,
+    cx: hip.x, footY: ank.y, kneeY: kne.y, hipY: hip.y, shoY: sho.y, noseY: Math.min(b.nose.y, sho.y - torso * 0.3), leg, torso, // bending to the camera must not turn the head upside down
     hipW: Math.max(0.03, Math.abs(b.rHip.x - b.lHip.x)), shoW: Math.max(0.06, Math.abs(b.rSho.x - b.lSho.x)),
     stance: Math.min(Math.max(Math.abs(b.rAnk.x - b.lAnk.x), Math.abs(b.rHip.x - b.lHip.x)), Math.abs(b.rSho.x - b.lSho.x) * 1.2) / 2, // how wide this player stands
     arm: torso * 1.08, // arms are often bent while standing, so estimate from the torso

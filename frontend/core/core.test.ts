@@ -174,6 +174,17 @@ describe("fitting the outline to the player", () => {
     const f = new Fitter(), cut = noFeet(stand); let i = 0;
     expect(run(f, () => (i++ % 5 < 2 ? stand : cut), 5000)).toBe(true); near(f.stand!, stand, 0.03);
   });
+  it("always gives a head that can be drawn, even when the player bends towards the camera", () => {
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const bent = at(SPECS.stand); bent.nose.y = bent.lSho.y + 0.1;
+    const odd = Array.from({ length: 400 }, () => Object.fromEntries(Object.keys(stand).map((j) => [j, { x: rnd() * 1.4, y: rnd() * 1.3 - 0.1, v: rnd() }])) as Body);
+    const f = new Fitter();
+    for (const b of [bent, ...odd]) {
+      const shape = buildShape(SPECS.stand, f.first(b, 33, S).outline);
+      expect(shape.lSho.y - shape.nose.y).toBeGreaterThan(0.01);
+      expect(Object.values(shape).every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
+    }
+  });
   it("finds a hidden ankle from the heel and toe", () => {
     const pts = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 }));
     pts[25] = { x: 0.4, y: 0.7, visibility: 1 }; pts[27] = { x: 0, y: 0, visibility: 0.2 }; pts[29] = { x: 0.4, y: 0.92, visibility: 0.9 }; pts[31] = { x: 0.4, y: 0.93, visibility: 0.1 };
