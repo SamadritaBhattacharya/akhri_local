@@ -42,6 +42,14 @@ def is_contradiction(answer: dict) -> bool:
     return answer.get("choice") == "contradiction" and float(p.get("contradiction") or 0) >= 0.75
 
 
+_no_claim = re.compile(r"forg[oe]t|don'?t (know|remember)|does not (know|remember)|doesn'?t (know|remember)|not sure|unknown|yaad nah|pata nah|याद नह|पता नह", re.I)
+
+
+def is_claim(text: str) -> bool:
+    """"I forgot" is not a story, so it can never be used to call the player a liar later."""
+    return bool(text) and not _no_claim.search(text)
+
+
 def clean_line(text: object, limit: int = 180) -> str:
     return re.sub(r"\s+", " ", str(text or "")).strip().strip('"')[:limit]
 

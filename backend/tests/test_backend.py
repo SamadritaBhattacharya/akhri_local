@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import main  # noqa: E402
 import sarvam  # noqa: E402
-from rules import RateLimiter, is_contradiction, pain_level, verdict_from  # noqa: E402
+from rules import RateLimiter, is_claim, is_contradiction, pain_level, verdict_from  # noqa: E402
 
 
 @pytest.fixture
@@ -45,6 +45,11 @@ def test_only_confident_contradiction_counts():
     assert is_contradiction({"choice": "contradiction", "probabilities": {"contradiction": .9}})
     assert not is_contradiction({"choice": "contradiction", "probabilities": {"contradiction": .6}})
     assert not is_contradiction({"choice": "unclear", "probabilities": {"contradiction": .1}})
+
+
+def test_forgetting_is_not_a_claim():
+    assert is_claim("boarded at Dadar")
+    assert not any(is_claim(t) for t in ["", "forgot boarding station", "Yaad nahi, sir.", "याद नहीं"])
 
 
 def test_rate_limit_resets():

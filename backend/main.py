@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 import prompts
 import sarvam
-from rules import RateLimiter, clean_line, is_contradiction, pain_level, verdict_from
+from rules import RateLimiter, clean_line, is_claim, is_contradiction, pain_level, verdict_from
 
 ROOT = Path(__file__).parent
 for env_file in (ROOT.parent / ".env.local", ROOT.parent / ".env", ROOT / ".env"):
@@ -153,7 +153,7 @@ async def question(request: Request, text: str = Form(""), audio: UploadFile | N
         prompts.LINE_AND_CLAIM,
     )
     claim = {"topic": clean_line(out.get("topic"), 40), "claim": clean_line(out.get("claim"), 80)}
-    return {"heard": said, "pain": "none", "result": result, "claim": claim if claim["claim"] else None, "reply": await _say(out, "tc")}
+    return {"heard": said, "pain": "none", "result": result, "claim": claim if is_claim(claim["claim"]) and is_claim(said) else None, "reply": await _say(out, "tc")}
 
 
 def _history(raw: str) -> list[dict]:
