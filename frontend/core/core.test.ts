@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, visible, type Body, type Spec } from "./body";
+import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, toBody, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
 import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
 import { Fitter } from "./fit";
@@ -39,7 +39,7 @@ describe("rep counting", () => {
     for (let i = 0; i < 600; i++) { const b = at(SPECS.stand); b.lHip.y += Math.sin(i * 1.7) * 0.012; b.rHip.y += Math.sin(i * 1.7) * 0.012; b.lKne.y -= Math.abs(Math.sin(i)) * 0.012; for (const m of Object.keys(PERIODS) as MoveId[]) expect(count(m, c[m], b, S, "easy")).toBeNull(); }
   });
   it("does not count hidden legs", () => {
-    const b = at(SPECS.squatB); b.lAnk.v = 0.1;
+    const b = at(SPECS.squatB); b.lKne.v = 0.1;
     const c = newCounter(); expect(count("squat", c, b, S, "normal")).toBeNull(); expect(c.phase).toBe("ready");
   });
 });
@@ -157,6 +157,26 @@ describe("fitting the outline to the player", () => {
     const f = new Fitter(); run(f, () => stand, 4000);
     for (let t = 0; t < 4000; t += 16) f.follow(far, 16, true);
     near(f.stand!, far); near(f.follow(far, 16, true)!, far);
+  });
+  const noFeet = (b: Body) => Object.fromEntries(Object.entries(b).map(([j, p]) => [j, /Ank|Hee|Toe/.test(j) ? { ...p, y: 1.0 + (p.y % 0.05), v: 0.2 } : p])) as Body;
+  it("asks for the feet first, then plays from the knees when the camera cuts them off", () => {
+    const f = new Fitter(), cut = noFeet(stand);
+    expect(run(f, () => cut, 1800)).toBe(false); expect(run(f, () => cut, 1500)).toBe(true);
+    expect(f.stand!.leg).toBeCloseTo(S.leg, 1); near(f.stand!, stand, 0.03);
+    for (const m of ["squat", "march"] as const) {
+      const c = newCounter(); let ok = 0;
+      for (let t = 0; t < PERIODS[m][0] * 10 + 400; t += 33) { const b = noFeet(at(t < PERIODS[m][0] * 10 ? moveSpec(m, t) : moveSpec(m, 0))); f.follow(b, 33, true); if (count(m, c, b, f.stand!, "normal") === "rep_ok") ok++; }
+      expect(ok).toBe(10 * PERIODS[m][1]);
+    }
+  });
+  it("does not mistake flickering ankles at the edge of the picture for movement", () => {
+    const f = new Fitter(), cut = noFeet(stand); let i = 0;
+    expect(run(f, () => (i++ % 5 < 2 ? stand : cut), 5000)).toBe(true); near(f.stand!, stand, 0.03);
+  });
+  it("finds a hidden ankle from the heel and toe", () => {
+    const pts = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 1 }));
+    pts[25] = { x: 0.4, y: 0.7, visibility: 1 }; pts[27] = { x: 0, y: 0, visibility: 0.2 }; pts[29] = { x: 0.4, y: 0.92, visibility: 0.9 }; pts[31] = { x: 0.4, y: 0.93, visibility: 0.1 };
+    const a = toBody(pts, 1).lAnk; expect(a.v).toBe(0.9); expect(a.x).toBeCloseTo(0.6); expect(a.y).toBeCloseTo(0.89, 1);
   });
   it("keeps counting when the player moves away in the middle of a march", () => {
     const f = new Fitter(), c = newCounter(); let ok = 0; run(f, () => stand, 4000);

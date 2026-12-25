@@ -78,7 +78,8 @@ Keep all of these numbers in one config file so they are easy to tune.
 - March: knee near hip height, lower on Easy.
 - Reach: wrist above head, then down.
 - Side lunge: wide step, one knee bends, back to centre.
-- If key landmarks have low visibility, do not count. Ask the player to step back.
+- Key landmarks are shoulders, hips and knees. If they have low visibility, do not count, and ask the player to step back.
+- Feet use ankle, heel and toe points. If the camera cuts the feet off, ask for them for 2 s, then play from the knees. Never block the game on feet. Show the tracked points on the player.
 - Events: `rep_ok`, `rep_bad`, `slowing`, `hold_progress`, `out_of_frame`, `station_done`.
 
 **Test:** 10 real squats count as 10, and half squats do not count on Normal.

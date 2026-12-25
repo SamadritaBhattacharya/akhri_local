@@ -6,7 +6,7 @@ export type P = { x: number; y: number; v: number };
 export type XY = { x: number; y: number };
 
 // MediaPipe pose indexes. "l" means the side shown on the left of the mirrored picture.
-export const IDX = { nose: 0, lSho: 11, rSho: 12, lElb: 13, rElb: 14, lWri: 15, rWri: 16, lHip: 23, rHip: 24, lKne: 25, rKne: 26, lAnk: 27, rAnk: 28 } as const;
+export const IDX = { nose: 0, lSho: 11, rSho: 12, lElb: 13, rElb: 14, lWri: 15, rWri: 16, lHip: 23, rHip: 24, lKne: 25, rKne: 26, lAnk: 27, rAnk: 28, lHee: 29, rHee: 30, lToe: 31, rToe: 32 } as const;
 export type Joint = keyof typeof IDX;
 export type Body = Record<Joint, P>;
 export type Shape = Record<Joint, XY>;
@@ -20,6 +20,10 @@ export function toBody(landmarks: { x: number; y: number; visibility?: number }[
   for (const j of JOINTS) {
     const p = landmarks[IDX[j]];
     out[j] = { x: (1 - p.x) * aspect, y: p.y, v: p.visibility ?? 1 };
+  }
+  for (const k of ["l", "r"] as const) { // a hidden ankle can be worked out from the heel or the toe
+    const ank = out[`${k}Ank`], hee = out[`${k}Hee`], toe = out[`${k}Toe`], foot = hee.v >= toe.v ? hee : toe;
+    if (ank.v < 0.5 && foot.v > ank.v) out[`${k}Ank`] = { x: foot.x, y: foot.y - (foot.y - out[`${k}Kne`].y) * 0.14, v: foot.v };
   }
   return out;
 }
@@ -36,9 +40,12 @@ export const mid = (a: XY, b: XY): XY => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) /
 export const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const ALL: Joint[] = JOINTS;
-export function visible(b: Body, joints: Joint[] = ["lSho", "rSho", "lHip", "rHip", "lKne", "rKne", "lAnk", "rAnk"], min = 0.5): boolean {
+export function visible(b: Body, joints: Joint[] = ["lSho", "rSho", "lHip", "rHip", "lKne", "rKne"], min = 0.5): boolean {
   return joints.every((j) => b[j].v >= min && b[j].y > -0.05 && b[j].y < 1.05);
 }
+
+/** Are both feet really in the picture? Laptops on a desk often cut them off, and then the tracker pins the ankles to the bottom edge. */
+export const feetSeen = (b: Body) => visible(b, ["lAnk", "rAnk"]) && Math.max(b.lAnk.y, b.rAnk.y) < 0.965;
 
 /** Which of the tracked people is playing? Stay with the last known player; otherwise take the one with clear legs, large and central. */
 export function pickPlayer(people: Body[], aspect: number, last: XY | null): number {
@@ -54,11 +61,13 @@ export function pickPlayer(people: Body[], aspect: number, last: XY | null): num
   return best;
 }
 
-export function measure(b: Body): Stand {
-  const hip = mid(b.lHip, b.rHip), sho = mid(b.lSho, b.rSho), ank = mid(b.lAnk, b.rAnk);
+export function measure(b: Body, feet = feetSeen(b)): Stand {
+  const hip = mid(b.lHip, b.rHip), sho = mid(b.lSho, b.rSho), kne = mid(b.lKne, b.rKne);
+  // Without feet, the knees tell us the rest: thigh and shin are about the same length.
+  const ank = feet ? mid(b.lAnk, b.rAnk) : { x: kne.x, y: hip.y + (kne.y - hip.y) * 2 };
   const leg = Math.max(0.1, ank.y - hip.y), torso = Math.max(0.08, hip.y - sho.y);
   return {
-    cx: hip.x, footY: ank.y, kneeY: mid(b.lKne, b.rKne).y, hipY: hip.y, shoY: sho.y, noseY: b.nose.y, leg, torso,
+    cx: hip.x, footY: ank.y, kneeY: kne.y, hipY: hip.y, shoY: sho.y, noseY: b.nose.y, leg, torso,
     hipW: Math.max(0.03, Math.abs(b.rHip.x - b.lHip.x)), shoW: Math.max(0.06, Math.abs(b.rSho.x - b.lSho.x)),
     stance: Math.min(Math.max(Math.abs(b.rAnk.x - b.lAnk.x), Math.abs(b.rHip.x - b.lHip.x)), Math.abs(b.rSho.x - b.lSho.x) * 1.2) / 2, // how wide this player stands
     arm: torso * 1.08, // arms are often bent while standing, so estimate from the torso
@@ -66,11 +75,11 @@ export function measure(b: Body): Stand {
 }
 
 /** Is the player standing straight and still enough to measure? */
-export function standingStraight(b: Body): boolean {
+export function standingStraight(b: Body, feet = feetSeen(b)): boolean {
   if (!visible(b)) return false;
-  const s = measure(b);
+  const s = measure(b, feet);
   const kneeStraight = Math.abs(b.lKne.x - b.lHip.x) < s.leg * 0.28 && Math.abs(b.rKne.x - b.rHip.x) < s.leg * 0.28;
-  return kneeStraight && s.leg > s.torso * 1.05 && s.leg + s.torso > 0.35;
+  return kneeStraight && s.leg > s.torso * 1.05 && s.leg + s.torso > 0.24;
 }
 
 export type Spec = {
@@ -131,10 +140,11 @@ export function buildShape(spec: Spec, s: Stand): Shape {
     const up = { x: H.x + sign * s.leg * 0.04, y: H.y + s.leg * 0.12 };
     const K = { x: straight.x + (up.x - straight.x) * lift, y: straight.y + (up.y - straight.y) * lift };
     const A = { x: planted.x, y: planted.y - s.leg * 0.42 * lift };
-    return { S, H, E, W, K, A };
+    const hee = { x: A.x, y: A.y + s.leg * 0.05 }, toe = { x: A.x + sign * s.leg * 0.06, y: A.y + s.leg * 0.1 };
+    return { S, H, E, W, K, A, hee, toe };
   };
   const l = side(-1, spec.armL, fl, spec.liftL ?? 0), r = side(1, spec.armR, fr, spec.liftR ?? 0);
-  return { nose: { x: sho.x, y: sho.y - (s.shoY - s.noseY) }, lSho: l.S, rSho: r.S, lElb: l.E, rElb: r.E, lWri: l.W, rWri: r.W, lHip: l.H, rHip: r.H, lKne: l.K, rKne: r.K, lAnk: l.A, rAnk: r.A };
+  return { nose: { x: sho.x, y: sho.y - (s.shoY - s.noseY) }, lSho: l.S, rSho: r.S, lElb: l.E, rElb: r.E, lWri: l.W, rWri: r.W, lHip: l.H, rHip: r.H, lKne: l.K, rKne: r.K, lAnk: l.A, rAnk: r.A, lHee: l.hee, rHee: r.hee, lToe: l.toe, rToe: r.toe };
 }
 
 export const LIMBS: Record<string, [Joint, Joint]> = {

@@ -63,7 +63,9 @@ AI never counts reps. MediaPipe finds the joints in the browser, and a small sta
 - Everything is measured against your own standing position. The outline follows you and measures again when you move closer or further back and stand still.
 - "Down" and "up" have separate limits, so a shaky camera does not count twice.
 - Half squats earn nothing on Fast local and Virar fast.
-- If your legs are hidden, nothing counts.
+- If your knees are hidden, nothing counts and the game says so.
+- Feet use the ankle, heel and toe. If the camera cuts them off, the game asks for them, then plays from your knees.
+- The points it is tracking are drawn on you. Red means it is not sure.
 - If two people are in the picture, the game picks the central one with visible legs and stays with them.
 
 ### One pose, four uses

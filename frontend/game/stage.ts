@@ -1,12 +1,15 @@
 // The 2D layer over the 3D train: the player's cut-out and the chalk outline to fill.
-import type { Shape, Joint } from "@/core/body";
+import type { Body, Shape, Joint } from "@/core/body";
 import type { PoseTracker } from "./pose";
 
 const YELLOW = "#ffc61a", GREEN = "#7df0c0";
 const LIMBS: [string, Joint, Joint, number][] = [
-  ["legs", "lHip", "lKne", 0.17], ["legs", "lKne", "lAnk", 0.13], ["legs", "rHip", "rKne", 0.17], ["legs", "rKne", "rAnk", 0.13],
+  ["legs", "lHip", "lKne", 0.17], ["legs", "lKne", "lAnk", 0.13], ["legs", "rHip", "rKne", 0.17], ["legs", "rKne", "rAnk", 0.13], ["legs", "lHee", "lToe", 0.12], ["legs", "rHee", "rToe", 0.12],
   ["armLu", "lSho", "lElb", 0.115], ["armLf", "lElb", "lWri", 0.095], ["armRu", "rSho", "rElb", 0.115], ["armRf", "rElb", "rWri", 0.095],
 ];
+
+const BONES: [Joint, Joint][] = [["lSho", "rSho"], ["lHip", "rHip"], ["lSho", "lHip"], ["rSho", "rHip"], ["lSho", "lElb"], ["lElb", "lWri"], ["rSho", "rElb"], ["rElb", "rWri"],
+  ["lHip", "lKne"], ["lKne", "lAnk"], ["lAnk", "lHee"], ["lHee", "lToe"], ["lAnk", "lToe"], ["rHip", "rKne"], ["rKne", "rAnk"], ["rAnk", "rHee"], ["rHee", "rToe"], ["rAnk", "rToe"]];
 
 export class Stage {
   private person = document.createElement("canvas"); private line = document.createElement("canvas"); private tint = document.createElement("canvas");
@@ -37,6 +40,20 @@ export class Stage {
     c.drawImage(this.person, x, 0, w, k);
   }
 
+  /** Every point the tracker has found, so the player can see what the game sees. Hollow red means it is not sure. */
+  points(b: Body, aspect: number, small: boolean) {
+    const c = this.el.getContext("2d")!, { k, x } = this.map(aspect), r = Math.max(3, k * (small ? 0.006 : 0.009));
+    const at = (j: Joint) => [x + b[j].x * k, b[j].y * k] as const;
+    c.save(); c.lineCap = "round"; c.lineWidth = r * 0.8; c.strokeStyle = small ? "rgba(125,240,192,.45)" : "rgba(125,240,192,.85)";
+    for (const [p, q] of BONES) if (b[p].v >= 0.5 && b[q].v >= 0.5) { c.beginPath(); c.moveTo(...at(p)); c.lineTo(...at(q)); c.stroke(); }
+    for (const j of Object.keys(b) as Joint[]) {
+      const sure = b[j].v >= 0.5; if (small && !sure) continue;
+      c.beginPath(); c.arc(...at(j), r, 0, 7); c.fillStyle = "#10262b"; c.fill();
+      c.lineWidth = r * 0.7; c.strokeStyle = sure ? GREEN : "#ff6b57"; if (sure) { c.fillStyle = GREEN; c.fill(); } c.stroke();
+    }
+    c.restore();
+  }
+
   outline(s: Shape, aspect: number, opts: { ok: Record<string, boolean>; fill: number; dim?: boolean }) {
     const c = this.el.getContext("2d")!, { k, x } = this.map(aspect), L = this.line;
     if (L.width !== this.el.width || L.height !== this.el.height) { L.width = this.el.width; L.height = this.el.height; }
@@ -56,7 +73,7 @@ export class Stage {
     c.save(); c.globalAlpha = opts.dim ? 0.45 : 1; c.drawImage(L, 0, 0); c.restore();
     if (opts.fill > 0) { // the shape fills from the feet up while the pose is held
       g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, L.width, L.height); paint(0, GREEN);
-      const top = Y(s.nose.y) - tor * 0.5, bottom = Y(Math.max(s.lAnk.y, s.rAnk.y)) + tor * 0.15, y = bottom - (bottom - top) * Math.min(1, opts.fill);
+      const top = Y(s.nose.y) - tor * 0.5, bottom = Y(Math.max(s.lToe.y, s.rToe.y)) + tor * 0.12, y = bottom - (bottom - top) * Math.min(1, opts.fill);
       c.save(); c.globalAlpha = 0.5; c.beginPath(); c.rect(0, y, L.width, L.height); c.clip(); c.drawImage(L, 0, 0); c.restore();
     }
   }

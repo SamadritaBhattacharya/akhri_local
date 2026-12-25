@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SPECS, buildShape, mix, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
+import { SPECS, buildShape, mix, visible, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
 import { Fitter } from "@/core/fit";
 import { RIDE, STATIONS } from "@/core/config";
 import { LEGS, buy, newGame, resolveStory, skipPhase, speedOf, step, type Game, type GameEvent, type Item } from "@/core/engine";
@@ -29,6 +29,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export default function Play() {
   const [screen, setScreen] = useState<Screen>("setup");
   const [prefs, setPrefs] = useState<Prefs>(PREFS);
+  const [legsLost, setLegsLost] = useState(false);
   const [progress, setProgress] = useState<Progress>(PROGRESS);
   const [error, setError] = useState(""); const [status, setStatus] = useState("");
   const [sample, setSample] = useState(false);
@@ -235,7 +236,7 @@ export default function Play() {
     if (screen !== "calibrate" && screen !== "ride") return;
     const st = new Stage(canvas.current!), b = (beat.current ??= new Beat());
     if (screen === "ride") b.start();
-    let raf = 0, last = performance.now(), hudAt = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1;
+    let raf = 0, last = performance.now(), hudAt = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1, legless = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(100, now - last); last = now;
@@ -250,7 +251,8 @@ export default function Play() {
         const guide: Stand = { cx: aspect / 2, footY: 0.92, kneeY: 0.72, hipY: 0.52, shoY: 0.26, noseY: 0.15, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28, stance: 0.05 };
         const f = fit.current, { outline, ok, done } = f.first(body, dt, guide);
         st.outline(buildShape(SPECS.stand, outline), aspect, { ok: ok ? { hips: true, armLu: true, armLf: true, armRu: true, armRf: true } : {}, fill: f.filled });
-        if (now - hudAt > 150) { hudAt = now; setStatus(!body ? "Step back until your whole body fits" : ok ? "Hold still" : standingStraight(body) ? "Good spot. Now stand still" : "Show your feet and stand tall"); }
+        if (body) st.points(body, aspect, false);
+        if (now - hudAt > 150) { hudAt = now; setStatus(!body ? "Step back until your whole body fits" : !visible(body) ? "I can't see your legs. Step back or tilt the camera down" : !f.feetIn && !f.noFeet ? "Tilt the camera down to show your feet" : ok ? (f.noFeet ? "No feet in view, but we can play. Hold still" : "Hold still") : standingStraight(body, f.feetIn) ? "Good spot. Now stand still" : "Stand tall and face the camera"); }
         if (done) { stand.current = f.stand; if (t) t.locked = true; sfx.win(); setScreen("ride"); void say("aunty_welcome", true); }
         return;
       }
@@ -279,7 +281,9 @@ export default function Play() {
         shown = mix(shown, target, 1 - Math.exp(-dt / 110));
         st.outline(buildShape(shown, base), aspect, { ok: g.task.kind === "pose" ? g.ok : {}, fill: g.task.kind === "reps" ? 0 : g.task.heldMs / g.task.needMs });
       }
-      if (now - hudAt > 100) { hudAt = now; setHud(snap(g)); }
+      if (body && !sample) st.points(body, aspect, true);
+      legless = body && !sample && !frozen && !visible(body, ["lHip", "rHip", "lKne", "rKne"]) ? legless + dt : 0;
+      if (now - hudAt > 100) { hudAt = now; setHud(snap(g)); setLegsLost(legless > 1200); }
     };
     raf = requestAnimationFrame(frame);
     const hide = () => { if (document.hidden && screen === "ride") pause(true); };
@@ -299,6 +303,7 @@ export default function Play() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">
       {screen !== "loading" && <><RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" /></>}
+      {screen === "ride" && legsLost && <p role="alert" className="khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-ink/85 px-8 py-4 text-center text-5xl font-bold text-cream max-md:text-3xl">I can&apos;t see your legs. Step back or tilt the camera down</p>}
       {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{status}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>Back</button>}</div>}
       {screen === "ride" && hud && <Hud s={hud} pays={pays} sample={sample} onBuy={purchase} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
       {screen === "ride" && <Bubble talk={talk} />}
