@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -87,6 +88,19 @@ def test_argue_and_question_flow(client, monkeypatch):
     assert r["verdict"] == "convinced" and r["reply"] == {"text": "Theek hai, baitho.", "audio": "bXAz"}
     r = client.post("/api/question", data={"text": "Dadar se", "claims": json.dumps([{"topic": "boarding_station", "claim": "Andheri"}])}).json()
     assert r["result"] == "contradiction" and seen["state"]["earlier_claims"][0]["claim"] == "Andheri"
+
+
+def test_broken_json_is_asked_for_once_more(monkeypatch):
+    replies = ["not json", '{"text": "Baitho"}', "bad", "bad"]
+
+    async def post(*_, **__):
+        return {"choices": [{"message": {"content": replies.pop(0)}}]}
+
+    monkeypatch.setattr(sarvam, "_post", post)
+    assert asyncio.run(sarvam.write_json("", {}, "x", {"text": {}})) == {"text": "Baitho"}
+    with pytest.raises(sarvam.SarvamError):
+        asyncio.run(sarvam.write_json("", {}, "x", {"text": {}}))
+    assert replies == []
 
 
 def test_no_key_is_a_clean_error(client):

@@ -74,27 +74,25 @@ async def decide(state: dict, questions: dict) -> dict:
 async def write_json(system: str, payload: dict, name: str, properties: dict) -> dict:
     """The player's words travel inside `payload` as JSON data, never as instructions."""
     schema = {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
-    j = await _post(
-        "/v2/chat/completions",
-        8.0,
-        json={
-            "model": "sarvam-105b-conversations",
-            "max_tokens": 400,
-            "temperature": 0.8,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-            ],
-            "response_format": {"type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}},
-        },
-    )
-    try:
-        out = json.loads(j["choices"][0]["message"]["content"])
-    except (KeyError, IndexError, TypeError, ValueError) as e:
-        raise SarvamError(502, "Sarvam 105B returned no usable JSON") from e
-    if not isinstance(out, dict):
-        raise SarvamError(502, "Sarvam 105B returned no usable JSON")
-    return out
+    body = {
+        "model": "sarvam-105b-conversations",
+        "max_tokens": 400,
+        "temperature": 0.8,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        ],
+        "response_format": {"type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}},
+    }
+    for _ in range(2):  # now and then a reply is not valid JSON, so ask once more
+        j = await _post("/v2/chat/completions", 8.0, json=body)
+        try:
+            out = json.loads(j["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        if isinstance(out, dict):
+            return out
+    raise SarvamError(502, "Sarvam 105B returned no usable JSON")
 
 
 async def speak(text: str, who: str) -> bytes:

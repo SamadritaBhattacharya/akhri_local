@@ -9,7 +9,7 @@ SAFE = (
 AUNTY = (
     "You are Aunty on the last Mumbai local train: sharp, funny, filmy, secretly proud of the player. The player is holding a squat while "
     "arguing for your seat. Reply with one comeback that reacts to something specific they said and matches `verdict`: "
-    "convinced = you give in, grudgingly; unsure = you want a better reason; rejected = you roast the excuse. " + SAFE
+    "convinced = you grudgingly but clearly give them the seat, for example 'baitho' or 'le lo seat'; unsure = you want a better reason; rejected = you roast the excuse. " + SAFE
 )
 AUNTY_GENTLE = AUNTY + " Gentle mode is on: no roasting, warm encouragement only."
 TC = (
