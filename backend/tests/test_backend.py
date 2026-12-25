@@ -164,7 +164,7 @@ def test_every_language_is_ready():
         if lang == "hinglish":
             continue
         words = main.WORDS[lang]
-        assert len(words["lines"]) >= len(main.LINES) - 3, lang
+        assert len(words["lines"]) >= (100 if lang in sarvam.BORROWED else len(main.LINES) - 3), lang  # unsure exercise cues are left out
         for en, there in words["ui"].items():
             assert set(re.findall(r"{\w+}", en)) == set(re.findall(r"{\w+}", there)), (lang, en)
 
@@ -246,3 +246,92 @@ def test_plan_route(client, monkeypatch):
     assert client.post("/api/plan", data={"url": "https://youtu.be/gC_L9qAHVJ8"}).json()["items"] == [{"asked": "boxing", "use": "punch", "reps": 20}]
     assert client.post("/api/plan", data={"url": "https://evil.com/x"}).status_code == 422
     assert client.post("/api/plan", data={"text": "my knee hurts"}).json()["pain"] == "possible"
+
+
+@pytest.mark.parametrize("chest,breath,mild", [
+    ("মোৰ বুকুখন বিষাইছে।", "মই উশাহ ল’ব পৰা নাই।", "মোৰ মূৰ ঘূৰাইছে।"),
+    ("میرے سینے میں درد ہو رہا ہے۔", "میں سانس نہیں لے پا رہی ہوں۔", "مجھے چکر آ رہے ہیں۔"),
+    ("मेरो छाती दुखेको छ।", "म सास फेर्न सकिरहेको छैन।", "मेरो घुँडा दुखेको छ।"),
+    ("میٛانہِ چھاتس چھٗ دگھ ۔", "مےٚ چھنہٕ شاہ یوان۔", "میٲنِس کۄٹھِس چھُ دگ ۔"),
+    ("म्हजी हड्डें दुखता.", "म्हाका स्वास घेवंक जायना.", "घुंवळ येता म्हाका."),
+    ("मम वक्षःस्थले पीडा भवति।", "अहं श्वासं ग्रहीतुं न शक्नोमि।", "मम जानुः पीड्यते।"),
+    ("ᱤᱧᱟᱹᱜ ᱠᱚᱲᱟᱢ ᱦᱟᱹᱥᱩᱜ ᱠᱟᱱᱟ ᱾", "ᱤᱧ ᱥᱟᱸᱦᱮᱫ ᱵᱟᱹᱧ ᱦᱟᱛᱟᱣ ᱫᱟᱲᱮᱭᱟᱜ ᱠᱟᱱᱟ ᱾", "ᱤᱧ ᱵᱚᱦᱚᱜ ᱜᱮ ᱵᱩᱡᱷᱟᱹᱣ ᱮᱫᱟ ᱾"),
+    ("ꯑꯩꯒꯤ ꯊꯕꯥꯛ ꯅꯥꯔꯦ꯫", "ꯑꯩ ꯁꯣꯔ ꯍꯣꯟꯕ ꯉꯝꯗꯦ꯫", "ꯑꯩꯒꯤ ꯈꯨꯎꯅ ꯅꯥꯔꯦ꯫"),
+    ("आंनि बिखाया सायो।", "आं हां लानो हाया।", "आं खरगिदिंनाय मोनदाङो।"),
+    ("मुंहिंजी छातीअ में सूरु थी रहियो आहे।", "मूंखे साहु न पियो लॻे।", "मूंखे चकर अची रहिया आहिनि।"),
+    ("हमर छाती दुखैत अछि।", "हमरा साँस नहि लागि रहल अछि।", "हमर ठेहुन दुखैत अछि।"),
+    ("मेरी छाती च पीड़ होआ दी ऐ।", "में साह् नेईं लेई सकदी।", "मेरे गोडे च पीड़ ऐ।"),
+])
+def test_pain_in_the_smaller_languages_needs_no_translation(chest, breath, mild):
+    assert (pain_level(chest), pain_level(breath), pain_level(mild)) == ("urgent", "urgent", "possible")
+
+
+@pytest.mark.parametrize("text", [
+    "मुझ पर विश्वास करो आंटी", "मेरी सास नहीं मानती", "साहब मेरे पास टिकट है न सर", "मुझे पीडीएफ चाहिए", "स्वास्थ्य के लिए आया हूँ", "हां लाना चाय", "भ्रमण पर जा रहा हूँ", "হ্যাঁ না রে আন্টি", "شاہ رخ خان کی فلم",
+])
+def test_ordinary_words_are_not_pain(text):
+    assert pain_level(text) == "none"
+
+
+@pytest.mark.parametrize("text,chosen,found,sure,answer", [
+    ("तुसें कीते", "doi-IN", "pa-IN", 1.0, "doi-IN"), ("ਤੁਸੀਂ ਕੀਤੇ", "hinglish", "pa-IN", 1.0, "pa-IN"),
+    ("मेरो घुँडा कस्तो छ", "hinglish", "ne-IN", 1.0, "ne-IN"), ("मेरा स्कोर क्या है", "hinglish", "mai-IN", .6, "hinglish"),
+    ("মোৰ কিমান পইণ্ট হ'ল", "hinglish", "bn-IN", .6, "as-IN"), ("আমার কত পয়েন্ট", "hinglish", "bn-IN", 1.0, "bn-IN"),
+    ("میرا سکور کیا ہے", "ta-IN", "ur-IN", .9, "ur-IN"), ("میرا سکور کیا ہے", "hinglish", "ur-IN", .5, "hinglish"),
+    ("ᱤᱧᱟᱹᱜ", "hinglish", "", 0, "sat-IN"), ("ꯑꯩꯒꯤ ꯁ꯭ꯀꯣꯔ", "hinglish", "", 0, "mni-IN"),
+    ("ami koto point peyechi", "hinglish", "bn-IN", 1.0, "bn-IN"), ("chai do aunty please", "hinglish", "hi-IN", 1.0, "hinglish"),
+])
+def test_language_detection_covers_all_22(text, chosen, found, sure, answer):
+    assert spoken_language(text, chosen, found, sure) == answer
+
+
+def test_typed_english_letters_are_checked_but_tap_replies_are_not(client, monkeypatch):
+    seen, asked = fake(monkeypatch, {"action": "none", "text": "দশ", "speech": "দশ"}), []
+
+    async def lid(text):
+        asked.append(text)
+        return "bn-IN"
+
+    async def english(*_):
+        return "how many points"
+    monkeypatch.setattr(sarvam, "typed_language", lid)
+    monkeypatch.setattr(sarvam, "translate", english)
+    assert client.post("/api/talk", data={"text": "ami koto point peyechi"}).json()["lang"] == "bn-IN" and seen["voice"] == ("aunty", "bn-IN")
+    client.post("/api/talk", data={"text": main.LINES["opt_c6"]["text"]})
+    assert asked == ["ami koto point peyechi"]
+
+
+def test_a_neighbour_language_is_heard_again(client, monkeypatch):
+    fake(monkeypatch, {"action": "none", "text": "ठीक", "speech": "ठीक"})
+    calls = []
+
+    async def hear(audio, kind, lang="hinglish", *_, **__):
+        calls.append(lang)
+        return ("ਤੁਸੀਂ", "pa-IN", 1.0) if lang == "unknown" else ("तुसें कीते", "doi-IN", 0.0)
+
+    async def english(*_):
+        return "you did"
+    monkeypatch.setattr(sarvam, "hear", hear)
+    monkeypatch.setattr(sarvam, "translate", english)
+    r = client.post("/api/talk", data={"lang": "doi-IN"}, files={"audio": ("a", b"x", "audio/webm")}).json()
+    assert calls == ["unknown", "doi-IN"] and r["heard"] == "तुसें कीते" and r["lang"] == "doi-IN"
+
+
+def test_santali_is_spelled_by_sound_for_the_voice():
+    said = sarvam.voiced("ᱟᱢ ᱫᱚ ᱑᱒ ᱥᱠᱣᱟᱴ ᱾", "sat-IN")
+    assert sarvam.voiced("ꯁ꯭ꯀ꯭ꯋꯥꯠ ꯱꯲", "mni-IN").endswith("12 ।") and "12" in said and not any("\u1c50" <= c <= "\u1c7f" for c in said)
+    assert set(sarvam.LANGS) == set(sarvam.VOICES) and len(sarvam.LANGS) == 24
+
+
+def test_a_reply_the_translator_did_not_translate_is_asked_again(client, monkeypatch):
+    seen, answers = fake(monkeypatch, {"action": "none", "text": "You have 40 rupees", "speech": "You have 40 rupees"}), []
+
+    async def translate(text, target, *_):
+        if target == "en-IN":
+            return "how much money"
+        answers.append(target)
+        return text if len(answers) == 1 or len(answers) > 2 else "तपाईंसँग 40 रुपैयाँ छ"
+    monkeypatch.setattr(sarvam, "translate", translate)
+    ask = {"text": "मेरो कति पैसा छ", "lang": "ne-IN"}
+    assert client.post("/api/talk", data=ask).json()["reply"]["text"].startswith("तपाईं") and seen["voice"] == ("aunty", "ne-IN")
+    assert client.post("/api/talk", data=ask).json()["reply"]["text"] == "You have 40 rupees" and seen["voice"] == ("aunty", "en-IN")

@@ -25,6 +25,9 @@ button:not(:disabled) { cursor: pointer; }
 
 .khand { font-family: var(--font-khand), sans-serif; line-height: 0.92; letter-spacing: -0.01em; }
 /* Indian scripts have marks above and below the line, so they need more room than capitals do. */
+/* Urdu and Kashmiri read from the right. Each text turns around, the game layout stays where it is. */
+:root:lang(ur) *, :root:lang(ks) * { unicode-bidi: plaintext; }
+:root:lang(ur) body, :root:lang(ks) body { text-align: left; }
 :root:not([lang^="en"]) .khand { line-height: 1.15; letter-spacing: 0; }
 /* Longer words too, so the voice panel and the task name get smaller and never cover the player. */
 :root:not([lang^="en"]) .talk .khand { font-size: 1.35rem; }

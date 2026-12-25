@@ -1,8 +1,10 @@
 "use client";
+import { Coffee, FastForward, GlassWater, Languages, Mic, Pause } from "lucide-react";
+import type { ReactNode } from "react";
 import { MOVES, POSES, RIDE, STATIONS } from "@/core/config";
 import type { Game, Item } from "@/core/engine";
 import { LEGS, pointsOf, progressOf, speedOf } from "@/core/engine";
-import { t } from "@/core/i18n";
+import { ENGLISH, t, type Lang } from "@/core/i18n";
 import { WHO_NAME, type Who } from "@/core/lines";
 import { SplitFlap } from "@/components/SplitFlap";
 
@@ -11,7 +13,7 @@ export type Story = { stage: "speaking" | "listening" | "thinking"; heard: strin
 /** A plain copy of what the screen needs, taken ten times a second. */
 export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string }; inFrame: boolean; points: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
 /** The mic during the workout. */
-export type Ear = { state: "off" | "on" | "hearing" | "thinking"; heard: string };
+export type Ear = { state: "off" | "on" | "hearing" | "thinking"; heard: string; lang?: string };
 
 export function snap(g: Game): Snap {
   const k = g.task;
@@ -49,7 +51,7 @@ function Route({ s }: { s: Snap }) {
   );
 }
 
-export function Hud({ s, pays, onBuy, onTalk, onPause, onSkip, sample, talking, ear }: { s: Snap; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
+export function Hud({ s, pays, onBuy, onTalk, onPause, onSkip, sample, talking, ear, sound }: { sound: ReactNode; s: Snap; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
   const riding = s.phase === "ride", shop = riding || s.phase === "station", story = s.phase === "argue" || s.phase === "question";
   const showTask = riding || s.phase === "warmup" || s.phase === "argue";
   return (
@@ -61,7 +63,7 @@ export function Hud({ s, pays, onBuy, onTalk, onPause, onSkip, sample, talking, 
           <p className="khand mt-1 border-t-2 border-current/25 pt-1 text-xl font-bold tabular-nums">{t("{n} points", { n: s.points })}</p>
         </div>
         <div className="flex min-w-0 flex-1 justify-center [text-shadow:none] max-md:order-last max-md:basis-full"><Route s={s} /></div>
-        <div className="pointer-events-auto flex gap-2 [text-shadow:none]"><button className="btn btn-paper" onClick={onPause}>{t("Pause")}</button></div>
+        <div className="pointer-events-auto flex flex-wrap justify-end gap-2 [text-shadow:none]">{sound}<button className="btn btn-paper max-md:!px-3" aria-label={t("Pause")} onClick={onPause}><Pause aria-hidden className="size-6" fill="currentColor" /><span className="max-md:hidden">{t("Pause")}</span></button></div>
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-start pt-3 text-center">
@@ -80,7 +82,7 @@ export function Hud({ s, pays, onBuy, onTalk, onPause, onSkip, sample, talking, 
       </div>
 
       <div className={`flex items-end justify-between gap-3 ${talking && s.phase !== "argue" ? "invisible" : ""}`}>
-        <div className="min-w-0 max-w-[23rem] max-md:max-w-[11.5rem]">
+        <div className={`min-w-0 max-w-[23rem] max-md:max-w-[11.5rem] ${s.phase === "argue" ? "xl:max-w-[min(23rem,calc(50vw-26rem))]" : ""}`}>
           {showTask && <div key={s.task.title + s.task.rush} className="pop mb-3">
             {s.task.asked && !s.inspect && <p className="khand mb-1 w-fit rounded bg-signal px-2 py-1 text-lg font-bold text-ink [text-shadow:none]">{t("Your list: {name}", { name: s.task.asked })}</p>}
             <h2 className="khand task text-6xl font-bold max-md:text-3xl">{t(s.task.title)}</h2>
@@ -92,12 +94,12 @@ export function Hud({ s, pays, onBuy, onTalk, onPause, onSkip, sample, talking, 
         <div className="flex flex-col items-end gap-3">
           {!story && s.phase !== "cooldown" && s.phase !== "warmup" && <Speedo speed={s.speed} />}
           {ear.state !== "off" && <div role="status" className="flex max-w-sm items-center gap-3 rounded-xl bg-ink/85 px-4 py-2 text-left [text-shadow:none] max-md:max-w-[12rem]">
-            <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full bg-stop ${ear.state === "hearing" ? "hearing" : ""}`}><svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="#fff" strokeWidth="2.200" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span>
-            <p className="text-lg font-bold leading-tight max-md:text-sm">{ear.heard ? `“${ear.heard}”` : ear.state === "hearing" ? t("Listening to you") : ear.state === "thinking" ? t("Aunty heard you") : t("Mic is on. Just talk to Aunty.")}</p>
+            <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full bg-stop ${ear.state === "hearing" ? "hearing" : ""}`}><Mic className="size-5" color="#fff" strokeWidth={2.4} /></span>
+            <p className="text-lg font-bold leading-tight max-md:text-sm">{ear.heard ? <>“{ear.heard}”{ear.lang && ENGLISH[ear.lang as Lang] && <span className="mt-1 flex items-center gap-1 text-base text-signal max-md:text-sm"><Languages aria-hidden className="size-4" />{ENGLISH[ear.lang as Lang]}</span>}</> : ear.state === "hearing" ? t("Listening to you") : ear.state === "thinking" ? t("Aunty heard you") : t("Mic is on. Just talk to Aunty.")}</p>
           </div>}
           <div className="pointer-events-auto flex flex-wrap justify-end gap-3 [text-shadow:none]">
             {(s.phase === "warmup" || s.phase === "cooldown" || s.phase === "station" || s.phase === "chai") && <button className="btn btn-paper" onClick={onSkip}>{s.phase === "cooldown" ? t("Finish") : t("Go now")}</button>}
-            {shop && <><button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={onTalk}><svg aria-hidden viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>{t("Talk")}</button>{!s.watered && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={() => onBuy("water")}>{t("Free water")}</button>}<button className="btn btn-teal max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.chai.price} onClick={() => onBuy("chai")}>₹{RIDE.chai.price} {t("Chai")}</button><button className="btn btn-go max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.express.price || s.express > 0} onClick={() => onBuy("express")}>{s.express > 0 ? `${t("Express")} ${s.express}` : `₹${RIDE.express.price} ${t("Express")}`}</button></>}
+            {shop && <><button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={onTalk}><Mic aria-hidden className="size-6" strokeWidth={2.4} />{t("Talk")}</button>{!s.watered && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={() => onBuy("water")}><GlassWater aria-hidden className="size-6" strokeWidth={2.4} />{t("Free water")}</button>}<button className="btn btn-teal max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.chai.price} onClick={() => onBuy("chai")}><Coffee aria-hidden className="size-6" strokeWidth={2.4} />₹{RIDE.chai.price} {t("Chai")}</button><button className="btn btn-go max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.express.price || s.express > 0} onClick={() => onBuy("express")}><FastForward aria-hidden className="size-6" strokeWidth={2.4} />{s.express > 0 ? `${t("Express")} ${s.express}` : `₹${RIDE.express.price} ${t("Express")}`}</button></>}
           </div>
         </div>
       </div>
@@ -137,7 +139,7 @@ export function ArguePanel({ story, who, level, onPick, onDone }: { story: NonNu
       {story.stage === "listening" && story.missed && <p role="alert" className="mb-3 rounded-lg bg-signal px-4 py-2 text-xl font-bold">{story.mic ? t("I didn't catch that. Come closer and say it again.") : t("I still can't hear you. Tap a reply instead.")}</p>}
       {story.stage === "thinking" && <><p className="khand text-3xl font-bold">{t("{name} is thinking. Stand up and breathe.", { name: t(WHO_NAME[who]) })}</p></>}
       {story.stage === "listening" && (story.mic
-        ? <><div className="flex items-center gap-5"><span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-stop" style={{ boxShadow: `0 0 0 ${4 + level * 22}px rgba(197,48,31,.25)` }}><svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span><div className="flex-1"><p className="khand text-3xl font-bold">{t("Mic is on. Say it out loud!")}</p><p>{t("Sent to Sarvam through our server, not stored by us.")}</p></div><button className="btn btn-paper" onClick={onDone}>{t("Done")}</button></div>
+        ? <><div className="flex items-center gap-5"><span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-stop" style={{ boxShadow: `0 0 0 ${4 + level * 22}px rgba(197,48,31,.25)` }}><Mic className="size-8" color="#fff" strokeWidth={2.2} /></span><div className="flex-1"><p className="khand text-3xl font-bold">{t("Mic is on. Say it out loud!")}</p><p>{t("Sent to Sarvam through our server, not stored by us.")}</p></div><button className="btn btn-paper" onClick={onDone}>{t("Done")}</button></div>
           <div className="mt-3 flex flex-wrap gap-2">{story.options.slice(0, 3).map((o) => <button type="button" key={o} className="min-h-11 rounded-lg border-2 border-ink px-3 py-1 text-left text-base font-semibold hover:bg-signal max-md:text-sm" onClick={() => onPick(o)}>{o}</button>)}</div></>
         : <form onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("reply"); if (typeof v === "string" && v.trim()) onPick(v.trim()); }}>
             <div className="grid gap-2 md:grid-cols-3">{story.options.map((o) => <button type="button" key={o} className="min-h-12 rounded-lg border-3 border-ink px-4 py-2 text-left text-lg font-bold leading-snug hover:bg-signal md:text-base" onClick={() => onPick(o)}>{o}</button>)}</div>

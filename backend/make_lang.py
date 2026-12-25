@@ -2,7 +2,7 @@
 
 Sarvam 105B   writes character lines and exercise instructions natively, so jokes and safety cues survive.
 Mayura        drafts the rest of the screen text, and 105B corrects each draft against the English.
-Sarvam Translate does the health text, which must stay formal and exact.
+Sarvam Translate does the health text, which must stay formal and exact, and everything in the 12 languages Mayura does not know.
 
 English lines were written by hand in en-IN.json. Only missing entries are made. Usage: python make_lang.py [--polish] [ta-IN mr-IN ...]
 """
@@ -20,13 +20,16 @@ TWISTER = {
     "mr-IN": "कच्चा पापड, पक्का पापड!", "ta-IN": "யாரு தச்ச சட்டை, தாத்தா தச்ச சட்டை!",
     "te-IN": "కాకీక కాకికి కాక కేకికా!", "bn-IN": "পাখি পাকা পেঁপে খায়!", "gu-IN": "કાચો પાપડ, પાકો પાપડ!",
     "kn-IN": "ಕಪ್ಪು ಕುಂಕುಮ, ಕೆಂಪು ಕುಂಕುಮ!", "ml-IN": "പച്ചപ്പാള, പഴുത്തപാള!", "pa-IN": "ਕੱਚਾ ਪਾਪੜ, ਪੱਕਾ ਪਾਪੜ!", "od-IN": "କଞ୍ଚା ପାମ୍ପଡ଼, ପକ୍କା ପାମ୍ପଡ଼!",
+    "as-IN": "কেঁচা পাপৰ, পকা পাপৰ!", "ur-IN": "کچا پاپڑ، پکا پاپڑ!", "ne-IN": "काँचो पापड, पाकेको पापड!", "kok-IN": "कच्चो पापड, पक्को पापड!", "ks-IN": "کچا پاپڑ، پکا پاپڑ!", "sd-IN": "कचो पापड़, पको पापड़!",
+    "sa-IN": "अपक्वः पर्पटः, पक्वः पर्पटः!", "sat-IN": "ᱠᱟᱪᱟ ᱯᱟᱯᱚᱲ, ᱯᱟᱠᱟ ᱯᱟᱯᱚᱲ!", "mni-IN": "ꯀꯆꯥ ꯄꯥꯄꯔ, ꯄꯀꯥ ꯄꯥꯄꯔ!", "brx-IN": "गोथां पापर, गोमोन पापर!", "mai-IN": "काँच पापड़, पाकल पापड़!", "doi-IN": "कच्चा पापड़, पक्का पापड़!",
 }
 # Small words a translator got badly wrong (Tamil "Chai" came back as liquor), so they are fixed by hand.
-_CODES = ("hi-IN", "mr-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "pa-IN", "od-IN")
+_CODES = ("hi-IN", "mr-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "pa-IN", "od-IN",
+          "as-IN", "ur-IN", "ne-IN", "kok-IN", "ks-IN", "sd-IN", "sa-IN", "sat-IN", "mni-IN", "brx-IN", "mai-IN", "doi-IN")
 FIXED = {
-    "Chai": dict(zip(_CODES, ("चाय", "चहा", "டீ", "టీ", "চা", "ચા", "ಟೀ", "ചായ", "ਚਾਹ", "ଚା"))),
-    "Express": dict(zip(_CODES, ("एक्सप्रेस", "एक्सप्रेस", "எக்ஸ்பிரஸ்", "ఎక్స్‌ప్రెస్", "এক্সপ্রেস", "એક્સપ્રેસ", "ಎಕ್ಸ್‌ಪ್ರೆಸ್", "എക്സ്പ്രസ്", "ਐਕਸਪ੍ਰੈਸ", "ଏକ୍ସପ୍ରେସ"))),
-    "Aunty": dict(zip(_CODES, ("आंटी", "आंटी", "ஆன்ட்டி", "ఆంటీ", "আন্টি", "આંટી", "ಆಂಟಿ", "ആന്റി", "ਆਂਟੀ", "ଆଣ୍ଟି"))),
+    "Chai": dict(zip(_CODES, ("चाय", "चहा", "டீ", "టీ", "চা", "ચા", "ಟೀ", "ചായ", "ਚਾਹ", "ଚା", "চাহ", "چائے", "चिया", "च्या", "چاے", "चांहि", "चायम्", "ᱪᱟ", "ꯆꯥ", "साहा", "चाह", "चाऽ"))),
+    "Express": dict(zip(_CODES, ("एक्सप्रेस", "एक्सप्रेस", "எக்ஸ்பிரஸ்", "ఎక్స్‌ప్రెస్", "এক্সপ্রেস", "એક્સપ્રેસ", "ಎಕ್ಸ್‌ಪ್ರೆಸ್", "എക്സ്പ്രസ്", "ਐਕਸਪ੍ਰੈਸ", "ଏକ୍ସପ୍ରେସ", "এক্সপ্ৰেছ", "ایکسپریس", "एक्सप्रेस", "एक्सप्रेस", "ایکسپریس", "एक्सप्रेस", "एक्स्प्रेस्", "ᱮᱠᱥᱯᱨᱮᱥ", "ꯑꯦꯛꯁꯞꯔꯦꯁ", "एक्सप्रेस", "एक्सप्रेस", "एक्सप्रेस"))),
+    "Aunty": dict(zip(_CODES, ("आंटी", "आंटी", "ஆன்ட்டி", "ఆంటీ", "আন্টি", "આંટી", "ಆಂಟಿ", "ആന്റി", "ਆਂਟੀ", "ଆଣ୍ଟି", "আণ্টি", "آنٹی", "आन्टी", "आंटी", "آنٹی", "आंटी", "आण्टी", "ᱟᱱᱴᱤ", "ꯑꯥꯟꯇꯤ", "आन्टी", "आंटी", "आंटी"))),
 }
 # Cues the model kept getting wrong (Bengali said "heel" for "knee"), or that the check could not read back.
 BY_HAND = {
@@ -40,6 +43,8 @@ BY_HAND = {
         "Knees up to hip height, one at a time": "হাঁটু কোমর পর্যন্ত তোলো, একটা একটা করে", "Step wide, bend one knee, come back to centre": "পা চওড়া করে রাখো, একটা হাঁটু ভাঁজ করো, আবার মাঝে ফিরে এসো",
     },
     "ml-IN": {"If something hurts now, rest today. If your knees, back or shoulders are often sore, choose them above and you will get gentler exercises.": "ഇപ്പോൾ എന്തെങ്കിലും വേദനിക്കുന്നുണ്ടെങ്കിൽ, ഇന്ന് വിശ്രമിക്കുക. നിങ്ങളുടെ കാൽമുട്ടുകളോ പുറമോ തോളുകളോ പതിവായി വേദനിക്കാറുണ്ടെങ്കിൽ, അവ മുകളിൽ തിരഞ്ഞെടുക്കുക. അപ്പോൾ നിങ്ങൾക്ക് ലളിതമായ വ്യായാമങ്ങൾ ലഭിക്കും."},
+    "ur-IN": {"Home! Ride time: {time}": "گھر آ گیا! سفر کا وقت: {time}", "New title: {name}": "نیا خطاب: {name}", "Out of money near {name}": "{name} کے پاس پیسے ختم", "You got off near {name}": "{name} کے پاس اترے", "Your list: {name}": "آپ کی فہرست: {name}", "next stop {name}": "اگلا اسٹاپ {name}"},
+    "mni-IN": {"Real pain": "Real pain", "Just an excuse": "Just an excuse"},  # it came back as "coldness" and "treasure", so these stay in English
     "kn-IN": {"fix_lunge_2": "ಇದು ಲಂಜ್ ಆ ಅಥವಾ ಶೂ ನೋಡ್ತಿದ್ದೀರಾ? ಒಂದು ಕಡೆ ಪೂರ್ತಿ ಬಗ್ಗಿ!", "fix_punch_1": "ಸೊಳ್ಳೆ ಓಡಿಸ್ತಿದ್ದೀರಾ? ಕೈ ಪೂರ್ತಿ ನೇರ, ಭುಜದ ಎತ್ತರಕ್ಕೆ!"},
     "gu-IN": {"fix_up_g": "હાથ થોડા વધુ ઉપર. થઈ જશે.", "fix_side_1": "દરવાજો રોકો છો કે હવા? હાથ બાજુમાં, ખભા સુધી!", "fix_tilt_2": "બારીની બહાર ડોકિયું કરવાની મનાઈ છે! વચ્ચે, સીધા ઊભા રહો."},
     "pa-IN": {"fix_tall_1": "ਸੀਟ ਮਿਲੀ ਨਹੀਂ, ਤੇ ਬੈਠਣਾ ਸ਼ੁਰੂ? ਸਿੱਧੇ ਖੜ੍ਹੇ ਹੋ ਜਾਓ!"},
@@ -94,7 +99,7 @@ def screen_text() -> tuple[set[str], set[str], set[str]]:
     cfg = (FRONT / "core" / "config.ts").read_text(encoding="utf-8")
     plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
     hints |= set(re.findall(r"hint: " + string, cfg)) | {"Stay low for bonus money. Stand up any time."}
-    return plain - formal - hints, formal, hints
+    return {x for x in plain - formal - hints if re.search("[a-z]", x, re.I)}, formal, hints
 
 
 _gap = asyncio.Lock()
@@ -122,7 +127,9 @@ def intact(text: str, out: str) -> str:
             return ""
     if set(re.findall(r"\{\w+\}", out)) - set(re.findall(r"\{\w+\}", text)):  # one was made up
         return ""
-    return out.strip() if text.endswith((".", "!", "?")) else out.strip().rstrip(".।")
+    if re.search(r"(.{10,}?)[\s.،,]*\1", out) and not re.search(r"(.{10,}?)[\s.,]*\1", text):  # the translator got stuck and repeats itself
+        return ""
+    return out.strip() if text.endswith((".", "!", "?")) else out.strip().rstrip(".।۔᱾꯫ ")
 
 
 async def screens(lang: str, texts: list[str], formal: bool) -> dict[str, str]:
@@ -180,7 +187,28 @@ async def polish(lang: str, drafts: dict[str, str]) -> dict[str, str]:
     return done
 
 
+async def small(lang: str) -> None:
+    """One of the 12 languages 105B cannot be trusted to write. The hand-written English lines go through Sarvam Translate."""
+    path = OUT / f"{lang}.json"
+    have = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"lines": {}, "ui": {}}
+    plain, formal, hints = screen_text()
+    english = json.loads((OUT / "en-IN.json").read_text(encoding="utf-8"))["lines"]
+    keep, new = plain | formal | hints, {k: v for k, v in english.items() if k not in have["lines"]}
+    done = await screens(lang, sorted({*new.values(), *(keep - set(have["ui"]))}), True)
+    have["lines"] |= {k: done[v] for k, v in new.items() if v in done} | {"twister": TWISTER[lang]}
+    have["ui"] |= {k: done[k] for k in keep if k in done} | {en: by[lang] for en, by in FIXED.items()} | BY_HAND.get(lang, {})
+    fresh = {**{k: have["lines"][k] for k in new if k.startswith("fix_") and k in have["lines"]}, **{h: done[h] for h in hints if h in done}}
+    for k in await wrong_cues(lang, fresh):  # an English or Hinglish cue is better than one that may name the wrong body part
+        print(lang, "cue left out:", k, fresh[k])
+        have["lines"].pop(k, None), have["ui"].pop(k, None)
+    have = {"lines": {k: have["lines"][k] for k in LINES if k in have["lines"]}, "ui": {k: v for k, v in sorted(have["ui"].items()) if k in keep}}
+    path.write_text(json.dumps(have, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(lang, len(have["lines"]), "lines,", len(have["ui"]), "screen texts")
+
+
 async def make(lang: str) -> None:
+    if lang in sarvam.BORROWED:
+        return await small(lang)
     path = OUT / f"{lang}.json"
     have = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"lines": {}, "ui": {}}
     old = {*have["lines"], *have["ui"]}  # already checked once

@@ -96,6 +96,8 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Voice tasks: shout to start, an acting job on the first and last leg, order at Dadar, announce or act at Bandra, tongue twister at Andheri, shout at home, and the Talk button. The ride waits during each one.
 - Grunts use loudness only. They give a small bonus and never penalise silence during a rep.
 - Commands: "easy karo", "aur tez", "bas", "dard ho raha hai". Stop must also work by button.
+- Mic and speaker are chosen in `frontend/game/AudioBar.tsx` and kept by `frontend/game/devices.ts`. Every sound and recording must follow that choice, also when headphones are pulled out mid-ride.
+- Icons come from `lucide-react`.
 - Quiet mode offers tap replies for anyone who cannot use a mic.
 
 ## Sarvam
@@ -111,7 +113,8 @@ Base URL `https://api.sarvam.ai`, header `api-subscription-key`.
 | Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Judge excuses, detect contradictions |
 | Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Character voices, native ones per language |
 | Mayura | `POST /translate` | `mayura:v1` | English for the pain check and scorecard, screen drafts |
-| Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Health text drafts |
+| Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Health text drafts, and everything in the 12 languages Mayura lacks |
+| Language ID | `POST /text-lid` | none | Language of a typed line in English letters |
 | Dictate | `POST /v2/dictate` | default | Spoken orders and commands to one JSON action |
 | Document AI | `POST /doc-ai/v1/job/extract` | default | Station names on a ticket photo the player chooses to add |
 
@@ -171,11 +174,14 @@ At most two exchanges per argument, so it never becomes a long wait.
 
 ## Languages
 
-Hinglish by default, plus Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi and Odia.
+Hinglish by default, plus English and all 22 official Indian languages. The spoken language is detected on every clip (`spoken_language` in `backend/rules.py`); the menu sets the screen and breaks ties.
+
+- 12 languages have no Bulbul voice and no Mayura (`BORROWED` in `backend/sarvam.py`). The closest voice reads them. 105B drifts into Hindi when it jokes in them, so it writes English and Sarvam Translate does the rest.
+- Someone who picked a small language and is heard as its bigger neighbour (`NEAR`) is heard again in the language they picked.
 
 - Wrap screen text in `t("...")` and health text in `formal("...")` (`frontend/core/i18n.ts`), then run `backend/make_lang.py`. It writes `backend/data/lang/*.json`.
 - Never trust a raw translation: Mayura turned "Chai" into liquor and "The mic is off" into an order. 105B corrects the drafts, and exercise lines are checked for the right body part. Read the health text yourself.
-- Pain words are only known in Hindi and English, so every other language goes through Mayura to English first. Keep that check before any joke.
+- Pain words are known in Hindi, English and the 12 smaller languages, where translation is not safe ("my chest hurts" in Manipuri became "tired of my job"). Every language also goes to English first. Keep that check before any joke. Test new words against ordinary ones: "विश्वास" contains the word for breath.
 - Safety text also shows its English original.
 
 ## Trainer brain

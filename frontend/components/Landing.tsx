@@ -170,7 +170,7 @@ export default function Landing() {
               ))}
             </ol>
             <div data-in className="mt-20 grid gap-x-14 gap-y-8 border-t-3 border-ink pt-10 text-lg leading-relaxed md:grid-cols-2">
-              <p><strong className="khand mb-2 block text-3xl">Argue in your own language</strong>Play in Hinglish, English or ten Indian languages. Mayura and Sarvam Translate help put the screens in your language, and Bulbul gives the characters local voices.</p>
+              <p><strong className="khand mb-2 block text-3xl">Argue in your own language</strong>Speak any of the 22 official Indian languages, English or Hinglish. Saaras works out which one it is, and Aunty answers in it. Sarvam Translate puts the screens in your language too.</p>
               <p><strong className="khand mb-2 block text-3xl">Just talk, any time</strong>Ask “আমার কতটা progress হয়েছে?” in the middle of a squat and Aunty answers in Bengali, with your real numbers. Say “ek chai do” and the chaiwala turns up. Show Document AI a real train ticket, and the checker knows where you got on.</p>
               <p><strong className="khand mb-2 block text-3xl">Bring your own workout</strong>Say your own list of exercises, or paste a favourite YouTube workout. Sarvam 105B turns it into moves the camera can count.</p>
               <p><strong className="khand mb-2 block text-3xl">Someone keeps count</strong>Daily streak, points, titles and a new dare every day. If your reps stay sloppy, the ticket checker comes to look.</p>

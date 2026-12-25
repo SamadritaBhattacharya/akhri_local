@@ -4,8 +4,17 @@ import { LINES, type LineId } from "./lines";
 export const LANGS = [
   ["hinglish", "Hinglish"], ["hi-IN", "हिन्दी"], ["en-IN", "English"], ["mr-IN", "मराठी"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"],
   ["bn-IN", "বাংলা"], ["gu-IN", "ગુજરાતી"], ["kn-IN", "ಕನ್ನಡ"], ["ml-IN", "മലയാളം"], ["pa-IN", "ਪੰਜਾਬੀ"], ["od-IN", "ଓଡ଼ିଆ"],
+  ["as-IN", "অসমীয়া"], ["ur-IN", "اردو"], ["ne-IN", "नेपाली"], ["kok-IN", "कोंकणी"], ["mai-IN", "मैथिली"], ["doi-IN", "डोगरी"], ["sd-IN", "सिन्धी"], ["ks-IN", "کٲشُر"],
+  ["sa-IN", "संस्कृतम्"], ["sat-IN", "ᱥᱟᱱᱛᱟᱲᱤ"], ["mni-IN", "ꯃꯩꯇꯩꯂꯣꯟ"], ["brx-IN", "बर'"],
 ] as const;
 export type Lang = (typeof LANGS)[number][0];
+/** The same names in English letters, for anyone who cannot read that script. */
+export const ENGLISH: Partial<Record<Lang, string>> = {
+  "hi-IN": "Hindi", "mr-IN": "Marathi", "ta-IN": "Tamil", "te-IN": "Telugu", "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam", "pa-IN": "Punjabi", "od-IN": "Odia",
+  "as-IN": "Assamese", "ur-IN": "Urdu", "ne-IN": "Nepali", "kok-IN": "Konkani", "mai-IN": "Maithili", "doi-IN": "Dogri", "sd-IN": "Sindhi", "ks-IN": "Kashmiri", "sa-IN": "Sanskrit", "sat-IN": "Santali", "mni-IN": "Manipuri", "brx-IN": "Bodo",
+};
+/** Bulbul has no voice of its own for these, so the closest language reads them. */
+export const borrowedVoice = (l: Lang) => LANGS.findIndex(([x]) => x === l) >= 12;
 type Words = { lines: Partial<Record<LineId, string>>; ui: Record<string, string> };
 
 const EMPTY: Words = { lines: {}, ui: {} };

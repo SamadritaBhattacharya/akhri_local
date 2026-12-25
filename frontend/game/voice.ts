@@ -3,12 +3,14 @@ import { lang, lineSpeech } from "@/core/i18n";
 import { LINES, type LineId, type Who } from "@/core/lines";
 import { VAD_OPEN, Vad } from "@/core/vad";
 import { live } from "@/three/live";
+import { onSound, route, sound } from "./devices";
 import { duck, listening, sfx } from "./sound";
 
 let current: HTMLAudioElement | null = null;
 let token = 0;
 const cache = new Map<string, Promise<string>>();
-export const voice = { muted: false };
+const loud = (a: HTMLAudioElement) => { a.volume = sound().volume; a.muted = sound().muted; };
+onSound((s, changed) => { if (current) { loud(current); if ("speaker" in changed) void route(current, s.speaker); } });
 
 function lineUrl(id: LineId): Promise<string> {
   const l = lang(), key = `${l}/${id}`; let p = cache.get(key);
@@ -33,40 +35,55 @@ async function play(who: Who, src: Promise<string> | null, speech: string): Prom
   live.speaking = who; duck(true);
   const readTime = () => new Promise<void>((r) => setTimeout(r, 900 + speech.length * 45));
   try {
-    if (voice.muted) { await readTime(); return; }
     try {
       if (!src) throw new Error("no audio");
       const url = await Promise.race([src, new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), 3500))]);
       if (mine !== token) return;
-      const a = new Audio(url); current = a;
+      const a = new Audio(url); current = a; loud(a); await route(a); if (mine !== token) return;
       await new Promise<void>((res, rej) => { a.onended = () => res(); a.onpause = () => res(); a.onerror = () => rej(new Error("audio")); a.play().catch(rej); });
     } catch {
       if (mine !== token) return;
-      const want = lang() === "hinglish" ? "hi" : lang().slice(0, 2), v = typeof speechSynthesis === "undefined" ? undefined : speechSynthesis.getVoices().find((x) => x.lang.startsWith(want));
+      const want = lang() === "hinglish" ? "hi" : lang().split("-")[0], v = typeof speechSynthesis === "undefined" ? undefined : speechSynthesis.getVoices().find((x) => x.lang.startsWith(want));
       if (!v) { await readTime(); return; }
-      const u = new SpeechSynthesisUtterance(speech); u.voice = v; u.lang = v.lang; u.rate = 1.1; u.pitch = who === "aunty" ? 1.25 : 0.85;
+      const u = new SpeechSynthesisUtterance(speech); u.voice = v; u.lang = v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85;
       await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, 7000))]);
     }
   } finally { if (mine === token) { live.speaking = null; current = null; duck(false); } }
 }
-export const sayLine = (id: LineId) => play(LINES[id].who, voice.muted ? null : lineUrl(id), lineSpeech(id));
+export const sayLine = (id: LineId) => play(LINES[id].who, lineUrl(id), lineSpeech(id));
 export const sayReply = (who: Who, r: { text: string; audio: string | null }) => play(who, r.audio ? Promise.resolve(`data:audio/mpeg;base64,${r.audio}`) : null, r.text);
 
 export type Recording = { stop: () => void; cancel: () => void; talking: () => boolean; done: Promise<Blob | null> };
 /** The mic is opened once and each clip ends by itself when the player stops talking. */
 export class Mic {
   private stream: MediaStream | null = null; private ctx: AudioContext | null = null; private an: AnalyserNode | null = null;
+  private src: MediaStreamAudioSourceNode | null = null; private rec: Recording | null = null; private off = false; private closed = false; private turn = 0;
+  private unwatch = onSound((_, changed) => { if ("mic" in changed && this.stream) void this.swap(); });
+  private plugged = () => { if (!sound().mic && this.stream) void this.swap(); }; // headphones went in or out, and we follow the computer
   async open() {
     if (this.stream) return;
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-    this.ctx = new AudioContext(); this.an = this.ctx.createAnalyser(); this.an.fftSize = 1024;
-    this.ctx.createMediaStreamSource(this.stream).connect(this.an);
+    await this.connect(); this.ctx?.resume();
+    navigator.mediaDevices.addEventListener?.("devicechange", this.plugged);
   }
+  private async connect() {
+    const mine = ++this.turn, want = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, id = sound().mic;
+    // The chosen mic may be unplugged today. Then use the usual one.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: id ? { ...want, deviceId: { exact: id } } : want }).catch((e) => { if (id && (e as Error).name !== "NotAllowedError") return navigator.mediaDevices.getUserMedia({ audio: want }); throw e; });
+    if (this.closed || mine !== this.turn) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const old = this.stream; this.rec?.cancel(); this.src?.disconnect(); this.stream = stream;
+    if (!this.ctx) { this.ctx = new AudioContext(); this.an = this.ctx.createAnalyser(); this.an.fftSize = 1024; }
+    this.src = this.ctx.createMediaStreamSource(stream); this.src.connect(this.an!); this.mute(this.off);
+    for (const t of stream.getAudioTracks()) t.onended = () => { if (this.stream === stream) void this.swap(); }; // pulled out mid-ride
+    old?.getTracks().forEach((t) => t.stop());
+  }
+  private swap() { return this.connect().catch((e) => console.warn(e)); }
+  /** A muted mic hears nothing at all: the browser sends silence. */
+  mute(off: boolean) { this.off = off; if (off) this.rec?.cancel(); this.stream?.getAudioTracks().forEach((t) => { t.enabled = !off; }); }
   get ready() { return !!this.stream; }
   level(): number { if (!this.an) return 0; const b = new Float32Array(this.an.fftSize); this.an.getFloatTimeDomainData(b); let s = 0; for (const v of b) s += v * v; return Math.sqrt(s / b.length); }
   /** Up to 8 s to start talking, then until a 1.5 s pause. Resolves null only if the mic picked up nothing at all. */
   record(onLevel: (l: number) => void, open = false): Recording {
-    if (!this.stream) return { stop: () => {}, cancel: () => {}, talking: () => false, done: Promise.resolve(null) };
+    if (!this.stream?.active) return { stop: () => {}, cancel: () => {}, talking: () => false, done: new Promise((r) => setTimeout(() => r(null), 500)) }; // unplugged, and no other mic yet
     // `open` listens in the background of the workout: no beeps, the train keeps its sound, and a silent clip is dropped.
     void this.ctx?.resume(); if (!open) { sfx.mic(true); listening(true); } // the train goes quiet so it is never mistaken for the player
     const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
@@ -83,7 +100,7 @@ export class Mic {
       if (heard === "done" || heard === "silent") end();
     }, 40);
     rec.start(200);
-    return { stop: () => { manual = true; end(); }, cancel: () => { cancelled = true; end(); }, talking: () => vad.began && rec.state !== "inactive", done };
+    return this.rec = { stop: () => { manual = true; end(); }, cancel: () => { cancelled = true; end(); }, talking: () => vad.began && rec.state !== "inactive", done };
   }
-  close() { this.stream?.getTracks().forEach((t) => t.stop()); void this.ctx?.close(); this.stream = null; this.ctx = null; }
+  close() { this.closed = true; this.unwatch(); navigator.mediaDevices.removeEventListener?.("devicechange", this.plugged); this.stream?.getTracks().forEach((t) => t.stop()); void this.ctx?.close(); this.stream = null; this.ctx = null; }
 }

@@ -1,5 +1,6 @@
 "use client";
 // "My own workout": say it, type it or paste a favourite video, and Aunty turns it into moves the camera can count.
+import { Mic as MicIcon, Square, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MOVES, POSES, type MoveId, type PoseId } from "@/core/config";
 import type { Plan } from "@/core/engine";
@@ -44,7 +45,7 @@ export function PlanBox({ plan, onPlan, quiet }: { plan: Plan; onPlan: (p: Plan 
         <div><label htmlFor="yt" className="mb-1 block font-bold">{t("Favourite YouTube workout (optional)")}</label><input id="yt" type="url" inputMode="url" maxLength={300} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtu.be/…" className={field} /></div>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn btn-go !min-h-12 !text-xl" disabled={busy || state === "mic" || (!text.trim() && !url.trim())} onClick={() => void make(text)}>{busy ? t("Making your plan") : t("Make my plan")}</button>
-          {!quiet && <button type="button" className={`btn !min-h-12 !text-xl ${state === "mic" ? "btn-stop" : "btn-paper"}`} disabled={busy} onClick={() => void speak()}>{state === "mic" ? t("Listening. Tap when done") : t("Say it instead")}</button>}
+          {!quiet && <button type="button" className={`btn !min-h-12 !text-xl ${state === "mic" ? "btn-stop" : "btn-paper"}`} disabled={busy} onClick={() => void speak()}>{state === "mic" ? <Square aria-hidden className="size-5" fill="currentColor" /> : <MicIcon aria-hidden className="size-6" />}{state === "mic" ? t("Listening. Tap when done") : t("Say it instead")}</button>}
         </div>
       </div>
       <p role="status" className={state && state !== "busy" && state !== "mic" ? "mt-3 rounded-lg bg-signal px-4 py-2 font-bold" : "mt-3"}>
@@ -55,7 +56,7 @@ export function PlanBox({ plan, onPlan, quiet }: { plan: Plan; onPlan: (p: Plan 
         {line && <p className="mt-1 text-lg">“{line}”</p>}
         <ol className="mt-3 grid gap-2">{plan.items.map((i, n) => (
           <li key={n} className="flex items-center gap-3 border-t-2 border-ink/15 pt-2 text-lg"><span className="khand w-12 shrink-0 text-3xl font-bold tabular-nums">{i.use in MOVES ? i.reps : "2 s"}</span><span className="min-w-0 flex-1"><b>{i.asked || t(nameOf(i.use))}</b><span className="block text-base">{t(nameOf(i.use))}</span></span>
-            <button type="button" aria-label={`${t("Remove")} ${i.asked}`} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-signal" onClick={() => { const items = plan.items.filter((_, m) => m !== n); onPlan(items.length ? { ...plan, items } : null); }}><svg aria-hidden viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.500" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg></button></li>))}</ol>
+            <button type="button" aria-label={`${t("Remove")} ${i.asked}`} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-signal" onClick={() => { const items = plan.items.filter((_, m) => m !== n); onPlan(items.length ? { ...plan, items } : null); }}><X aria-hidden className="size-6" strokeWidth={2.5} /></button></li>))}</ol>
       </div>}
     </fieldset>
   );

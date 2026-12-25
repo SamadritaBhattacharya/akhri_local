@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 import prompts
 import sarvam
-from rules import RateLimiter, clean_line, clean_plan, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
+from rules import NEAR, RateLimiter, clean_line, clean_plan, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
 
 ROOT = Path(__file__).parent
 for env_file in (ROOT.parent / ".env.local", ROOT.parent / ".env", ROOT / ".env"):
@@ -25,6 +25,7 @@ LINES: dict[str, dict] = json.loads((ROOT / "data" / "lines.json").read_text(enc
 AUDIO = ROOT / "audio"
 # Made once by make_lang.py: {"lines": {id: text}, "ui": {English: translated}}
 WORDS: dict[str, dict] = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "data" / "lang").glob("*.json")}
+TAPS = {v["text"] for v in LINES.values() if v["who"] == "player"}  # the ready-made tap replies
 MAX_AUDIO = 1_500_000
 MAX_BODY = 1_700_000
 MAX_TEXT = 300
@@ -115,14 +116,25 @@ async def _hear_any(text: str, audio: UploadFile | None, lang: str) -> tuple[str
     """What was said and the language to answer in. People switch language mid-ride, so the menu choice is only a hint."""
     _lang(lang)
     if audio is None:
-        said = text.strip()[:MAX_TEXT]
-        return said, spoken_language(said, lang)
-    said, found, sure = await sarvam.hear(await _clip(audio), audio.content_type or "audio/webm", "unknown")
+        said, found = text.strip()[:MAX_TEXT], ""
+        if said.isascii() and len(said.split()) >= 3 and said not in TAPS:  # typed in English letters, so the script says nothing
+            try:
+                found = await sarvam.typed_language(said)
+            except sarvam.SarvamError as e:
+                log.warning("language not checked: %s", e)
+        return said, spoken_language(said, lang, found, 1.0 if found else 0.0)
+    clip, kind = await _clip(audio), audio.content_type or "audio/webm"
+    said, found, sure = await sarvam.hear(clip, kind, "unknown")
+    if found in NEAR.get(lang, ()):  # heard as the bigger neighbour, so listen again for the language they picked
+        try:
+            said = (await sarvam.hear(clip, kind, lang))[0] or said
+        except sarvam.SarvamError as e:
+            log.warning("kept the first hearing: %s", e)
     return said[:MAX_TEXT], spoken_language(said, lang, found, sure)
 
 
 async def _english(said: str, lang: str) -> str:
-    """Our pain words are in Hindi and English, so Mayura puts every other language into English first."""
+    """Most of our pain words are in Hindi and English, so every other language is put into English first."""
     if lang in ("hinglish", "hi-IN", "en-IN") or not said:
         return ""
     try:
@@ -132,11 +144,28 @@ async def _english(said: str, lang: str) -> str:
         return ""
 
 
+async def _into(text: str, lang: str) -> str:
+    """English into one of the 12 smaller languages. Now and then the translator hands the English back, so ask once more. Empty if it fails."""
+    for _ in range(2):
+        try:
+            out = clean_line(await sarvam.translate(text, lang, "en-IN"), 260)
+        except sarvam.SarvamError as e:
+            log.warning("no translation into %s: %s", lang, e)
+            return ""
+        if sum(c.isascii() for c in out if c.isalpha()) < sum(c.isalpha() for c in out) / 2:
+            return out
+    log.warning("the translator kept the English for %s", lang)
+    return ""
+
+
 async def _say(line_out: dict, who: str, lang: str) -> dict:
     """Voice is a bonus: if Bulbul fails, the text still goes back."""
     text, speech = clean_line(line_out.get("text")), clean_line(line_out.get("speech"))
     if not text:
         raise sarvam.SarvamError(502, "Empty reply")
+    if lang in sarvam.BORROWED:
+        there = await _into(text, lang)
+        text, speech, lang = (there, there, lang) if there else (text, text, "en-IN")
     audio = None
     try:
         audio = base64.b64encode(await sarvam.speak(speech or text, who, lang)).decode()
@@ -265,7 +294,7 @@ async def talk(request: Request, text: str = Form(""), audio: UploadFile | None 
         sarvam.decide({"player_said": said, "player_said_english": english}, {"pain": prompts.PAIN_Q}),
         sarvam.write_json(
             prompts.voice(prompts.TALK, lang, gentle),
-            {"player_said": said, "ride": _facts(ride), "recent_dialogue": _history(history), "overheard": overheard},
+            {"player_said": said, "player_said_english": english, "ride": _facts(ride), "recent_dialogue": _history(history), "overheard": overheard},
             "aunty_answer", prompts.TALK_LINE, temperature=0.4,
         ),
         return_exceptions=True,
@@ -309,7 +338,10 @@ async def plan(request: Request, text: str = Form(""), audio: UploadFile | None 
         return {"heard": said, "pain": pain, "items": []}
     out = await sarvam.write_json(prompts.voice(prompts.PLAN, lang), {"player_said": said, "video_title": title}, "workout", prompts.PLAN_LINE, max_tokens=1200, temperature=0.4)
     items = clean_plan(out.get("items"))
-    return {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "line": clean_line(out.get("text"))}
+    line = clean_line(out.get("text"))
+    if line and lang in sarvam.BORROWED:
+        line = await _into(line, lang) or line
+    return {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "line": line}
 
 
 @app.post("/api/command")
@@ -340,10 +372,12 @@ async def ticket(request: Request, photo: UploadFile = File(...)):
 
 
 @app.post("/api/english")
-async def english(request: Request, text: str = Form("")):
+async def english(request: Request, text: str = Form(""), lang: str = Form("hinglish")):
     """The best excuse, in English, for the scorecard."""
     _guard(talk_limit, request)
-    return {"text": await sarvam.translate(text.strip()[:MAX_TEXT], "en-IN") if text.strip() else ""}
+    said = text.strip()[:MAX_TEXT]
+    spoken = spoken_language(said, _lang(lang))
+    return {"text": await sarvam.translate(said, "en-IN", spoken if spoken in sarvam.BORROWED else "auto") if said else ""}
 
 
 def _facts(raw: str) -> dict:

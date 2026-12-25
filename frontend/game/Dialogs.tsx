@@ -22,7 +22,7 @@ function Modal({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 /** Safety text: the player's language first, then the English original, because a translation can be wrong. */
-const Both = ({ text }: { text: string }) => <>{formal(text)}{translated() && <span lang="en" className="mt-1 block text-[.8em] font-normal">{text}</span>}</>;
+const Both = ({ text }: { text: string }) => <>{formal(text)}{translated() && formal(text) !== text && <span lang="en" className="mt-1 block text-[.8em] font-normal">{text}</span>}</>;
 
 export function PauseDialog({ onResume, onUnwell, onEnd }: { onResume: () => void; onUnwell: () => void; onEnd: () => void }) {
   return <Modal title={t("The train is waiting")}><p className="mt-3 text-xl">{t("No fare while you are paused. Take as long as you need.")}</p><div className="mt-6 grid gap-4"><button autoFocus className="btn btn-go" onClick={onResume}>{t("Keep going")}</button><button className="btn btn-paper" onClick={onUnwell}>{formal("I don't feel well")}</button><button className="btn btn-stop" onClick={onEnd}>{t("Stop the ride")}</button></div></Modal>;

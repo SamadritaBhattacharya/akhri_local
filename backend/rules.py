@@ -16,6 +16,19 @@ PAIN = [
     r"\bpain", r"\bhurt", r"\bdard\b", r"दर्द", r"\bdukh", r"दुख", r"दुःख", r"chakk?ar", r"चक्कर", r"dizz", r"\binjur", r"chot\b", r"चोट",
     r"moch\b", r"मोच", r"cramp", r"\bach(e|es|ing)\b", r"sprain", r"unwell", r"ulti\b", r"उल्टी", r"tabiyat", r"तबीयत", r"तबियत", r"nause",
 ]
+# The 12 smaller languages. Translated back to English, "my chest hurts" became "tired of my job", so these are matched in the language itself.
+URGENT += [
+    r"(বুকু|বুকত).{0,20}(বিষ|দুখ)", r"উশাহ",  # Assamese
+    r"(سینے|سینہ|چھاتی|چھاتس|سیٖنس).{0,20}(درد|تکلیف|جلن|دگ)", r"سانس", r"شاہ.{0,8}(یوان|کھسان)", r"بے\s?ہوش",  # Urdu, Kashmiri
+    r"छाती.{0,20}(दुख|सूर|पी[डड़]|दर्द)", r"सास\s*(फेर्न|लिन)", r"(साँस|सांस).{0,12}(नहि|नइ)", r"साह्\s.{0,8}(नेई|नई)", r"साहु\s*(न|खणी)", r"बेहोस", r"उॿिका",  # Nepali, Maithili, Dogri, Sindhi
+    r"हड्ड.{0,20}(दुख|दूख)", r"स्वास(?!्)", r"(वक्ष|हृदय).{0,20}(पी[डड़]|वेदना)", r"(?<!वि)श्वास", r"मूर्छ|मूर्च्छ",  # Konkani, Sanskrit
+    r"बिखा.{0,20}(सायो|सानाय)", r"हां\s*लानो",  # Bodo
+    r"ᱠᱚᱲᱟᱢ.{0,20}ᱦᱟᱹᱥ", r"ᱥᱟᱸᱦᱮᱫ", r"ꯊꯕꯥꯛ.{0,20}ꯅꯥ", r"(ꯁꯣꯔ|ꯁ꯭ꯋꯔ).{0,12}(ꯍꯣꯟ|ꯂꯧ)",  # Santali, Manipuri
+]
+PAIN += [
+    r"বিষাই|বিষ কৰ", r"মূৰ.{0,8}ঘূৰ", r"درد|تکلیف|چکر|چوٹ|دگ\b|دگھ", r"घुंवळ|घुंवल", r"पी(ड़|ड़|डा|ड्य)", r"वेदना", r"भ्रमः|भ्रमम्|भ्रमति", r"सूरु", r"चकर",
+    r"सायो|सानाय", r"गिदिं", r"ᱦᱟᱹᱥ", r"ᱵᱚᱦᱚᱜ.{0,10}(ᱵᱩᱡ|ᱟᱹᱪᱩᱨ)", r"ꯅꯥꯔ|ꯅꯥꯕ", r"ꯆꯔꯨꯝ",
+]
 _urgent = re.compile("|".join(URGENT), re.I)
 _pain = re.compile("|".join(PAIN), re.I)
 
@@ -52,24 +65,46 @@ def is_claim(text: str) -> bool:
 
 
 _scripts = [
-    ("bn-IN", "\u0980-\u09ff"), ("pa-IN", "\u0a00-\u0a7f"), ("gu-IN", "\u0a80-\u0aff"), ("od-IN", "\u0b00-\u0b7f"),
-    ("ta-IN", "\u0b80-\u0bff"), ("te-IN", "\u0c00-\u0c7f"), ("kn-IN", "\u0c80-\u0cff"), ("ml-IN", "\u0d00-\u0d7f"),
+    ("pa-IN", "\u0a00-\u0a7f"), ("gu-IN", "\u0a80-\u0aff"), ("od-IN", "\u0b00-\u0b7f"), ("ta-IN", "\u0b80-\u0bff"), ("te-IN", "\u0c00-\u0c7f"),
+    ("kn-IN", "\u0c80-\u0cff"), ("ml-IN", "\u0d00-\u0d7f"), ("sat-IN", "\u1c50-\u1c7f"), ("mni-IN", "\uabc0-\uabff\uaae0-\uaaff"),
 ]
+# Scripts that several languages share: the detector picks between them, and the first one is the safe guess.
+_shared = [
+    ("\u0900-\u097f", ("hi-IN", "mr-IN", "ne-IN", "kok-IN", "sa-IN", "mai-IN", "doi-IN", "brx-IN", "sd-IN", "ks-IN")),
+    ("\u0980-\u09ff", ("bn-IN", "as-IN", "mni-IN")),
+    ("\u0600-\u06ff\u0750-\u077f", ("ur-IN", "ks-IN", "sd-IN")),
+]
+# What Saaras tends to call a smaller language. Someone who picked Dogri and is heard as Punjabi is speaking Dogri.
+NEAR = {
+    "as-IN": ("bn-IN",), "ur-IN": ("hi-IN",), "ne-IN": ("hi-IN",), "kok-IN": ("mr-IN", "hi-IN"), "ks-IN": ("ur-IN", "hi-IN", "pa-IN", "gu-IN"), "sd-IN": ("hi-IN", "pa-IN", "ur-IN"),
+    "sa-IN": ("hi-IN", "mr-IN"), "sat-IN": ("bn-IN", "hi-IN"), "mni-IN": ("bn-IN",), "brx-IN": ("hi-IN", "as-IN"), "mai-IN": ("hi-IN", "ne-IN"), "doi-IN": ("hi-IN", "pa-IN"),
+}
 
 
 def spoken_language(text: str, chosen: str, detected: str = "", sure: float = 0.0) -> str:
-    """Which language to answer in. The script settles most of it; Hindi and Marathi share one, so the detector helps there."""
+    """Which language to answer in. The script settles most of it; where several languages share one, the detector and the menu choice decide."""
+    if detected and detected in NEAR.get(chosen, ()):
+        return chosen
     letters = len(re.findall(r"[^\W\d_]", text)) or 1
     for lang, chars in _scripts:
         if len(re.findall(f"[{chars}]", text)) / letters > 0.4:
             return lang
-    if re.search(r"[\u0900-\u097f]", text):
-        if detected == "mr-IN" and sure >= 0.6:
-            return "mr-IN"
-        return chosen if chosen in ("hinglish", "hi-IN") or (chosen == "mr-IN" and detected != "hi-IN") else "hi-IN"
+    for chars, langs in _shared:
+        if not re.search(f"[{chars}]", text):
+            continue
+        if re.search("[ৰৱ]", text):  # two letters only Assamese has
+            return "as-IN"
+        hindi = chosen in ("hinglish", "hi-IN")
+        if detected in langs and detected != "hi-IN" and sure >= (0.7 if hindi and detected in NEAR else 0.6):
+            return detected
+        if chosen in langs and not detected:
+            return chosen
+        if hindi and langs[0] in ("hi-IN", "ur-IN"):  # Hindi is sometimes written down in Urdu letters
+            return chosen
+        return langs[0] if detected != chosen else chosen
     if detected == "en-IN" and sure >= 0.8 and len(text.split()) >= 4:
         return "en-IN"
-    return chosen
+    return detected if sure >= 0.8 and detected not in ("", "hi-IN", "en-IN") else chosen
 
 
 MOVES = {"march": (10, 60), "reach": (4, 20), "squat": (4, 20), "lunge": (4, 24), "punch": (6, 40)}

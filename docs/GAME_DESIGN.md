@@ -163,6 +163,7 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 | Pose tracking runs in a worker | On the main thread the ride dropped to 12 frames a second; now it runs at about 50 to 60 on a laptop with Intel graphics |
 | A slow AI reply gets a "thinking" line after 3 s, then plays | The original plan dropped late replies, but the reply is the best part |
 | "Argue with Aunty now" skips to the two arguments | A judge should be having fun within 30 seconds, camera or not |
+| Mic and speaker buttons with a device menu, like a video call | Headphones keep her voice out of the mic, and laptops often pick the wrong device |
 | Aunty answers in the language she hears | People switch language when they are tired, whatever the menu says |
 | Sample ride uses the same rules and counters | A judge without a camera sees the real game |
 
@@ -174,4 +175,4 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 
 ## Not tested yet
 
-The camera path was tested by filming the 3D character and playing the film back as a webcam. Calibration and march counting passed live, and squats were counted from the same kind of film. The always-on mic was tested with computer-made Bengali and Hindi speech. It still needs a real person, a real microphone and a real phone.
+The camera path was tested by filming the 3D character and playing the film back as a webcam. Calibration and march counting passed live, and squats were counted from the same kind of film. The always-on mic was tested with computer-made Bengali and Hindi speech. The 12 smaller languages were tested the same way, with a borrowed voice asking a question in each. The mic and speaker menus were tested with Chrome's pretend devices. It still needs native speakers, real headphones, a real person, a real microphone and a real phone.

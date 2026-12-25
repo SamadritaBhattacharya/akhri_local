@@ -14,6 +14,7 @@ import { PREFS, PROGRESS, afterRide, load, save, type Prefs, type Progress } fro
 import { live } from "@/three/live";
 import type { Guest } from "@/three/RideScene";
 import type { Treat } from "@/three/Treats";
+import { AudioBar } from "./AudioBar";
 import { argue, command, perform, question, roast, shout, talk as ask, type Act, type Claim, type Pain, type Said, type TalkResult, type Ticket, type Turn } from "./api";
 import { PainDialog, PauseDialog, Scorecard, UnwellScreen } from "./Dialogs";
 import { facts } from "./facts";
@@ -50,7 +51,7 @@ export default function Play() {
   const [hud, setHud] = useState<Snap | null>(null);
   const [talk, setTalk] = useState<Talk>(null); const [guest, setGuest] = useState<Guest>("conductor");
   const [story, setStory] = useState<Story>(null); const [storyWho, setStoryWho] = useState<Who>("aunty");
-  const [micLevel, setMicLevel] = useState(0);
+  const [trying, setTrying] = useState(false); const [micLevel, setMicLevel] = useState(0); const [micOff, setMicOff] = useState(false);
   const [ticket, setTicket] = useState<Ticket | null>(null); const [, redraw] = useState(0); // redraw once the language has loaded
   const [paused, setPaused] = useState(false); const [pain, setPain] = useState("");
   const [pays, setPays] = useState<{ id: number; text: string; good: boolean }[]>([]);
@@ -61,6 +62,7 @@ export default function Play() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null), mic = useRef<Mic | null>(null), beat = useRef<Beat | null>(null);
   const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter()), posture = useRef(new Posture());
+  const deaf = useRef(false); // the player muted the mic
   const hold = useRef({ paused: false, thinking: false, pain: false, voice: false });
   const run = useRef(0); // changes when a ride ends, so late replies are dropped
   const pick = useRef<((t: string | null) => void) | null>(null), rec = useRef<Recording | null>(null), openRec = useRef<Recording | null>(null);
@@ -111,7 +113,7 @@ export default function Play() {
 
   /** Get one spoken or tapped reply. Null means nothing was said. */
   const listen = useCallback(async (options: string[], tap = false): Promise<Said | null> => {
-    const useMic = !tap && !prefs.quiet && (!sample || tryout.current) && !!mic.current?.ready;
+    const useMic = !tap && !deaf.current && (!sample || tryout.current) && !!mic.current?.ready;
     setStory((s) => s && { ...s, stage: "listening", options, mic: useMic });
     if (useMic) { 
       // The tap replies stay on screen, so a noisy room never blocks the player.
@@ -124,7 +126,7 @@ export default function Play() {
       const done = (v: string | null) => { clearTimeout(t); pick.current = null; res(v); };
       pick.current = done;
     });
-  }, [prefs.quiet, sample]);
+  }, [sample]);
 
   /** Returns true if the ride may go on. */
   const checkPain = useCallback(async (level: Pain, heard: string): Promise<boolean> => {
@@ -223,7 +225,7 @@ export default function Play() {
 
   /** The open mic: while the light is on, anything the player says during the workout reaches Aunty. The reps never stop for it. */
   useEffect(() => {
-    if (screen !== "ride" || sample || prefs.quiet || !prefs.handsfree || !mic.current?.ready) return;
+    if (screen !== "ride" || sample || micOff || !prefs.handsfree || !mic.current?.ready) return;
     let on = true; const sent: number[] = [], id = run.current;
     const free = () => { const h = hold.current, p = game.current?.phase; return on && id === run.current && !document.hidden && !h.paused && !h.pain && !h.thinking && !h.voice && !isSpeaking() && p !== "argue" && p !== "question" && p !== "won" && p !== "lost"; };
     const loop = async () => {
@@ -241,13 +243,13 @@ export default function Play() {
           if (!on || id !== run.current || !a.heard) continue;
           if (a.pain !== "none") { await checkPain(a.pain, a.heard); continue; } // pain is never dropped, whatever else is going on
           if (a.action === "ignore" || !free()) continue;
-          setEar({ state: "thinking", heard: a.heard }); await respond(a);
+          setEar({ state: "thinking", heard: a.heard, lang: a.lang }); await respond(a);
         } catch (e) { console.warn(e); await wait(1500); }
       }
     };
     void loop();
     return () => { on = false; openRec.current?.cancel(); };
-  }, [screen, sample, prefs.quiet, prefs.handsfree, prefs.gentle, progress, respond, checkPain]);
+  }, [screen, sample, micOff, prefs.handsfree, prefs.gentle, progress, respond, checkPain]);
 
   const seatFight = useCallback(async () => {
     const g = game.current!, id = run.current, alive = () => id === run.current;
@@ -363,18 +365,28 @@ export default function Play() {
   const purchase = useCallback((i: Item) => { if (game.current) handle(buy(game.current, i)); }, [handle]);
   const pause = useCallback((on: boolean) => { hold.current.paused = on; setPaused(on); if (on) hush(); }, []);
 
+  const micRef = useCallback(() => mic.current, []);
+  const muteMic = useCallback((off: boolean) => { deaf.current = off; setMicOff(off); mic.current?.mute(off); if (off) { rec.current?.cancel(); openRec.current?.cancel(); setEar({ state: "off", heard: "" }); } }, []);
+  /** Also works for someone who began without a mic: the browser asks for it now. */
+  const turnMic = async (on: boolean) => {
+    if (on && !mic.current?.ready) { const m = new Mic(), id = run.current; try { await m.open(); } catch { return m.close(); } if (id !== run.current) return m.close(); mic.current = m; }
+    muteMic(!on);
+  };
+
   const start = async (isSample: boolean, scenes = false) => {
-    tryout.current = scenes; chat.current = []; told.current = [];
+    tryout.current = scenes; setTrying(scenes); chat.current = []; told.current = [];
     setError(""); setSample(isSample); setStatus(scenes ? "Allow the mic to argue out loud, or block it to tap your replies" : "Opening the doors"); setScreen("loading"); audio();
     preload(["ask_train", "shout_ok", "shout_try", "ann_1", "aunty_welcome", "aunty_slow", "aunty_half", "aunty_streak", "aunty_seat", "tc_open"]);
     const id = run.current;
     try {
+      muteMic(prefs.quiet);
       if (scenes && !prefs.quiet) { mic.current = new Mic(); await mic.current.open().catch(() => { mic.current = null; }); }
       if (!isSample) {
         if (!prefs.quiet) { mic.current = new Mic(); await mic.current.open().catch(() => { mic.current = null; }); } // no mic: tap replies appear instead
         const t = new PoseTracker(); tracker.current = t; await t.open(setStatus);
       }
       if (id !== run.current) return;
+      if (!mic.current) muteMic(true);
       const g = newGame(prefs.level, prefs.sore, isSample ? 0 : progress.adjust, !isSample && plan.items.length ? plan : null);
       if (prefs.gentle || isSample) g.inspectCoolMs = Infinity; // Gentle Aunty keeps the ticket checker away too
       if (isSample) { g.leg = Math.min(LEGS - 1, Math.max(0, Number(new URLSearchParams(location.search).get("leg")) || 0)); skipPhase(g); stand.current = SAMPLE_STAND; } else { stand.current = null; fit.current = new Fitter(); posture.current = new Posture(); preload(FIX_LINES.filter((k) => prefs.gentle ? k.endsWith("_g") : !k.endsWith("_g"))); }
@@ -451,7 +463,7 @@ export default function Play() {
     };
     raf = requestAnimationFrame(frame);
     const hide = () => { if (document.hidden && screen === "ride") pause(true); };
-    const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key === "3") purchase("water"); if (e.key === "1") purchase("chai"); if (e.key === "2") purchase("express"); if (e.key === "v") talkNow(); if (e.key === "p" || e.key === "Escape") pause(true); };
+    const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement || document.querySelector("[popover]:popover-open")) return; if (e.key === "3") purchase("water"); if (e.key === "1") purchase("chai"); if (e.key === "2") purchase("express"); if (e.key === "v") talkNow(); if (e.key === "p" || e.key === "Escape") pause(true); };
     document.addEventListener("visibilitychange", hide); addEventListener("keydown", key);
     return () => { cancelAnimationFrame(raf); b.stop(); document.removeEventListener("visibilitychange", hide); removeEventListener("keydown", key); };
   }, [screen, sample, handle, pause, purchase, say, talkNow, finish, prefs.gentle]);
@@ -469,7 +481,7 @@ export default function Play() {
       {screen !== "loading" && <><RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} treat={treat} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" /></>}
       {screen === "ride" && legsLost && <p role="alert" className="khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-ink/85 px-8 py-4 text-center text-5xl font-bold text-cream max-md:text-3xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
       {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{tr(status)}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button>}</div>}
-      {screen === "ride" && hud && <Hud s={hud} talking={!!story} ear={ear} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
+      {screen === "ride" && hud && <Hud sound={<AudioBar speakerOnly={sample && !trying} mic={micRef} micOn={!micOff} onMic={(on) => void turnMic(on)} />} s={hud} talking={!!story} ear={ear} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
       {screen === "ride" && hud && hud.express > 0 && <Express />}
       {screen === "ride" && <Bubble talk={talk} big={hud?.phase === "argue" || hud?.phase === "question"} />}
       <Stamp mark={stamp} />

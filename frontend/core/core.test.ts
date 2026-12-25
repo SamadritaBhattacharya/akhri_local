@@ -11,6 +11,8 @@ import { lineText, setWords, t } from "./i18n";
 import { VAD, VAD_OPEN, Vad } from "./vad";
 import { PROGRESS, afterRide, challengeDone, challengeOf, rankOf, streakNow } from "./save";
 import { moveSpec, sampleBody } from "./sample";
+import { ENGLISH, LANGS, borrowedVoice } from "./i18n";
+import { tidy } from "../game/devices";
 
 const at = (spec: Spec) => shapeToBody(buildShape(spec, S));
 const PERIODS: Record<MoveId, [number, number]> = { march: [1100, 2], reach: [2200, 1], squat: [2600, 1], lunge: [4400, 2], punch: [1900, 2] };
@@ -365,5 +367,20 @@ describe("listening while working out", () => {
   });
   it("does not restart in the middle of a first word", () => {
     expect(hear((ms) => (ms > VAD_OPEN.waitMs - 120 && ms < VAD_OPEN.waitMs + 1500 ? 0.06 : 0.004))).toMatchObject({ h: "done", send: true });
+  });
+});
+
+describe("mic and speaker", () => {
+  const d = (kind: "audioinput" | "audiooutput", deviceId: string, label: string) => ({ kind, deviceId, label });
+  const all = [d("audioinput", "default", "Default - Microphone Array (Realtek)"), d("audioinput", "communications", "Communications - Microphone Array (Realtek)"), d("audioinput", "a", "Microphone Array (Realtek)"), d("audioinput", "b", "Headset (boAt Rockerz 255)"),
+    d("audiooutput", "default", "Default - Headphones (AirPods)"), d("audiooutput", "c", "Speakers (Realtek) (10ec:0257)"), d("audiooutput", "e", "Headphones (AirPods)")];
+  it("lists each device once, and knows headphones from a normal speaker", () => {
+    expect(tidy(all, "audioinput").map((x) => [x.id, x.headphones])).toEqual([["", false], ["a", false], ["b", true]]);
+    expect(tidy(all, "audiooutput").map((x) => [x.id, x.name, x.headphones])).toEqual([["", "Headphones (AirPods)", true], ["c", "Speakers (Realtek)", false], ["e", "Headphones (AirPods)", true]]);
+  });
+  it("hides nameless devices until the mic is allowed", () => expect(tidy([d("audioinput", "", "")], "audioinput")).toEqual([{ id: "", name: "", headphones: false }]));
+  it("offers all 22 official languages with an English name", () => {
+    expect(LANGS.length).toBe(24); expect(Object.keys(ENGLISH).length).toBe(22);
+    expect(LANGS.filter(([l]) => borrowedVoice(l)).map(([l]) => l).sort()).toEqual(["as-IN", "brx-IN", "doi-IN", "kok-IN", "ks-IN", "mai-IN", "mni-IN", "ne-IN", "sa-IN", "sat-IN", "sd-IN", "ur-IN"]);
   });
 });

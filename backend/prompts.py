@@ -1,5 +1,5 @@
 """Character prompts and Prism questions."""
-from sarvam import LANGS
+from sarvam import BORROWED, LANGS
 
 SAFE = (
     "Hard rules: tease effort, excuses and timing only. Never mention body, weight, looks, religion, caste, region or gender stereotypes. "
@@ -97,11 +97,13 @@ LINE_AND_CLAIM = {"topic": {"type": "string"}, "claim": {"type": "string"}, **LI
 
 
 def voice(prompt: str, lang: str, gentle: bool = False) -> str:
-    """Tell a character which language to speak."""
+    """Tell a character which language to speak. 105B drifts into Hindi in the 12 smaller languages, so there it writes English and Sarvam Translate does the rest."""
+    if lang in BORROWED:
+        lang = "en-IN"
     how = (
         "Write `text` and `speech`: `text` in Hinglish written only with Latin letters (a-z), even if the player used another script, `speech` is the same line in Devanagari for the voice."
         if lang == "hinglish"
-        else f"Speak only everyday spoken {LANGS[lang]}, the way people talk on a train, in its own script. `text` and `speech` are the same line. Ignore any Hindi example words above."
+        else f"Speak only everyday spoken {LANGS[lang]}, the way people talk on a train, in its own script. `text` and `speech` are the same line. Ignore any Hindi example words above. Station names and numbers stay as people say them."
     )
     return prompt + (GENTLE if gentle else "") + how
 

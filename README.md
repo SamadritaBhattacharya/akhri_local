@@ -41,10 +41,16 @@ You stand in front of your camera and appear inside a Mumbai local. A chalk outl
 - **Order** at Dadar: "Ek chai do!" or "Express chahiye!"
 - **Act:** announce the station, sell samosas, praise Aunty, give your best gym excuse or make a hero's entry. The mix changes every ride, and more drama pays more.
 - **Say the tongue twister** at Andheri.
-- **Just talk, any time.** The mic stays on while its light is on, so you can ask or order anything in the middle of a rep, in any of the 11 languages, whatever language the game is set to. Talk to somebody else in the room and Aunty stays out of it.
+- **Just talk, any time.** The mic stays on while its light is on, so you can ask or order anything in the middle of a rep, in any of the 22 official Indian languages or English, whatever language the screen is set to. Aunty works out which one it is and answers in it. Talk to somebody else in the room and Aunty stays out of it.
 - **Or press Talk** (`V`). You can switch the always-on mic off before the ride.
 
-Reps never stop for a chat. The ride waits only for the arguments, the voice tasks and the Talk button. If the mic can't hear you, tap a reply instead. Play in Hinglish, Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi or Odia.
+Reps never stop for a chat. The ride waits only for the arguments, the voice tasks and the Talk button. If the mic can't hear you, tap a reply instead. 
+
+The screens come in Hinglish, English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo.
+
+### Mic and speaker
+
+Two buttons at the top work like a video call. Tap one to mute it. Open its arrow to choose headphones or a normal mic and speaker, set the volume, and test both. You can change them in the middle of a ride. On iPhones and most phones the browser follows the phone's own speaker setting, so only the volume and mute are offered. Headphones work best, because Aunty then never hears herself.
 
 At the end, **Share PDF** sends your scorecard as a PDF, or saves it if your device can't share files.
 
@@ -102,7 +108,8 @@ Open http://localhost:10000. This runs the same `Dockerfile` that Render uses, s
 | Sarvam 105B | `sarvam-105b-conversations` | Answers any question, writes the comebacks and roasts from live ride numbers, notes the player's claims, builds a plan from your list | `backend/main.py`, `backend/prompts.py` |
 | Bulbul | `bulbul:v4-flash` | Speaks as Aunty, the conductor, the ticket checker and the station announcer, with local voices | `backend/sarvam.py` |
 | Mayura | `mayura:v1` | Turns what the player says into English for the pain check, puts the best excuse in English, drafts the screens in 10 languages | `backend/main.py`, `backend/make_lang.py` |
-| Sarvam Translate | `sarvam-translate:v1` | Drafts the health and safety text | `backend/make_lang.py` |
+| Sarvam Translate | `sarvam-translate:v1` | Drafts the health and safety text. For the 12 languages Mayura does not know, it also puts the screens, the ready-made lines and every reply into the language | `backend/main.py`, `backend/make_lang.py` |
+| Language identification | `/text-lid` | Spots the language of a typed line in English letters, such as "ami koto point peyechi" | `backend/main.py` |
 | Dictate | `/v2/dictate` | Turns "ek chai do" or "easy karo" into one game action | `backend/main.py`, `backend/prompts.py` |
 | Document AI | `/doc-ai/v1/job/extract` | Reads the stations on a real train ticket, so the checker can compare | `backend/main.py` |
 
@@ -119,7 +126,7 @@ One argument uses the first four: the voice becomes text, Prism judges it, 105B 
 - The Sarvam key stays on the backend. The browser never sees it.
 - Mentioning pain stops the exercise and the jokes. Chest pain, fainting or trouble breathing ends the ride and tells you to get urgent help.
 
-**Languages:** the English lines were written by hand. Sarvam 105B wrote the other languages and corrected the translated screens. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. To add missing text, run `python make_lang.py` in `backend/`.
+**Languages:** the English lines were written by hand. Sarvam 105B wrote ten other languages and corrected their translated screens. Sarvam Translate wrote the other 12: Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo. Bulbul has no voice for those 12, so the closest language's voice reads them, and pain words are also matched in the language itself. Bodo, Maithili, Dogri and Kashmiri can be mistaken for a bigger neighbour, so pick them in the menu for the best result. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. To add missing text, run `python make_lang.py` in `backend/`.
 
 ## Folders
 

@@ -5,7 +5,8 @@ Prism       POST /v2/systemone          judge excuses, catch contradictions, che
 Sarvam 105B POST /v2/chat/completions   write the character's reply
 Bulbul      POST /text-to-speech        speak it
 Mayura      POST /translate             lines and screens in other languages, English for the pain check
-Translate   POST /translate             sarvam-translate: formal wording for health text
+Translate   POST /translate             sarvam-translate: health text, and the 12 languages Mayura does not know
+Language ID POST /text-lid              which language a typed line in English letters is in
 Dictate     POST /v2/dictate            a spoken order or command -> a small JSON action
 Document AI POST /doc-ai/v1/job/extract from and to on a real train ticket
 
@@ -17,6 +18,7 @@ import asyncio
 import base64
 import json
 import os
+import unicodedata
 
 import httpx
 
@@ -37,9 +39,14 @@ VOICES = {
     "pa-IN": {"aunty": "harpreet_pa_narration", "conductor": "anand_pa_conversation", "tc": "jaspal_pa_banking", "announcer": "harpreet_pa_narration"},
     "od-IN": {"aunty": "ipsita_or_customer", "conductor": "manas_or_customer", "tc": "niranjan_or_companion", "announcer": "snigdha_or_customer"},
 }
+# Bulbul speaks 11 languages. For the other 12 the closest native voice reads the line, which Saaras could still understand when we tested it.
+BORROWED = {"as-IN": "bn-IN", "kok-IN": "mr-IN", **dict.fromkeys(("ur-IN", "ne-IN", "ks-IN", "sd-IN", "sa-IN", "sat-IN", "mni-IN", "brx-IN", "mai-IN", "doi-IN"), "hi-IN")}
+VOICES |= {lang: VOICES[near] for lang, near in BORROWED.items()}
 LANGS = {
     "hinglish": "Hinglish", "hi-IN": "Hindi", "en-IN": "Indian English", "mr-IN": "Marathi", "ta-IN": "Tamil", "te-IN": "Telugu",
     "bn-IN": "Bengali", "gu-IN": "Gujarati", "kn-IN": "Kannada", "ml-IN": "Malayalam", "pa-IN": "Punjabi", "od-IN": "Odia",
+    "as-IN": "Assamese", "ur-IN": "Urdu", "ne-IN": "Nepali", "kok-IN": "Konkani (Devanagari script)", "ks-IN": "Kashmiri (Perso-Arabic script)", "sd-IN": "Sindhi (Devanagari script)",
+    "sa-IN": "simple spoken Sanskrit", "sat-IN": "Santali (Ol Chiki script)", "mni-IN": "Manipuri (Meitei Mayek script)", "brx-IN": "Bodo (Devanagari script)", "mai-IN": "Maithili", "doi-IN": "Dogri (Devanagari script)",
 }
 TERMS = ["Churchgate", "Dadar", "Bandra", "Andheri", "Borivali", "Virar", "Aunty", "seat", "ticket", "chai", "express"]
 
@@ -108,18 +115,24 @@ async def transcribe(audio: bytes, content_type: str, lang: str = "hinglish", te
 
 
 async def translate(text: str, target: str, source: str = "auto", formal: bool = False) -> str:
-    """Mayura for how people talk; Sarvam Translate for text that must stay formal and exact."""
+    """Mayura for how people talk; Sarvam Translate for text that must stay formal and exact, and for languages Mayura does not know."""
+    formal = formal or target in BORROWED or source in BORROWED
     body = {"input": text[:1000], "source_language_code": source, "target_language_code": target}
     body |= {"model": "sarvam-translate:v1", "mode": "formal"} if formal else {"model": "mayura:v1", "mode": "modern-colloquial" if target == "en-IN" else "classic-colloquial"}
     j = await _post("/translate", 12.0, json=body)
     return str(j.get("translated_text") or "").strip()
 
 
+async def typed_language(text: str) -> str:
+    """"ami koto point peyechi" is Bengali, even in English letters."""
+    return str((await _post("/text-lid", 5.0, json={"input": text[:1000]})).get("language_code") or "")
+
+
 async def dictate(audio: bytes, content_type: str, lang: str, output_rules: str) -> tuple[str, dict]:
     """What was said, and the JSON that `output_rules` asked for."""
     data = {"output_rules": output_rules, "mode": "codemix"}
     if lang != "hinglish":
-        data["language_code"] = code(lang)
+        data["language_code"] = "or-IN" if lang == "od-IN" else code(lang)  # Dictate has its own code for Odia
     j = await _post("/v2/dictate", 10.0, data=data, files={"file": ("command", audio, content_type or "audio/webm")})
     try:
         out = json.loads((j.get("output") or {}).get("text") or "{}")
@@ -189,15 +202,53 @@ async def write_json(system: str, payload: dict, name: str, properties: dict, ma
     raise SarvamError(502, "Sarvam 105B returned no usable JSON")
 
 
+_OL_CHIKI = dict(zip("ᱚᱛᱜᱝᱞᱟᱠᱡᱢᱣᱤᱥᱦᱧᱨᱩᱪᱫᱬᱭᱮᱯᱰᱱᱲᱳᱴᱵᱶᱷ", "अ त ग ं ल आ क ज म व इ स ह ञ र उ च द ण य ए प ड न ड़ ओ ट ब व ह".split()))
+_SIGNS = {"आ": "ा", "इ": "ि", "उ": "ु", "ए": "े", "ओ": "ो", "अ": ""}
+_BREATHY = dict(zip("कगचजटडतदपब", "खघछझठढथधफभ"))
+
+
+def by_sound(text: str) -> str:
+    """Santali's own letters spelled in Devanagari, because Bulbul refuses Ol Chiki."""
+    out, after_consonant = "", False
+    for ch in text:
+        new = _OL_CHIKI.get(ch)
+        if new is None:
+            if ch in "ᱹᱺᱸᱻᱼᱽ":  # marks that colour a vowel
+                out += "ं" if ch in "ᱸᱺ" else ""
+                continue
+            out, after_consonant = out + ("।" if ch in "᱾᱿" else ch), False
+        elif new in _SIGNS:
+            out, after_consonant = out + (_SIGNS[new] if after_consonant else new), False
+        elif new == "ं":
+            out, after_consonant = out + new, False
+        else:
+            if ch == "ᱷ" and after_consonant and out[-1] in _BREATHY:
+                out = out[:-1] + _BREATHY[out[-1]]
+            else:
+                out += new
+            after_consonant = True
+    return out
+
+
+def voiced(text: str, lang: str) -> str:
+    """Bulbul also refuses the digits of some scripts, so a borrowed voice always gets plain ones."""
+    if lang not in BORROWED:
+        return text
+    text = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
+    if lang == "mni-IN":
+        return f"{text} ।"  # with Manipuri letters alone Bulbul says it knows none of them
+    return by_sound(text) if lang == "sat-IN" else text
+
+
 async def speak(text: str, who: str, lang: str = "hinglish") -> bytes:
     j = await _post(
         "/text-to-speech",
         10.0,
         json={
             "model": "bulbul:v4-flash",
-            "language_code": code(lang),
+            "language_code": code(BORROWED.get(lang, lang)),
             "speaker": VOICES[lang][who],
-            "text": text[:400],
+            "text": voiced(text, lang)[:400],
             "output_audio_codec": "mp3",
             "pace": 1.1,
         },

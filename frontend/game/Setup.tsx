@@ -1,10 +1,12 @@
 "use client";
+import { Camera, Hand, Heart, Languages, Mic, Ear as EarIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { LEVELS, type Level } from "@/core/config";
 import type { Plan, Sore } from "@/core/engine";
-import { LANGS, formal, t, translated } from "@/core/i18n";
+import { ENGLISH, LANGS, borrowedVoice, formal, t, translated } from "@/core/i18n";
 import type { Prefs, Progress } from "@/core/save";
+import { AudioBar } from "./AudioBar";
 import { readTicket, type Ticket } from "./api";
 import { PlanBox } from "./PlanBox";
 import { Records } from "./Records";
@@ -34,7 +36,8 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
           <div className="space-y-8">
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("Which language?")}</legend>
-              <div className="flex flex-wrap gap-2">{LANGS.map(([l, n]) => <button type="button" key={l} lang={l === "hinglish" ? "hi-Latn" : l} aria-pressed={prefs.lang === l} className={chip(prefs.lang === l)} onClick={() => set({ lang: l })}>{n}</button>)}</div>
+              <div className="flex flex-wrap gap-2">{LANGS.map(([l, n]) => <button type="button" key={l} lang={l === "hinglish" ? "hi-Latn" : l} aria-pressed={prefs.lang === l} className={`${chip(prefs.lang === l)} leading-tight`} onClick={() => set({ lang: l })}>{n}{ENGLISH[l] && <span lang="en" className="block text-sm font-semibold">{ENGLISH[l]}</span>}</button>)}</div>
+              <p className="mt-3 flex gap-2"><Languages aria-hidden className="mt-0.5 size-6 shrink-0" /><span>{t("This sets the screen. You can speak any of these at any time: Aunty works out the language and answers in it.")}{borrowedVoice(prefs.lang) && <span className="mt-1 block font-bold">{t("Sarvam has no voice for this language yet, so the closest one reads it. It may sound a little off.")}</span>}</span></p>
             </fieldset>
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("How fast is your train?")}</legend>
@@ -57,16 +60,21 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("How will you argue?")}</legend>
               <div className="flex flex-wrap gap-3">
-                <button type="button" aria-pressed={!prefs.quiet} className={chip(!prefs.quiet)} onClick={() => set({ quiet: false })}>{t("Out loud")}</button>
-                <button type="button" aria-pressed={prefs.quiet} className={chip(prefs.quiet)} onClick={() => set({ quiet: true })}>{t("Quietly, by tapping")}</button>
-                <button type="button" aria-pressed={prefs.gentle} className={chip(prefs.gentle)} onClick={() => set({ gentle: !prefs.gentle })}>{t("Gentle Aunty, only kind words")}</button>
-                {!prefs.quiet && <button type="button" aria-pressed={prefs.handsfree} className={chip(prefs.handsfree)} onClick={() => set({ handsfree: !prefs.handsfree })}>{t("Hear me during the whole ride")}</button>}
+                <button type="button" aria-pressed={!prefs.quiet} className={chip(!prefs.quiet)} onClick={() => set({ quiet: false })}><Mic aria-hidden className="mr-2 inline size-6" />{t("Out loud")}</button>
+                <button type="button" aria-pressed={prefs.quiet} className={chip(prefs.quiet)} onClick={() => set({ quiet: true })}><Hand aria-hidden className="mr-2 inline size-6" />{t("Quietly, by tapping")}</button>
+                <button type="button" aria-pressed={prefs.gentle} className={chip(prefs.gentle)} onClick={() => set({ gentle: !prefs.gentle })}><Heart aria-hidden className="mr-2 inline size-6" />{t("Gentle Aunty, only kind words")}</button>
+                {!prefs.quiet && <button type="button" aria-pressed={prefs.handsfree} className={chip(prefs.handsfree)} onClick={() => set({ handsfree: !prefs.handsfree })}><EarIcon aria-hidden className="mr-2 inline size-6" />{t("Hear me during the whole ride")}</button>}
               </div>
               <p className="mt-3">{!prefs.quiet && prefs.handsfree ? t("While the mic light is on, whatever you say is sent to Sarvam through our server and is not stored by us. Turn this off to talk only when a character asks or you press Talk.") : t("Voice clips go to Sarvam through our server and are not stored by us. The mic listens only while its light is on.")}</p>
             </fieldset>
             <fieldset>
+              <legend className="khand mb-3 text-3xl font-bold">{t("Mic and speaker")}</legend>
+              <AudioBar micOn={!prefs.quiet} onMic={(on) => set({ quiet: !on })} />
+              <p className="mt-3">{t("Tap to mute. Open the arrow to pick headphones or a normal speaker, and to test them.")}</p>
+            </fieldset>
+            <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("Do you have a real train ticket?")}</legend>
-              <label className={`${chip(!!ticket)} inline-flex cursor-pointer items-center has-focus-visible:outline-4 has-focus-visible:outline-mauve`}><input type="file" accept="image/*" className="sr-only" disabled={scan === "busy"} onChange={(e) => { void scanTicket(e.target.files?.[0]); e.target.value = ""; }} />{scan === "busy" ? t("Reading your ticket") : ticket ? `${ticket.from}${ticket.to ? ` → ${ticket.to}` : ""}` : t("Add a photo of it")}</label>
+              <label className={`${chip(!!ticket)} inline-flex cursor-pointer items-center has-focus-visible:outline-4 has-focus-visible:outline-mauve`}><input type="file" accept="image/*" className="sr-only" disabled={scan === "busy"} onChange={(e) => { void scanTicket(e.target.files?.[0]); e.target.value = ""; }} /><Camera aria-hidden className="mr-2 size-6" />{scan === "busy" ? t("Reading your ticket") : ticket ? `${ticket.from}${ticket.to ? ` → ${ticket.to}` : ""}` : t("Add a photo of it")}</label>
               <p role="status" className="mt-3">{scan === "fail" ? t("I couldn't read a station on that. Try a clearer photo, or skip it.") : t("Optional. The ticket checker will remember where you really got on. The photo goes to Sarvam to be read and is not stored by us.")}</p>
             </fieldset>
           </div>

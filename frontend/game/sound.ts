@@ -1,12 +1,15 @@
 // All sound effects are made with Web Audio, so there are no files to load.
+import { onSound, route, sound } from "./devices";
+
 let ctx: BaseAudioContext | null = null;
 let out: GainNode | null = null; // everything
 let room: GainNode | null = null; // the echo of a train coach
 let noise: AudioBuffer | null = null;
 let talking = false, mic = false;
 
+const loud = () => (sound().muted ? 0 : sound().volume);
 function build(c: BaseAudioContext) {
-  ctx = c; out = c.createGain(); out.gain.value = 0.6;
+  ctx = c; out = c.createGain(); out.gain.value = 0.6 * loud();
   const comp = c.createDynamicsCompressor(); out.connect(comp); comp.connect(c.destination);
   noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
@@ -15,7 +18,7 @@ function build(c: BaseAudioContext) {
 }
 export function audio(): BaseAudioContext | null {
   if (typeof window === "undefined") return null;
-  if (!ctx) build(new AudioContext());
+  if (!ctx) { build(new AudioContext()); void route(ctx); }
   if (ctx instanceof AudioContext && ctx.state === "suspended") void ctx.resume();
   return ctx;
 }
@@ -27,7 +30,8 @@ export async function renderSfx(name: keyof typeof sfx, seconds = 3): Promise<Fl
   return (await c.startRendering()).getChannelData(0);
 }
 
-const level = () => out && ctx && out.gain.setTargetAtTime(mic ? 0.0001 : talking ? 0.12 : 0.6, ctx.currentTime, mic ? 0.03 : 0.08);
+const level = () => out && ctx && out.gain.setTargetAtTime((mic ? 0.0001 : talking ? 0.12 : 0.6) * loud(), ctx.currentTime, mic ? 0.03 : 0.08);
+onSound((s, changed) => { level(); if ("speaker" in changed) void route(ctx, s.speaker); });
 /** Turn effects down while someone is talking. */
 export function duck(on: boolean) { talking = on; level(); }
 /** Go silent while the mic is open, so the speakers never drown out the player. */
