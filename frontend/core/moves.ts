@@ -3,8 +3,8 @@ import { type Body, type Stand, mid, visible } from "./body";
 import type { Level, MoveId } from "./config";
 
 export type RepEvent = "rep_ok" | "rep_bad" | null;
-export type Counter = { phase: "ready" | "out"; peak: number; side: "l" | "r" | null };
-export const newCounter = (): Counter => ({ phase: "ready", peak: 0, side: null });
+export type Counter = { phase: "ready" | "out"; peak: number; hit: boolean; side: "l" | "r" | null };
+export const newCounter = (): Counter => ({ phase: "ready", peak: 0, hit: false, side: null });
 
 /** `amount` is how far into the move the player is: 0 at rest, 1 at a full rep. */
 function cycle(c: Counter, amount: number, start: number, end: number, bar: number): RepEvent {
@@ -13,9 +13,10 @@ function cycle(c: Counter, amount: number, start: number, end: number, bar: numb
     return null;
   }
   c.peak = Math.max(c.peak, amount);
+  c.hit = c.peak >= bar;
   if (amount >= end) return null;
   const good = c.peak >= bar;
-  c.phase = "ready"; c.peak = 0;
+  c.phase = "ready"; c.peak = 0; c.hit = false;
   return good ? "rep_ok" : "rep_bad";
 }
 

@@ -18,7 +18,7 @@ export type GameEvent =
 export type Item = "express" | "chai";
 
 export type Game = {
-  level: Level; sore: Sore[]; phase: Phase; phaseMs: number; leg: number; distance: number; push: number; expressMs: number;
+  level: Level; adjust: number; sore: Sore[]; phase: Phase; phaseMs: number; leg: number; distance: number; push: number; expressMs: number;
   wallet: number; brokeMs: number | null; combo: number; bestCombo: number; task: Task; taskNo: number; counter: Counter; idleMs: number; rushInMs: number;
   match: number; ok: Record<string, boolean>; inFrame: boolean; lostMs: number; extra: number; storyDone: boolean; rushes: number;
   stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; rideMs: number; bestExcuse: string };
@@ -41,7 +41,7 @@ const DECK: (MoveId | PoseId)[][] = [
   ["march", "squat", "door", "reach", "lunge", "pakad"],
 ];
 
-export function makeTask(g: Pick<Game, "leg" | "taskNo" | "level" | "sore">): Task {
+export function makeTask(g: Pick<Game, "leg" | "taskNo" | "level" | "sore" | "adjust">): Task {
   const deck = DECK[Math.min(g.leg, DECK.length - 1)];
   const next = deck[g.taskNo % deck.length];
   if (next in MOVES) return reps(next as MoveId, g);
@@ -49,14 +49,14 @@ export function makeTask(g: Pick<Game, "leg" | "taskNo" | "level" | "sore">): Ta
   if (g.sore.includes("shoulders") || (pose === "namaste" && (g.sore.includes("knees") || g.sore.includes("back")))) return reps("march", g);
   return { kind: "pose", pose, heldMs: 0, needMs: RIDE.poseHoldS * 1000, leftMs: RIDE.poseLimitS * 1000, rush: false };
 }
-function reps(move: MoveId, g: Pick<Game, "level" | "sore">): Task {
+function reps(move: MoveId, g: Pick<Game, "level" | "sore" | "adjust">): Task {
   const m = swap(move, g.sore);
-  return { kind: "reps", move: m, target: LEVELS[g.level].reps[m], done: 0 };
+  return { kind: "reps", move: m, target: Math.max(4, LEVELS[g.level].reps[m] + g.adjust), done: 0 };
 }
 
-export function newGame(level: Level, sore: Sore[] = []): Game {
+export function newGame(level: Level, sore: Sore[] = [], adjust = 0): Game {
   const g = {
-    level, sore, phase: "warmup", phaseMs: 0, leg: 0, distance: 0, push: 0.2, expressMs: 0, wallet: RIDE.startWallet, brokeMs: null, combo: 0, bestCombo: 0,
+    level, adjust, sore, phase: "warmup", phaseMs: 0, leg: 0, distance: 0, push: 0.2, expressMs: 0, wallet: RIDE.startWallet, brokeMs: null, combo: 0, bestCombo: 0,
     taskNo: 0, counter: newCounter(), idleMs: 0, rushInMs: RIDE.rush.everyS * 1000, match: 0, ok: {}, inFrame: true, lostMs: 0, extra: 0, storyDone: false, rushes: 0,
     stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, rideMs: 0, bestExcuse: "" },
   } as unknown as Game;

@@ -5,12 +5,33 @@ import type { Game } from "./engine";
 
 const PERIOD: Record<MoveId, number> = { march: 1100, reach: 2200, squat: 2600, lunge: 4400, punch: 1900 };
 
+/** Where a move starts and ends. */
+export function homeSpec(move: MoveId): Spec {
+  if (move === "lunge") return { ...SPECS.stand, feet: [0.42, 0.42], armL: [30, -120], armR: [30, -120] };
+  if (move === "punch") return { armL: [35, 150], armR: [35, 150] };
+  if (move === "march") return { armL: [20, 60], armR: [20, 60] };
+  return SPECS[`${move}A`];
+}
+
+/** The outline to fill next: go into the move, then come back out of it. */
+export function targetSpec(g: Game): Spec | null {
+  if (g.phase === "argue") return SPECS.squatB;
+  if (g.phase !== "warmup" && g.phase !== "ride" && g.phase !== "countdown") return null;
+  if (g.task.kind === "pose") return SPECS[g.task.pose];
+  if (g.task.kind !== "reps") return null;
+  const m = g.task.move;
+  if (g.counter.hit) return homeSpec(m);
+  if (g.counter.phase === "out" && g.counter.side) return SPECS[g.counter.side === "l" ? `${m}A` as const : `${m}B` as const];
+  if (m === "squat" || m === "reach") return SPECS[`${m}B`];
+  return g.counter.side === "l" ? SPECS[`${m}B`] : SPECS[`${m}A`]; // alternate sides
+}
+
 export function moveSpec(move: MoveId, t: number): Spec {
   const p = (t % PERIOD[move]) / PERIOD[move];
   const hump = (x: number) => Math.sin(Math.PI * Math.min(1, Math.max(0, x))) ** 0.7;
   const A = SPECS[`${move}A`], B = SPECS[`${move}B`];
   if (move === "squat" || move === "reach") return mix(A, B, hump(p));
-  const home: Spec = move === "lunge" ? { ...SPECS.stand, feet: [0.42, 0.42], armL: [30, -120], armR: [30, -120] } : move === "punch" ? { armL: [35, 150], armR: [35, 150] } : { armL: [20, 60], armR: [20, 60] };
+  const home = homeSpec(move);
   return p < 0.5 ? mix(home, A, hump(p * 2)) : mix(home, B, hump(p * 2 - 1));
 }
 

@@ -3,6 +3,7 @@ import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix,
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
 import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
 import { count, newCounter } from "./moves";
+import { PROGRESS, afterRide } from "./save";
 import { moveSpec, sampleBody } from "./sample";
 
 const at = (spec: Spec) => shapeToBody(buildShape(spec, S));
@@ -98,5 +99,16 @@ describe("the ride", () => {
   it("caps extra reps at five per leg", () => {
     const g = newGame("normal"); g.phase = "argue"; resolveStory(g, { won: false, extra: 50, move: "squat" });
     expect(g.task).toMatchObject({ kind: "reps", target: RIDE.extraRepCap });
+  });
+});
+
+describe("progress", () => {
+  const done = (phase: Game["phase"]) => { const g = newGame("normal"); g.phase = phase; g.stats.cleanReps = 50; g.stats.rideMs = 300000; return g; };
+  it("keeps the streak over two rest days and adds reps only after a clean, pain-free ride", () => {
+    const p = { ...PROGRESS, streak: 3, lastDay: "2026-12-25", adjust: 0 };
+    expect(afterRide(p, done("won"), false, "2026-12-28")).toMatchObject({ streak: 4, adjust: 2, bestMs: 300000 });
+    expect(afterRide(p, done("won"), false, "2026-12-30").streak).toBe(1);
+    expect(afterRide(p, done("won"), true, "2026-12-26").adjust).toBe(-2);
+    expect(afterRide(p, done("lost"), false, "2026-12-26")).toMatchObject({ adjust: -2, streak: 3 });
   });
 });
