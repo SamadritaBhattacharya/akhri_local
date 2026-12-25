@@ -24,6 +24,15 @@ button, a { touch-action: manipulation; }
 button:not(:disabled) { cursor: pointer; }
 
 .khand { font-family: var(--font-khand), sans-serif; line-height: 0.92; letter-spacing: -0.01em; }
+/* Indian scripts have marks above and below the line, so they need more room than capitals do. */
+:root:not([lang^="en"]) .khand { line-height: 1.15; letter-spacing: 0; }
+/* Longer words too, so the voice panel and the task name get smaller and never cover the player. */
+:root:not([lang^="en"]) .talk .khand { font-size: 1.35rem; }
+:root:not([lang^="en"]) .talk .khand.say { font-size: clamp(1.4rem, 2.6vw, 2.1rem); }
+:root:not([lang^="en"]) .talk p:not(.khand) { font-size: 1rem; }
+:root:not([lang^="en"]) .talk .btn { font-size: 1.1rem; padding-inline: 1rem; }
+:root:not([lang^="en"]) .khand.task { font-size: clamp(1.4rem, 2.6vw, 2.4rem); }
+:root:not([lang^="en"]) .task + p { font-size: clamp(1rem, 1.5vw, 1.25rem); }
 .modak { font-family: var(--font-modak), sans-serif; line-height: 1; font-weight: 400; }
 
 /* Enamel railway board */

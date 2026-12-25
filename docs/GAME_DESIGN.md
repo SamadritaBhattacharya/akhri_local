@@ -98,7 +98,22 @@ You hold a squat and argue. Saaras hears you, Prism judges the excuse, Sarvam 10
 
 The checker asks up to three questions and returns to something you said. Only a confident contradiction adds lunges. If the answer is unclear he asks again, with no penalty, because speech-to-text can be wrong.
 
+If the player added a photo of a real ticket, its stations count as the first claim.
+
 Characters can add at most five reps per leg.
+
+### Voice tasks
+
+| When | Task | Pays |
+|---|---|---|
+| Before the train starts | Shout "Aaj toh train pakadni hai!" | ₹15 |
+| Dadar | Order chai or the express out loud | The thing you ordered, at its price |
+| Bandra | Announce the next station. Prism grades it | ₹30, ₹15 or ₹5 |
+| Andheri | Repeat Aunty's tongue twister | ₹15 |
+| Borivali | Shout "Ghar aa gaya!" | ₹15 |
+| Any time | Talk button: chai, express, easier, harder, pause, stop | Nothing |
+
+The ride and the fare wait during a voice task. A set line is matched loosely, with one more try. When the mic hears nothing twice, the replies are tapped instead.
 
 ## Look and sound
 
@@ -110,7 +125,7 @@ Characters can add at most five reps per leg.
 | Reading text | Mukta | Clear in Hindi and English |
 | Numbers | Split-flap digits | Old station boards, readable from far away |
 | 3D | Smooth clay shapes, all made in code | Friendly, and nothing to download |
-| Sound | Made in the browser | The beat speeds up with the train |
+| Sound | Made in the browser: dhol, rails, passengers, horn, station bell, chai, coins, applause | Nothing to download. The beat speeds up with the train, and everything goes silent while the mic is open |
 
 The landing page is one camera move: outside the train, to Aunty at the door, then inside. The train, horn, moves and Aunty all respond to the visitor. People who ask their device for less motion get a calmer version.
 
@@ -126,8 +141,7 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 
 ## Not built yet
 
-- Spoken unlock lines such as "Roko bhaiya!", grunt bonus, and voice commands
-- Marathi and Tamil
+- Grunt bonus
 - Dodges, ducks and the bus chase
 - Commentator voice
 

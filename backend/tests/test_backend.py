@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -9,12 +10,12 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import main  # noqa: E402
 import sarvam  # noqa: E402
-from rules import RateLimiter, is_claim, is_contradiction, pain_level, verdict_from  # noqa: E402
+from rules import RateLimiter, command_from, is_claim, is_contradiction, pain_level, said_it, verdict_from  # noqa: E402
 
 
 @pytest.fixture
 def client(monkeypatch):
-    for name in ("talk_limit", "line_limit", "status_limit"):
+    for name in ("talk_limit", "line_limit", "status_limit", "ticket_limit"):
         monkeypatch.setattr(main, name, RateLimiter(1000))
     monkeypatch.setenv("SARVAM_API_KEY", "")
     return TestClient(main.app)
@@ -79,7 +80,7 @@ def test_argue_and_question_flow(client, monkeypatch):
         seen["payload"] = payload
         return {"text": "Theek hai, baitho.", "speech": "ठीक है, बैठो।", "topic": "boarding_station", "claim": "Dadar"}
 
-    async def speak(text, who):
+    async def speak(text, who, lang):
         return b"mp3"
     monkeypatch.setattr(sarvam, "decide", decide)
     monkeypatch.setattr(sarvam, "write_json", write)
@@ -117,3 +118,51 @@ def test_frontend_lines_match():
     root = Path(__file__).parents[2]
     front = json.loads((root / "frontend" / "core" / "lines.json").read_text(encoding="utf-8"))
     assert front == main.LINES
+
+
+def test_pain_in_another_language_is_caught_through_english(client, monkeypatch):
+    async def english(text, target, source="auto", formal=False):
+        assert (target, source) == ("en-IN", "ta-IN")
+        return "I have chest pain"
+
+    async def boom(*_a, **_k):
+        raise AssertionError("no AI judge may run after a pain report")
+    monkeypatch.setattr(sarvam, "translate", english)
+    monkeypatch.setattr(sarvam, "decide", boom)
+    for path in ("/api/argue", "/api/question", "/api/announce", "/api/command", "/api/shout"):
+        r = client.post(path, data={"text": "எனக்கு நெஞ்சு வலிக்குது", "lang": "ta-IN", "line": "shout_home"}).json()
+        assert r["pain"] == "urgent", path
+
+
+@pytest.mark.parametrize("text,action", [
+    ("Ek chai do bhaiya", "chai"), ("एक चाय दो", "chai"), ("Express chahiye", "express"), ("easy karo", "easier"), ("aur tez", "harder"),
+    ("bas", "stop"), ("ruko", "pause"), ("mausam achha hai", "none"),
+])
+def test_commands(text, action):
+    assert command_from(text) == action
+
+
+def test_lines_match_loosely():
+    assert said_it("ghar aa gaya", "Ghar aa gaya!") == 1
+    assert said_it("आज तो ट्रेन पकड़नी है", "आज तो ट्रेन पकड़नी है!") == 1
+    assert said_it("aaj to train pakadna hai", "Aaj toh train pakadni hai!") > 0.8
+    assert said_it("mujhe bhook lagi hai", "Ghar aa gaya!") < 0.55
+    assert said_it("", "Ghar aa gaya!") == 0
+
+
+def test_every_language_is_ready():
+    for lang in sarvam.LANGS:
+        assert set(sarvam.VOICES[lang]) == {"aunty", "conductor", "tc", "announcer"}
+        if lang == "hinglish":
+            continue
+        words = main.WORDS[lang]
+        assert len(words["lines"]) >= len(main.LINES) - 3, lang
+        for en, there in words["ui"].items():
+            assert set(re.findall(r"{\w+}", en)) == set(re.findall(r"{\w+}", there)), (lang, en)
+
+
+def test_unknown_language_and_player_lines(client):
+    assert client.get("/api/lang/xx").status_code == 404
+    assert client.get("/api/line/tc_ok?lang=../..").status_code == 404
+    assert client.get("/api/line/shout_home").status_code == 404
+    assert client.post("/api/ticket", files={"photo": ("a.pdf", b"x", "application/pdf")}).status_code == 415

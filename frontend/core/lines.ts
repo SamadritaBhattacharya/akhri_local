@@ -1,7 +1,8 @@
 import data from "./lines.json";
 
-export type Who = "aunty" | "conductor" | "tc";
+/** "player" lines are for the player to say, so nobody voices them. */
+export type Who = "aunty" | "conductor" | "tc" | "announcer" | "player";
 export type LineId = keyof typeof data;
 export type Line = { who: Who; text: string; speech: string; gentle?: boolean };
 export const LINES = data as Record<LineId, Line>;
-export const WHO_NAME: Record<Who, string> = { aunty: "Aunty", conductor: "Conductor", tc: "Ticket checker" };
+export const WHO_NAME: Record<Who, string> = { aunty: "Aunty", conductor: "Conductor", tc: "Ticket checker", announcer: "Announcement", player: "You" };

@@ -17,6 +17,18 @@ You stand in front of your camera and appear inside a Mumbai local. A chalk outl
 4. Pay the conductor ₹60 to go faster, or buy a ₹40 chai to rest. At a station you can also buy by raising one hand.
 5. Reach Borivali.
 
+### Things to say
+
+- **Shout the line** to start the train, and again when you get home.
+- **Order** at Dadar: "Ek chai do!" or "Express chahiye!"
+- **Be the announcer** at Bandra. A dramatic announcement pays more.
+- **Say the tongue twister** at Andheri.
+- **Press Talk**, or `V`, at any time: "easy karo", "aur tez", "ruko", "bas". At a station you can also hold up both hands.
+
+The ride waits while you talk. If the mic can't hear you, tap a reply instead. Play in Hinglish, Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi or Odia.
+
+At the end, **Share PDF** sends your scorecard as a PDF, or saves it if your device can't share files.
+
 No camera? Press **Watch a sample ride**. A make-believe player does the moves, and the AI characters still reply for real.
 
 ## Run it on your computer
@@ -44,7 +56,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. To check your key, open http://localhost:3000/status and press **Test all four**.
+Open http://localhost:3000. To check your key, open http://localhost:3000/status and press **Test all eight**.
 
 ### Or with Docker
 
@@ -60,20 +72,27 @@ Open http://localhost:10000. This runs the same `Dockerfile` that Render uses, s
 
 | Product | Model | Job in the game | Code |
 |---|---|---|---|
-| Saaras | `saaras:v4` | Turns the player's spoken excuse into text | `backend/sarvam.py` |
+| Saaras | `saaras:v4` | Turns what the player says into text, knowing their language and the station names | `backend/sarvam.py` |
 | Sarvam Prism | `sarvam-prism` | Judges the excuse, spots a changed story, helps check for pain | `backend/main.py`, `backend/prompts.py` |
 | Sarvam 105B | `sarvam-105b-conversations` | Writes the character's reply and notes the player's claims | `backend/main.py`, `backend/prompts.py` |
-| Bulbul | `bulbul:v4-flash` | Speaks as Aunty, the conductor and the ticket checker | `backend/sarvam.py` |
+| Bulbul | `bulbul:v4-flash` | Speaks as Aunty, the conductor, the ticket checker and the station announcer, with local voices | `backend/sarvam.py` |
+| Mayura | `mayura:v1` | Turns what the player says into English for the pain check, puts the best excuse in English, drafts the screens in 10 languages | `backend/main.py`, `backend/make_lang.py` |
+| Sarvam Translate | `sarvam-translate:v1` | Drafts the health and safety text | `backend/make_lang.py` |
+| Dictate | `/v2/dictate` | Turns "ek chai do" or "easy karo" into one game action | `backend/main.py`, `backend/prompts.py` |
+| Document AI | `/doc-ai/v1/job/extract` | Reads the stations on a real train ticket, so the checker can compare | `backend/main.py` |
 
-One argument uses all four: the voice becomes text, the text is judged, a reply is written, and the reply is spoken.
+One argument uses the first four: the voice becomes text, the text is judged, a reply is written, and the reply is spoken.
 
 ## Privacy and safety
 
 - Camera video is processed in your browser. It is never uploaded, recorded or stored.
 - Voice clips go to Sarvam through our backend. We do not store them.
+- A ticket photo is sent only if you add one. We read two station names from it and do not keep it.
 - Health answers stay in your browser.
 - The Sarvam key stays on the backend. The browser never sees it.
 - Mentioning pain stops the exercise and the jokes. Chest pain, fainting or trouble breathing ends the ride and tells you to get urgent help.
+
+**Languages:** the English lines were written by hand. Sarvam 105B wrote the other languages and corrected the translated screens. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. To add missing text, run `python make_lang.py` in `backend/`.
 
 ## Folders
 
@@ -103,6 +122,6 @@ The game runs as one free Render service. The `Dockerfile` builds the pages, and
 
 1. In Render, choose **New > Blueprint** and pick this repo. It reads `render.yaml`.
 2. Paste your `SARVAM_API_KEY` when Render asks.
-3. When it is live, open `/status` on your new address and press **Test all four**.
+3. When it is live, open `/status` on your new address and press **Test all eight**.
 
 **Keep it awake:** Render's free server sleeps after 15 quiet minutes and takes about a minute to wake. The timer in `.github/workflows/keep-awake.yml` visits it every 10 minutes. To switch it on, go to the GitHub repo's **Settings > Secrets and variables > Actions > Variables** and add `APP_URL` with your live address. GitHub sometimes runs timers late, so the first visitor may still wait now and then.

@@ -89,13 +89,15 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Voice unlocks stations and wins arguments. Match unlock lines loosely, because transcripts will not be exact. After two failed tries, let the player continue.
 - Listen only while the mic icon is lit. Never listen while a character is speaking.
 - Give the player 8 seconds to start. Keep clips short.
+- The voice detector is `frontend/core/vad.ts`. It must survive short syllables, a breath mid-sentence, a quiet mic and a noisy fan. All game sound goes silent while the mic is open.
+- Voice tasks: shout to start, order at Dadar, announce at Bandra, tongue twister at Andheri, shout at home, and the Talk button. The ride waits during each one.
 - Grunts use loudness only. They give a small bonus and never penalise silence during a rep.
 - Commands: "easy karo", "aur tez", "bas", "dard ho raha hai". Stop must also work by button.
 - Quiet mode offers tap replies for anyone who cannot use a mic.
 
 ## Sarvam
 
-Checked against docs.sarvam.ai on 25 December 2026. Index: `https://docs.sarvam.ai/llms.txt`
+Checked against docs.sarvam.ai on 26 December 2026. Index: `https://docs.sarvam.ai/llms.txt`
 
 Base URL `https://api.sarvam.ai`, header `api-subscription-key`.
 
@@ -104,7 +106,11 @@ Base URL `https://api.sarvam.ai`, header `api-subscription-key`.
 | Saaras | `POST /speech-to-text` | `saaras:v4` | Player speech to text |
 | Sarvam 105B | `POST /v2/chat/completions` | `sarvam-105b-conversations` | Character replies |
 | Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Judge excuses, detect contradictions |
-| Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Character voices |
+| Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Character voices, native ones per language |
+| Mayura | `POST /translate` | `mayura:v1` | English for the pain check and scorecard, screen drafts |
+| Sarvam Translate | `POST /translate` | `sarvam-translate:v1` | Health text drafts |
+| Dictate | `POST /v2/dictate` | default | Spoken orders and commands to one JSON action |
+| Document AI | `POST /doc-ai/v1/job/extract` | default | Station names on a ticket photo the player chooses to add |
 
 Notes:
 
@@ -160,7 +166,12 @@ At most two exchanges per argument, so it never becomes a long wait.
 
 ## Languages
 
-Hindi/Hinglish first, then Marathi, then Tamil. Keep strings in `src/i18n/`. Add more only after the full ride works.
+Hinglish by default, plus Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi and Odia.
+
+- Wrap screen text in `t("...")` and health text in `formal("...")` (`frontend/core/i18n.ts`), then run `backend/make_lang.py`. It writes `backend/data/lang/*.json`.
+- Never trust a raw translation: Mayura turned "Chai" into liquor and "The mic is off" into an order. 105B corrects the drafts, and exercise lines are checked for the right body part. Read the health text yourself.
+- Pain words are only known in Hindi and English, so every other language goes through Mayura to English first. Keep that check before any joke.
+- Safety text also shows its English original.
 
 ## Trainer brain
 
@@ -189,7 +200,7 @@ Hindi/Hinglish first, then Marathi, then Tamil. Keep strings in `src/i18n/`. Add
 1. **Home:** today's route, streak, time to beat, Start, Sample mode
 2. **Setup:** onboarding, health check, camera check
 3. **Ride:** big clock, rep counter, hold ring, camera view with joints, character and subtitle, Trust Meter, mic icon, Pause, Stop
-4. **Scorecard:** clean reps, arguments won, best excuse, streak, share
+4. **Scorecard:** clean reps, arguments won, best excuse, streak, share as PDF (`frontend/game/pdf.ts`)
 5. **`/status`:** one small test call per Sarvam product, showing pass or fail
 
 Text must be readable from 2 metres away. Sample mode replays recorded landmarks with typed replies, so a judge can try the game without a camera or mic. Label it clearly as a sample.
@@ -212,7 +223,7 @@ If time runs out, cut extra languages first, then dodges, then sample mode.
 
 ## Hackathon rules
 
-- Keep the repo public. At least three Sarvam products must really be called in the code. We use four.
+- Keep the repo public. At least three Sarvam products must really be called in the code. We use eight.
 - Make a real commit on each of 25, 26, 27, 28 and 29 December. Never backdate or fake commits.
 - Check `git status` for secrets before every commit.
 - README must have: what it is, setup steps, live link, demo video, and which Sarvam product does what.

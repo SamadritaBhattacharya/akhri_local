@@ -166,6 +166,8 @@ export default function Landing() {
               ))}
             </ol>
             <div data-in className="mt-20 grid gap-x-14 gap-y-8 border-t-3 border-ink pt-10 text-lg leading-relaxed md:grid-cols-2">
+              <p><strong className="khand mb-2 block text-3xl">Argue in your own language</strong>Play in Hinglish, English or ten Indian languages. Mayura and Sarvam Translate help put the screens in your language, and Bulbul gives the characters local voices.</p>
+              <p><strong className="khand mb-2 block text-3xl">Order chai out loud</strong>Dictate turns “ek chai do” or “easy karo” into action. Show Document AI a real train ticket, and the checker will know where you got on.</p>
               <p><strong className="khand mb-2 block text-3xl">Your video stays with you</strong>The camera picture is processed on your own device and never uploaded or recorded. Voice clips go to Sarvam through our server, and we do not store them.</p>
               <p><strong className="khand mb-2 block text-3xl">Pain ends the joke</strong>Say something hurts and everything stops, roasting included. No jumping is needed, and marching always counts.</p>
             </div>

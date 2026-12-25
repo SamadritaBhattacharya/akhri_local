@@ -1,10 +1,13 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Game } from "@/core/engine";
 import { LEGS } from "@/core/engine";
 import { STATIONS } from "@/core/config";
+import { formal, lang, t, translated } from "@/core/i18n";
 import type { Progress } from "@/core/save";
 import { SplitFlap } from "@/components/SplitFlap";
+import { english } from "./api";
+import { scorecardPdf } from "./pdf";
 import { time } from "./Setup";
 
 function Modal({ title, children }: { title: string; children: React.ReactNode }) {
@@ -16,47 +19,75 @@ function Modal({ title, children }: { title: string; children: React.ReactNode }
     </dialog>
   );
 }
+/** Safety text: the player's language first, then the English original, because a translation can be wrong. */
+const Both = ({ text }: { text: string }) => <>{formal(text)}{translated() && <span lang="en" className="mt-1 block text-[.8em] font-normal">{text}</span>}</>;
+
 export function PauseDialog({ onResume, onUnwell, onEnd }: { onResume: () => void; onUnwell: () => void; onEnd: () => void }) {
-  return <Modal title="Train on hold"><p className="mt-3 text-xl">No fare while you are paused. Take as long as you need.</p><div className="mt-6 grid gap-4"><button autoFocus className="btn btn-go" onClick={onResume}>Keep going</button><button className="btn btn-paper" onClick={onUnwell}>I don&apos;t feel well</button><button className="btn btn-stop" onClick={onEnd}>Stop the ride</button></div></Modal>;
+  return <Modal title={t("The train is waiting")}><p className="mt-3 text-xl">{t("No fare while you are paused. Take as long as you need.")}</p><div className="mt-6 grid gap-4"><button autoFocus className="btn btn-go" onClick={onResume}>{t("Keep going")}</button><button className="btn btn-paper" onClick={onUnwell}>{formal("I don't feel well")}</button><button className="btn btn-stop" onClick={onEnd}>{t("Stop the ride")}</button></div></Modal>;
 }
 export function PainDialog({ heard, onExcuse, onReal }: { heard: string; onExcuse: () => void; onReal: () => void }) {
-  return <Modal title="Is that real pain?"><p className="mt-3 text-xl">We heard “{heard}”. Stand still for a moment. Which one is it?</p><div className="mt-6 grid gap-4"><button className="btn btn-stop !min-h-20" onClick={onReal}>Real pain</button><button className="btn btn-paper !min-h-20" onClick={onExcuse}>Just an excuse</button></div></Modal>;
+  return <Modal title={formal("Is that real pain?")}><p className="mt-3 text-xl">“{heard}”</p><p className="mt-3 text-xl"><Both text="Stand still for a moment. Which one is it?" /></p><div className="mt-6 grid gap-4"><button className="btn btn-stop !min-h-20" onClick={onReal}><span><Both text="Real pain" /></span></button><button className="btn btn-paper !min-h-20" onClick={onExcuse}><span><Both text="Just an excuse" /></span></button></div></Modal>;
 }
 export function UnwellScreen({ urgent, onHome }: { urgent: boolean; onHome: () => void }) {
   return (
     <main className="paper grid min-h-[100svh] place-items-center p-6">
       <div className="max-w-2xl text-xl leading-relaxed">
-        <h1 className="khand text-6xl font-bold md:text-7xl">{urgent ? "Get medical help now" : "Ride over. Rest now."}</h1>
-        {urgent ? <p className="mt-5">Chest pain, fainting or trouble breathing needs urgent care. Stop moving, sit down, and call an ambulance or get someone near you to help.</p> : <p className="mt-5">Stop exercising, sit down and rest. If the pain continues or gets worse, see a doctor.</p>}
-        {!urgent && <p className="mt-4 font-bold">If you have chest pain, feel faint or can&apos;t breathe normally, get urgent medical help now.</p>}
-        <p className="mt-6"><a className="btn btn-stop" href="tel:112">Call 112 (India)</a></p>
-        <button className="mt-8 min-h-11 text-lg font-bold underline underline-offset-4" onClick={onHome}>Back to start</button>
+        <h1 className="khand text-6xl font-bold md:text-7xl"><Both text={urgent ? "Get medical help now" : "The workout is over. Rest now."} /></h1>
+        <p className="mt-5"><Both text={urgent ? "Chest pain, fainting or trouble breathing needs urgent care. Stop moving, sit down, and call an ambulance or get someone near you to help." : "Stop exercising, sit down and rest. If the pain continues or gets worse, see a doctor."} /></p>
+        {!urgent && <p className="mt-4 font-bold"><Both text="If you have chest pain, feel faint or can't breathe normally, get urgent medical help now." /></p>}
+        <p className="mt-6"><a className="btn btn-stop" href="tel:112">{t("Call 112 (India)")}</a></p>
+        <button className="mt-8 min-h-11 text-lg font-bold underline underline-offset-4" onClick={onHome}>{t("Back to start")}</button>
       </div>
     </main>
   );
 }
+
 export function Scorecard({ g, progress, sample, onAgain }: { g: Game; progress: Progress; sample: boolean; onAgain: () => void }) {
   const won = g.phase === "won", lost = g.phase === "lost", s = g.stats, where = STATIONS[Math.min(LEGS, g.leg)].name;
+  const [meaning, setMeaning] = useState(""), [pdf, setPdf] = useState<File | null>(null), [note, setNote] = useState("");
+  const big = won ? "घर आ गया!" : lost ? "उतरो!" : "फिर मिलेंगे!";
+  const title = won ? t("Home! Ride time: {time}", { time: time(s.rideMs) }) : lost ? t("Out of money near {name}", { name: where }) : t("You got off near {name}", { name: where });
+  const stats: [string, string][] = [[`₹${Math.round(s.earned)}`, t("earned")], [`₹${Math.round(s.spent)}`, t("spent on comfort")], [`${s.argumentsWon}`, t("arguments won")], [`${s.voiceWins}`, t("voice tasks won")], [`${s.poses}`, t("outlines filled")], [`${g.bestCombo}`, t("best combo")], ...(sample ? [] : [[`${progress.streak}`, t("ride streak")] as [string, string]])];
+  const said = s.bestExcuse;
+
+  // Mayura puts the best excuse in English, so friends from anywhere get the joke.
+  useEffect(() => {
+    if (!said || lang() === "en-IN") return;
+    let on = true; english(said).then((r) => { if (on && r.text.toLowerCase() !== said.toLowerCase()) setMeaning(r.text); }).catch(() => {});
+    return () => { on = false; };
+  }, [said]);
+  // Phones only open the share sheet straight after a tap, so the PDF is made before anyone asks for it.
+  useEffect(() => {
+    let on = true;
+    scorecardPdf({ big, title, reps: s.cleanReps, repsLabel: t("clean reps"), stats, excuse: said, excuseLabel: t("Best excuse"), english: meaning, line: t("Your daily commute is your workout."), foot: `${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}  ·  ${location.host}`, sample: sample ? t("Sample ride: not saved to your progress") : "" })
+      .then((f) => { if (on) setPdf(f); }).catch((e) => { console.warn(e); if (on) setNote(t("The PDF could not be made. Take a screenshot instead.")); });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ride is over, so only the translation can still change
+  }, [meaning]);
+
+  const download = () => {
+    if (!pdf) return;
+    const a = document.createElement("a"), url = URL.createObjectURL(pdf); a.href = url; a.download = pdf.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setNote(t("Saved. Send the PDF to anyone."));
+  };
   const share = async () => {
-    const text = `${won ? "I made it to Borivali" : lost ? `I was thrown off near ${where}` : `I rode as far as ${where}`} on Akhri Local. ${s.cleanReps} clean reps, ₹${Math.round(s.earned)} earned, ${s.argumentsWon} arguments won.`;
-    try { if (navigator.share) await navigator.share({ text, url: location.origin }); else { await navigator.clipboard.writeText(`${text} ${location.origin}`); alert("Copied. Paste it anywhere."); } } catch { /* the player closed the share sheet */ }
+    if (!pdf) return;
+    if (!navigator.canShare?.({ files: [pdf] })) return download(); // most laptops cannot share files
+    try { await navigator.share({ files: [pdf], title: "Akhri Local" }); } catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) download(); }
   };
   return (
     <main className="min-h-[100svh] bg-deep px-4 py-8 text-cream md:px-10 md:py-12">
       <div className="mx-auto max-w-5xl">
-        {sample && <p className="khand mb-4 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">Sample ride: not saved to your progress</p>}
-        <p className="modak text-[clamp(3.500rem,11vw,8rem)] text-signal">{won ? "घर आ गया!" : lost ? "उतरो!" : "फिर मिलेंगे!"}</p>
-        <h1 className="khand text-4xl font-bold md:text-5xl">{won ? `Home in ${time(s.rideMs)}` : lost ? `Out of money near ${where}` : `You got off near ${where}`}</h1>
+        {sample && <p className="khand mb-4 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">{t("Sample ride: not saved to your progress")}</p>}
+        <p className="modak text-[clamp(3.500rem,11vw,8rem)] text-signal">{big}</p>
+        <h1 className="khand text-4xl font-bold md:text-5xl">{title}</h1>
         <div className="ticket mt-8 grid gap-8 p-7 md:grid-cols-[1.1fr_1fr] md:p-10">
-          <div><SplitFlap value={s.cleanReps} pad={3} label="Clean reps" className="text-8xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">clean reps</p></div>
-          <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl">
-            <div><dd>₹{Math.round(s.earned)}</dd><dt>earned</dt></div><div><dd>₹{Math.round(s.spent)}</dd><dt>spent on comfort</dt></div>
-            <div><dd>{s.argumentsWon}</dd><dt>arguments won</dt></div><div><dd>{s.poses}</dd><dt>outlines filled</dt></div>
-            <div><dd>{g.bestCombo}</dd><dt>best combo</dt></div>{!sample && <div><dd>{progress.streak}</dd><dt>ride streak</dt></div>}
-          </dl>
-          {s.bestExcuse && <p className="border-t-3 border-dashed border-ink pt-6 text-2xl font-bold md:col-span-2"><span className="khand block text-xl text-mauve">Best excuse</span>“{s.bestExcuse}”</p>}
+          <div><SplitFlap value={s.cleanReps} pad={3} label={t("clean reps")} className="text-8xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">{t("clean reps")}</p></div>
+          <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
+          {said && <p className="border-t-3 border-dashed border-ink pt-6 text-2xl font-bold md:col-span-2"><span className="khand block text-xl text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-2 block text-xl font-normal">{meaning}</span>}</p>}
         </div>
-        <div className="mt-9 flex flex-wrap gap-4"><button className="btn btn-go" onClick={onAgain}>{won ? "Ride again" : "Catch the next one"}</button><button className="btn btn-paper" onClick={share}>Share scorecard</button></div>
+        <div className="mt-9 flex flex-wrap gap-4"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button><button className="btn btn-paper" disabled={!pdf} onClick={() => void share()}>{t("Share PDF")}</button><button className="btn btn-paper" disabled={!pdf} onClick={download}>{t("Download PDF")}</button></div>
+        <p role="status" className="mt-4 min-h-8 text-xl">{note}</p>
       </div>
     </main>
   );

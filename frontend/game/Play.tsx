@@ -5,13 +5,14 @@ import { SPECS, buildShape, mix, visible, standingStraight, SAMPLE_STAND, type B
 import { Fitter } from "@/core/fit";
 import { FIX_LINES, Posture } from "@/core/posture";
 import { RIDE, STATIONS } from "@/core/config";
-import { LEGS, buy, newGame, resolveStory, skipPhase, speedOf, step, type Game, type GameEvent, type Item } from "@/core/engine";
+import { LEGS, buy, newGame, payVoice, resolveStory, skipPhase, speedOf, step, tune, type Game, type GameEvent, type Item } from "@/core/engine";
+import { lineText, loadLang, t as tr } from "@/core/i18n";
 import { LINES, type LineId, type Who } from "@/core/lines";
 import { sampleBody, sampleSpec, targetSpec } from "@/core/sample";
 import { PREFS, PROGRESS, afterRide, load, save, type Prefs, type Progress } from "@/core/save";
 import { live } from "@/three/live";
 import type { Guest } from "@/three/RideScene";
-import { argue, question, type Claim, type Pain, type Said } from "./api";
+import { announce, argue, command, question, shout, type Claim, type Pain, type Said, type Ticket } from "./api";
 import { PainDialog, PauseDialog, Scorecard, UnwellScreen } from "./Dialogs";
 import { ArguePanel, Bubble, Hud, snap, type Snap, type Story, type Talk } from "./Hud";
 import { PoseTracker, TrackerError } from "./pose";
@@ -23,8 +24,8 @@ import { Mic, hush, isSpeaking, preload, sayLine, sayReply } from "./voice";
 const RideScene = dynamic(() => import("@/three/RideScene"), { ssr: false });
 type Screen = "setup" | "loading" | "calibrate" | "ride" | "card" | "unwell" | "urgent";
 
-const AUNTY_OPTIONS = ["Aunty, subah 6 baje ki train pakdi thi, tab se seat nahi mili.", "Seat do, agle station pe chai meri taraf se.", "Seat meri hai!"];
-const TC_OPTIONS = ["Churchgate se aa rahe hain, ghar jaana hai.", "Dadar se aa rahe hain, dost ki shaadi hai.", "Yaad nahi, sir."];
+const says = (...ids: LineId[]) => ids.map(lineText); // tap replies, in the player's language
+const auntyOptions = () => says("opt_a1", "opt_a2", "opt_a3"), tcOptions = () => says("opt_t1", "opt_t2", "opt_t3");
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export default function Play() {
@@ -38,6 +39,7 @@ export default function Play() {
   const [talk, setTalk] = useState<Talk>(null); const [guest, setGuest] = useState<Guest>("conductor");
   const [story, setStory] = useState<Story>(null); const [storyWho, setStoryWho] = useState<Who>("aunty");
   const [micLevel, setMicLevel] = useState(0);
+  const [ticket, setTicket] = useState<Ticket | null>(null); const [, redraw] = useState(0); // redraw once the language has loaded
   const [paused, setPaused] = useState(false); const [pain, setPain] = useState("");
   const [pays, setPays] = useState<{ id: number; text: string; good: boolean }[]>([]);
   const [final, setFinal] = useState<Game | null>(null);
@@ -45,24 +47,24 @@ export default function Play() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null), mic = useRef<Mic | null>(null), beat = useRef<Beat | null>(null);
   const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter()), posture = useRef(new Posture());
-  const hold = useRef({ paused: false, thinking: false, pain: false });
+  const hold = useRef({ paused: false, thinking: false, pain: false, voice: false });
   const run = useRef(0); // changes when a ride ends, so late replies are dropped
   const pick = useRef<((t: string | null) => void) | null>(null), rec = useRef<ReturnType<Mic["record"]> | null>(null);
   const painAnswer = useRef<((real: boolean) => void) | null>(null);
   const emit = useRef<(e: GameEvent[]) => void>(() => {}); // the story scenes report back through this
-  const lastTalk = useRef(0), payId = useRef(0), shopHold = useRef({ item: null as Item | null, ms: 0 });
+  const lastTalk = useRef(0), payId = useRef(0), shopHold = useRef({ item: null as Item | "talk" | null, ms: 0 });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- saved answers only exist in the browser
-    setPrefs(load("prefs", PREFS)); setProgress(load("progress", PROGRESS));
+    const saved = load("prefs", PREFS); setPrefs(saved); void loadLang(saved.lang).then(() => redraw((n) => n + 1)); setProgress(load("progress", PROGRESS));
     live.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
-  const change = (p: Partial<Prefs>) => setPrefs((old) => { const n = { ...old, ...p }; save("prefs", n); return n; });
+  const change = (p: Partial<Prefs>) => setPrefs((old) => { const n = { ...old, ...p }; save("prefs", n); if (p.lang) void loadLang(p.lang).then(() => redraw((x) => x + 1)); return n; });
 
   const cleanup = useCallback(() => {
     run.current++; hush(); rec.current?.cancel(); pick.current?.(null); painAnswer.current?.(true);
     tracker.current?.close(); tracker.current = null; mic.current?.close(); mic.current = null; beat.current?.stop();
-    setTalk(null); setStory(null); setPain(""); setPaused(false); hold.current = { paused: false, thinking: false, pain: false };
+    setTalk(null); setStory(null); setPain(""); setPaused(false); hold.current = { paused: false, thinking: false, pain: false, voice: false };
   }, []);
   useEffect(() => cleanup, [cleanup]);
 
@@ -72,11 +74,12 @@ export default function Play() {
     if (prefs.gentle && !l.gentle) return;
     if (!big && (isSpeaking() || performance.now() - lastTalk.current < 5000)) return;
     lastTalk.current = performance.now();
-    if (l.who !== "aunty") setGuest(l.who);
-    setTalk({ who: l.who, text: l.text });
+    const text = lineText(id);
+    if (l.who === "conductor" || l.who === "tc") setGuest(l.who);
+    setTalk({ who: l.who, text });
     await sayLine(id);
     lastTalk.current = performance.now();
-    setTalk((t) => (t?.text === l.text ? null : t));
+    setTalk((t) => (t?.text === text ? null : t));
     if (l.who === "conductor") setGuest((g) => (g === "conductor" ? "coach" : g));
   }, [prefs.gentle]);
 
@@ -90,12 +93,17 @@ export default function Play() {
   }, [cleanup, sample]);
 
   /** Get one spoken or tapped reply. Null means nothing was said. */
-  const listen = useCallback(async (options: string[]): Promise<Said | null> => {
-    const useMic = !prefs.quiet && !sample && !!mic.current?.ready;
+  const listen = useCallback(async (options: string[], tap = false): Promise<Said | null> => {
+    const useMic = !tap && !prefs.quiet && !sample && !!mic.current?.ready;
     setStory((s) => s && { ...s, stage: "listening", options, mic: useMic });
-    if (useMic) { rec.current = mic.current!.record(setMicLevel); const b = await rec.current.done; rec.current = null; return b; }
+    if (useMic) { 
+      // The tap replies stay on screen, so a noisy room never blocks the player.
+      const r = (rec.current = mic.current!.record(setMicLevel)); let picked: string | null = null;
+      pick.current = (v) => { picked = v; r.cancel(); };
+      const b = await r.done; if (rec.current === r) rec.current = null; pick.current = null; return picked ?? b;
+    }
     return new Promise((res) => {
-      const t = sample ? setTimeout(() => done(options[0]), 7000) : undefined; // the sample ride never gets stuck
+      const t = sample ? setTimeout(() => done(options[0]), hold.current.voice ? 3500 : 7000) : undefined; // the sample ride never gets stuck
       const done = (v: string | null) => { clearTimeout(t); pick.current = null; res(v); };
       pick.current = done;
     });
@@ -121,20 +129,76 @@ export default function Play() {
     try { return await job; } finally { settled = true; clearTimeout(t); hold.current.thinking = false; }
   }, [say]);
 
+  /** Ask, listen, and ask again once. After that the replies are tapped, so nobody gets stuck. */
+  const hear = useCallback(async <T extends { heard: string; pain: Pain }>(options: string[], ask: (said: Said) => Promise<T>, filler: LineId): Promise<T | null> => {
+    const id = run.current;
+    for (let tries = 0; tries < 3; tries++) {
+      const said = await listen(options, tries > 1); if (id !== run.current) return null;
+      const r = said ? await think(ask(said), filler) : null; if (id !== run.current) return null;
+      if (r?.heard) { if (!(await checkPain(r.pain, r.heard)) || id !== run.current) return null; if (r.pain === "none") return r; }
+      setStory((s) => s && { ...s, heard: "", missed: true });
+    }
+    return null;
+  }, [listen, think, checkPain]);
+
+  /** A short voice job. The ride waits for it, so talking never costs fare. */
+  const voiceTask = useCallback(async (title: string, who: Who, job: () => Promise<void>) => {
+    if (hold.current.voice || hold.current.thinking) return;
+    const id = run.current; hold.current.voice = true;
+    setStoryWho(who); setStory({ stage: "speaking", heard: "", trust: null, options: [], mic: false, title });
+    try { await job(); } catch (e) { console.warn(e); if (id === run.current) await say("order_none", true); }
+    if (id !== run.current) return;
+    hold.current.voice = false; setStory(null); setTalk(null);
+  }, [say]);
+
+  const pay = useCallback((amount: number) => {
+    const g = game.current; if (!g) return;
+    const id = ++payId.current; setPays((p) => [...p.slice(-4), { id, text: `+₹${amount}`, good: true }]); setTimeout(() => setPays((p) => p.filter((x) => x.id !== id)), 900);
+    sfx.cheer(); emit.current(payVoice(g, amount));
+  }, []);
+
+  /** Say a set line out loud. One more try if it was too far off, then the ride goes on. */
+  const shoutTask = useCallback((ask: LineId, line: LineId) => voiceTask(tr("Say it loud"), LINES[ask].who, async () => {
+    const id = run.current; await say(ask, true);
+    if (LINES[line].who !== "player" && id === run.current) await say(line, true);
+    for (let tries = 0; tries < 2 && id === run.current; tries++) {
+      setStory((s) => s && { ...s, say: lineText(line) });
+      const r = await hear([lineText(line)], (said) => shout(said, line), "aunty_think"); if (!r || id !== run.current) return;
+      setStory((s) => s && { ...s, stage: "speaking", heard: r.heard });
+      if (r.ok) { pay(RIDE.shoutPay); await say("shout_ok", true); return; }
+      if (tries === 0) await say("shout_try", true);
+    }
+  }), [voiceTask, say, hear, pay]);
+
+  const announceTask = useCallback(() => voiceTask(tr("You are the announcer"), "conductor", async () => {
+    const id = run.current; sfx.chime(); await say("ask_announce", true); if (id !== run.current) return;
+    const r = await hear(says("opt_n1", "opt_n2"), (said) => announce(said, STATIONS[3].name), "aunty_think"); if (!r?.reply || id !== run.current) return;
+    setStory((s) => s && { ...s, stage: "speaking", heard: r.heard }); pay(RIDE.announcePay[r.grade ?? "okay"]);
+    setTalk({ who: "conductor", text: r.reply.text }); await sayReply("conductor", r.reply);
+  }), [voiceTask, say, hear, pay]);
+
+  /** "Ek chai do", "easy karo", "bas". Works at any time from the Talk button. */
+  const commandTask = useCallback((vendor: boolean) => voiceTask(vendor ? tr("Order something") : tr("What do you want?"), vendor ? "conductor" : "aunty", async () => {
+    const g = game.current!, id = run.current; if (vendor) await say("ask_order", true); if (id !== run.current) return;
+    const r = await hear(vendor ? says("opt_c1", "opt_c2", "opt_c5") : says("opt_c1", "opt_c2", "opt_c3", "opt_c4"), command, "aunty_think"); if (!r || id !== run.current) return;
+    setStory((s) => s && { ...s, stage: "speaking", heard: r.heard });
+    if (r.action === "chai" || r.action === "express") emit.current(buy(g, r.action));
+    else if (r.action === "easier") { tune(g, -2); await say("cmd_easier", true); }
+    else if (r.action === "harder") { tune(g, 2); await say("cmd_harder", true); }
+    else if (r.action === "pause" || r.action === "stop") { hold.current.paused = true; setPaused(true); }
+    else await say(vendor ? "order_none" : "cmd_none", true);
+  }), [voiceTask, say, hear]);
+
   const seatFight = useCallback(async () => {
     const g = game.current!, id = run.current, alive = () => id === run.current;
     const past: { who: string; said: string }[] = [];
-    let won = false, extra = 0, excuse = "", quietTries = 0;
+    let won = false, extra = 0, excuse = "";
     live.mood = -0.6; setStoryWho("aunty"); setStory({ stage: "speaking", heard: "", trust: 0.25, options: [], mic: false });
     await say("aunty_seat", true); if (!alive()) return;
     for (let round = 0; round < 2; ) {
-      const said = await listen(AUNTY_OPTIONS); if (!alive()) return;
       try {
-        const r = said ? await think(argue(said, past, prefs.gentle), "aunty_think") : null; if (!alive()) return;
-        if (!r || !r.heard) { if (++quietTries >= 2) break; setStory((s) => s && { ...s, heard: "" }); continue; }
-        if (!(await checkPain(r.pain, r.heard)) || !alive()) return;
-        if (r.pain !== "none") { if (++quietTries >= 2) break; continue; }
-        if (!r.reply) break;
+        const r = await hear(auntyOptions(), (said) => argue(said, past, prefs.gentle), "aunty_think"); if (!alive()) return;
+        if (!r?.reply) break;
         if (r.heard.length > excuse.length) excuse = r.heard;
         past.push({ who: "player", said: r.heard }, { who: "aunty", said: r.reply.text });
         live.mood = r.verdict === "convinced" ? 0.9 : r.verdict === "rejected" ? -1 : -0.3;
@@ -150,22 +214,20 @@ export default function Play() {
     live.mood = won ? 0.8 : 0.1; setTalk(null); setStory(null);
     emit.current(resolveStory(g, { won, extra: won ? 0 : extra, move: "squat", excuse }));
     if (won) sfx.win();
-  }, [say, listen, think, checkPain, prefs.gentle]);
+  }, [say, hear, prefs.gentle]);
 
   const jhoothPakda = useCallback(async () => {
     const g = game.current!, id = run.current, alive = () => id === run.current;
-    const claims: Claim[] = []; let asked = LINES.tc_open.text, caught = false, quietTries = 0, excuse = "", ok = true;
+    const claims: Claim[] = ticket?.from ? [{ topic: "boarding_station", claim: `The ticket shown says from ${ticket.from}${ticket.to ? ` to ${ticket.to}` : ""}` }] : [];
+    let asked = lineText("tc_open"), caught = false, talked = false, excuse = "", ok = true;
     setGuest("tc"); setStoryWho("tc"); setStory({ stage: "speaking", heard: "", trust: null, options: [], mic: false });
     await wait(500); await say("tc_open", true); if (!alive()) return;
     for (let round = 0; round < 3; ) {
-      const said = await listen(round === 2 ? [TC_OPTIONS[1], TC_OPTIONS[0], TC_OPTIONS[2]] : TC_OPTIONS); if (!alive()) return;
+      const o = tcOptions(), last = round === 2;
       try {
-        const r = said ? await think(question(said, claims, asked, round === 2), "tc_think") : null; if (!alive()) return;
-        if (!r || !r.heard) { if (++quietTries >= 2) break; continue; }
-        if (!(await checkPain(r.pain, r.heard)) || !alive()) return;
-        if (r.pain !== "none") { if (++quietTries >= 2) break; continue; }
-        if (!r.reply) break;
-        if (r.claim) claims.push(r.claim);
+        const r = await hear(last ? [o[1], o[0], o[2]] : o, (said) => question(said, claims, asked, last), "tc_think"); if (!alive()) return;
+        if (!r?.reply) break;
+        if (r.claim) { claims.push(r.claim); talked = true; }
         if (r.heard.length > excuse.length) excuse = r.heard;
         setStory((s) => s && { ...s, stage: "speaking", heard: r.heard });
         asked = r.reply.text; setTalk({ who: "tc", text: r.reply.text }); await sayReply("tc", r.reply); if (!alive()) return;
@@ -177,42 +239,56 @@ export default function Play() {
     if (ok) await say(caught ? "tc_caught" : "tc_ok", true);
     if (!alive()) return;
     setTalk(null); setStory(null); setGuest("coach");
-    emit.current(resolveStory(g, { won: ok && !caught && claims.length > 0, extra: caught ? 3 : 0, move: "lunge", excuse }));
-  }, [say, listen, think, checkPain]);
+    emit.current(resolveStory(g, { won: ok && !caught && talked, extra: caught ? 3 : 0, move: "lunge", excuse }));
+  }, [say, hear, ticket]);
 
   const handle = useCallback((events: GameEvent[]) => {
     const g = game.current; if (!g) return;
     const float = (text: string, good: boolean) => { const id = ++payId.current; setPays((p) => [...p.slice(-4), { id, text, good }]); setTimeout(() => setPays((p) => p.filter((x) => x.id !== id)), 900); };
     for (const e of events) switch (e.type) {
-      case "rep": if (e.good) { posture.current.goodRep(); sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); } else { sfx.bad(); float("Half", false); if (g.task.kind === "reps") posture.current.badRep(g.task.move); } break;
+      case "rep": if (e.good) { posture.current.goodRep(); sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); } else { sfx.bad(); float(tr("Half"), false); if (g.task.kind === "reps") posture.current.badRep(g.task.move); } break;
       case "task_done": sfx.win(); break;
-      case "pose_ok": sfx.win(); float(`+₹${e.rush ? RIDE.rush.pay : RIDE.posePay}`, true); live.mood = 0.7; void say("aunty_pose_ok"); break;
+      case "pose_ok": sfx.cheer(); float(`+₹${e.rush ? RIDE.rush.pay : RIDE.posePay}`, true); live.mood = 0.7; void say("aunty_pose_ok"); break;
       case "pose_missed": sfx.bad(); if (e.rush) float(`-₹${RIDE.rush.fine}`, false); void say("aunty_pose_bad"); break;
-      case "streak": live.mood = 0.9; void say(g.stats.cleanReps % 2 ? "aunty_streak" : "aunty_streak2"); break;
+      case "streak": sfx.cheer(); live.mood = 0.9; void say(g.stats.cleanReps % 2 ? "aunty_streak" : "aunty_streak2"); break;
       case "slowing": live.mood = -0.5; void say(g.taskNo % 2 ? "aunty_slow" : "aunty_slow2"); break;
-      case "broke": void say("con_broke", true); break;
+      case "broke": sfx.whistle(); void say("con_broke", true); break;
       case "saved": void say("con_saved", true); break;
-      case "lost": sfx.lose(); void sayLine("con_thrown"); setTimeout(() => { if (game.current === g) finish("card"); }, 2600); setTalk({ who: "conductor", text: LINES.con_thrown.text }); break;
+      case "lost": sfx.lose(); void sayLine("con_thrown"); setTimeout(() => { if (game.current === g) finish("card"); }, 2600); setTalk({ who: "conductor", text: lineText("con_thrown") }); break;
       case "won": finish("card"); break;
-      case "station": sfx.brake(); if (e.index >= LEGS) void say("aunty_finish", true); break;
-      case "leg": sfx.horn(); void say(e.index === 0 ? "con_start" : "aunty_stop"); break;
+      case "station": {
+        sfx.brake(); setTimeout(sfx.doors, 1500);
+        const id = run.current, go = (job: () => void, ms = 1900) => { setTimeout(() => { if (id !== run.current) return; if (hold.current.paused) go(job, 500); else job(); }, ms); };
+        if (e.index >= LEGS) go(() => void say("aunty_finish", true).then(() => { if (id === run.current) void shoutTask("ask_home", "shout_home"); }));
+        else go(() => void (e.index === 1 ? commandTask(true) : e.index === 2 ? announceTask() : shoutTask("ask_twister", "twister")));
+        break;
+      }
+      case "leg": {
+        const id = run.current, go = () => { if (id !== run.current) return; sfx.horn(); setTimeout(() => { if (id !== run.current) return; sfx.chime(); setTimeout(() => { if (id === run.current) void say(`ann_${Math.min(4, e.index + 1)}` as LineId, true); }, 1300); }, 1500); };
+        if (e.index === 0) void shoutTask("ask_train", "shout_train").then(go); else go();
+        break;
+      }
       case "rush": sfx.whoosh(); void say("con_rush", true); break;
-      case "bought": sfx.win(); void say(e.item === "express" ? "con_express" : "aunty_chai", true); break;
+      case "bought": sfx.till(); if (e.item === "chai") setTimeout(sfx.chai, 500); void say(e.item === "express" ? "con_express" : "aunty_chai", true); break;
       case "too_poor": sfx.bad(); void say("con_nopaisa"); break;
       case "argue": void seatFight(); break;
       case "question": void jhoothPakda(); break;
     }
     setHud(snap(g));
-  }, [say, finish, seatFight, jhoothPakda]);
+  }, [say, finish, seatFight, jhoothPakda, shoutTask, announceTask, commandTask]);
 
   useEffect(() => { emit.current = handle; }, [handle]);
 
+  const talkNow = useCallback(() => {
+    const g = game.current; if (!g || (g.phase !== "ride" && g.phase !== "station") || hold.current.paused) return;
+    void commandTask(false);
+  }, [commandTask]);
   const purchase = useCallback((i: Item) => { if (game.current) handle(buy(game.current, i)); }, [handle]);
   const pause = useCallback((on: boolean) => { hold.current.paused = on; setPaused(on); if (on) hush(); }, []);
 
   const start = async (isSample: boolean) => {
     setError(""); setSample(isSample); setStatus("Opening the doors"); setScreen("loading"); audio();
-    preload(["con_start", "aunty_welcome", "aunty_slow", "aunty_half", "aunty_streak", "aunty_seat", "tc_open"]);
+    preload(["ask_train", "shout_ok", "shout_try", "ann_1", "aunty_welcome", "aunty_slow", "aunty_half", "aunty_streak", "aunty_seat", "tc_open"]);
     const id = run.current;
     try {
       if (!isSample) {
@@ -258,7 +334,7 @@ export default function Play() {
         return;
       }
 
-      const h = hold.current, frozen = h.paused || h.pain || h.thinking;
+      const h = hold.current, frozen = h.paused || h.pain || h.thinking || h.voice;
       // Keep the outline on the player, except while they are meant to be holding a squat.
       const low = g.phase === "argue" || (g.task.kind === "pose" && !!SPECS[g.task.pose].drop), placed = sample ? live.sampleStand : fit.current.follow(body, dt, !low);
       if (!sample) stand.current = fit.current.stand;
@@ -267,9 +343,9 @@ export default function Play() {
         const fix = posture.current.watch(g, body, stand.current, dt, !isSpeaking() && now - lastTalk.current > 1500, prefs.gentle);
         if (fix) { live.mood = fix === "fix_done" ? 0.8 : -0.6; void say(fix, true); }
         if (sample && g.phase === "ride" && g.leg !== shoppedLeg && g.wallet >= 100) { shoppedLeg = g.leg; purchase(g.leg === 2 ? "chai" : "express"); } // so the sample shows the shop too
-        if (g.phase === "station" && body && !sample) { // hands-free shop: one hand up for 1.2 s
-          const l = body.lWri.y < body.nose.y, r = body.rWri.y < body.nose.y, want: Item | null = l && !r ? "chai" : r && !l ? "express" : null;
-          const s = shopHold.current; if (want && want === s.item) { s.ms += dt; if (s.ms > 1200) { purchase(want); s.ms = -99999; } } else shopHold.current = { item: want, ms: 0 };
+        if (g.phase === "station" && body && !sample) { // hands-free: one hand up for 1.2 s to shop, both hands to talk
+          const l = body.lWri.y < body.nose.y, r = body.rWri.y < body.nose.y, want = l && r ? "talk" : l ? "chai" : r ? "express" : null;
+          const s = shopHold.current; if (want && want === s.item) { s.ms += dt; if (s.ms > 1200) { s.ms = -99999; if (want === "talk") talkNow(); else purchase(want); } } else shopHold.current = { item: want, ms: 0 };
         }
       }
       if (game.current !== g) return;
@@ -277,7 +353,7 @@ export default function Play() {
       live.broke = g.brokeMs !== null; b.speed = frozen ? 0 : speedOf(g); b.combo = g.combo; b.on = g.phase === "ride";
       live.coach = sampleSpec(g, now);
       const urgent = g.brokeMs !== null ? g.brokeMs : g.task.kind === "pose" && g.phase === "ride" ? g.task.leftMs : g.phase === "countdown" ? 1000 : Infinity;
-      if (!frozen && urgent < 10000 && now - beepAt > (urgent < 4000 ? 500 : 1000)) { beepAt = now; sfx.beep(urgent < 4000); }
+      if (!frozen && urgent < 10000 && now - beepAt > (urgent < 4000 ? 500 : 1000)) { beepAt = now; if (g.brokeMs !== null) sfx.heart(); sfx.beep(urgent < 4000); }
 
       const target = targetSpec(g), base = placed;
       if (target && base && !frozen && !(g.phase === "ride" && !g.inFrame)) {
@@ -290,25 +366,25 @@ export default function Play() {
     };
     raf = requestAnimationFrame(frame);
     const hide = () => { if (document.hidden && screen === "ride") pause(true); };
-    const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key === "1") purchase("chai"); if (e.key === "2") purchase("express"); if (e.key === "p" || e.key === "Escape") pause(true); };
+    const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key === "1") purchase("chai"); if (e.key === "2") purchase("express"); if (e.key === "v") talkNow(); if (e.key === "p" || e.key === "Escape") pause(true); };
     document.addEventListener("visibilitychange", hide); addEventListener("keydown", key);
     return () => { cancelAnimationFrame(raf); b.stop(); document.removeEventListener("visibilitychange", hide); removeEventListener("keydown", key); };
-  }, [screen, sample, handle, pause, purchase, say, prefs.gentle]);
+  }, [screen, sample, handle, pause, purchase, say, talkNow, prefs.gentle]);
 
   // The landing page's sample link opens the sample ride straight away.
   const auto = useRef(false);
   useEffect(() => { if (!auto.current && new URLSearchParams(location.search).has("sample")) { auto.current = true; void Promise.resolve().then(() => start(true)); } });
 
-  if (screen === "setup") return <Setup prefs={prefs} set={change} progress={progress} onStart={(s) => void start(s)} error={error} />;
+  if (screen === "setup") return <Setup prefs={prefs} set={change} progress={progress} onStart={(s) => void start(s)} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;
   if (screen === "card" && final) return <Scorecard g={final} progress={progress} sample={sample} onAgain={() => setScreen("setup")} />;
   const station = STATIONS[Math.min(LEGS, (hud?.leg ?? 0) + 1)];
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">
       {screen !== "loading" && <><RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" /></>}
-      {screen === "ride" && legsLost && <p role="alert" className="khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-ink/85 px-8 py-4 text-center text-5xl font-bold text-cream max-md:text-3xl">I can&apos;t see your legs. Step back or tilt the camera down</p>}
-      {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{status}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>Back</button>}</div>}
-      {screen === "ride" && hud && <Hud s={hud} pays={pays} sample={sample} onBuy={purchase} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
+      {screen === "ride" && legsLost && <p role="alert" className="khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-ink/85 px-8 py-4 text-center text-5xl font-bold text-cream max-md:text-3xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
+      {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{tr(status)}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button>}</div>}
+      {screen === "ride" && hud && <Hud s={hud} talking={!!story} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
       {screen === "ride" && <Bubble talk={talk} />}
       {story && <ArguePanel story={story} who={storyWho} level={micLevel} onPick={(t) => pick.current?.(t)} onDone={() => rec.current?.stop()} />}
       {paused && <PauseDialog onResume={() => pause(false)} onUnwell={() => finish("unwell", true)} onEnd={() => finish("card")} />}

@@ -21,7 +21,7 @@ export type Game = {
   level: Level; adjust: number; sore: Sore[]; phase: Phase; phaseMs: number; leg: number; distance: number; push: number; expressMs: number;
   wallet: number; brokeMs: number | null; combo: number; bestCombo: number; task: Task; taskNo: number; counter: Counter; idleMs: number; rushInMs: number;
   match: number; ok: Record<string, boolean>; inFrame: boolean; lostMs: number; extra: number; storyDone: boolean; rushes: number;
-  stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; rideMs: number; bestExcuse: string };
+  stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; voiceWins: number; rideMs: number; bestExcuse: string };
 };
 
 export const LEGS = STATIONS.length - 1;
@@ -58,7 +58,7 @@ export function newGame(level: Level, sore: Sore[] = [], adjust = 0): Game {
   const g = {
     level, adjust, sore, phase: "warmup", phaseMs: 0, leg: 0, distance: 0, push: 0.2, expressMs: 0, wallet: RIDE.startWallet, brokeMs: null, combo: 0, bestCombo: 0,
     taskNo: 0, counter: newCounter(), idleMs: 0, rushInMs: RIDE.rush.everyS * 1000, match: 0, ok: {}, inFrame: true, lostMs: 0, extra: 0, storyDone: false, rushes: 0,
-    stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, rideMs: 0, bestExcuse: "" },
+    stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, voiceWins: 0, rideMs: 0, bestExcuse: "" },
   } as unknown as Game;
   g.task = { kind: "reps", move: "march", target: 12, done: 0 };
   return g;
@@ -92,6 +92,19 @@ export function skipPhase(g: Game): GameEvent[] {
   if (g.phase === "station") { g.phase = "countdown"; g.phaseMs = 0; return []; }
   if (g.phase === "chai") { g.phase = "ride"; return [{ type: "chai_over" }]; }
   return [];
+}
+
+/** Money for using your voice well. */
+export function payVoice(g: Game, amount: number): GameEvent[] {
+  const out: GameEvent[] = [];
+  g.stats.voiceWins++; earn(g, amount, out);
+  return out;
+}
+/** "Easy karo" or "aur tez": change this ride's reps, starting with the task on screen. */
+export function tune(g: Game, by: number) {
+  const next = Math.max(-6, Math.min(8, g.adjust + by));
+  if (g.task.kind === "reps" && g.phase !== "warmup") g.task.target = Math.max(4, g.task.done + 1, g.task.target + next - g.adjust);
+  g.adjust = next;
 }
 
 /** An argument or questioning ended. `extra` reps are capped per leg so a character can never pile them on. */

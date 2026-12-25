@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, toBody, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
-import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
+import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
+import { pdfFromJpeg } from "../game/pdf";
 import { Fitter } from "./fit";
 import { count, newCounter } from "./moves";
 import { FIX_LINES, Posture } from "./posture";
+import { lineText, setWords, t } from "./i18n";
+import { VAD, Vad } from "./vad";
 import { PROGRESS, afterRide } from "./save";
 import { moveSpec, sampleBody } from "./sample";
 
@@ -233,4 +236,44 @@ describe("Aunty corrects the posture", () => {
     expect(see(g, new Posture(), (t) => at(moveSpec(move, t)), 12000)).toEqual([]);
   });
   it("has a line for everything she can say", () => { expect(FIX_LINES).toHaveLength(34); });
+});
+
+describe("listening", () => {
+  /** Plays loudness over time, 40 ms a step, and says when and how it ended. */
+  const hear = (level: (ms: number) => number) => { const v = new Vad(); for (let ms = 0; ; ms += 40) { const h = v.push(level(ms), 40); if (h === "done" || h === "silent") return { ms, h, send: v.worthSending }; } };
+  const syllables = (ms: number, loud: number, room: number) => (ms % 280 < 120 ? loud : room); // short bursts with gaps, like real speech
+  it("hears short syllables and waits through a breath in the middle", () => {
+    const r = hear((ms) => (ms < 1000 || (ms > 2500 && ms < 3600) || ms > 5000 ? 0.002 : syllables(ms, 0.05, 0.003)));
+    expect(r.h).toBe("done"); expect(r.ms).toBeGreaterThan(5000); expect(r.ms).toBeLessThan(5000 + VAD.pauseMs + 300);
+  });
+  it("hears someone who starts talking at once", () => { expect(hear((ms) => (ms < 2500 ? syllables(ms, 0.06, 0.004) : 0.003))).toMatchObject({ h: "done", send: true }); });
+  it("hears a quiet laptop mic", () => { expect(hear((ms) => (ms > 800 && ms < 2600 ? syllables(ms, 0.011, 0.0015) : 0.0015))).toMatchObject({ h: "done", send: true }); });
+  it("hears a voice over a noisy fan, and stops when only the fan is left", () => {
+    const r = hear((ms) => (ms > 1000 && ms < 3000 ? syllables(ms, 0.07, 0.018) : 0.018 + 0.002 * Math.sin(ms)));
+    expect(r).toMatchObject({ h: "done", send: true }); expect(r.ms).toBeLessThan(5000);
+  });
+  it("gives up on a silent room, and never records for ever", () => {
+    expect(hear(() => 0.001)).toEqual({ ms: VAD.waitMs - 40, h: "silent", send: false });
+    expect(hear((ms) => syllables(ms, 0.05, 0.003)).ms).toBeLessThanOrEqual(VAD.maxMs + 400);
+  });
+});
+
+describe("languages and voice money", () => {
+  it("fills in numbers and falls back to English and Hinglish", () => {
+    expect(t("Pay up in {n}", { n: 9 })).toBe("Pay up in 9");
+    setWords("mr-IN", { ui: { "Pay up in {n}": "{n} मध्ये पैसे भरा" }, lines: { shout_home: "घरी आलो!" } });
+    expect([t("Pay up in {n}", { n: 9 }), t("New text"), lineText("shout_home"), lineText("tc_ok")]).toEqual(["9 मध्ये पैसे भरा", "New text", "घरी आलो!", "Hmm. Kahani match karti hai. Is baar."]);
+    setWords("hinglish");
+  });
+  it("pays for voice tasks and changes reps by voice without undoing work", () => {
+    const g = newGame("normal"); payVoice(g, 15); expect([g.wallet, g.stats.voiceWins]).toEqual([55, 1]);
+    g.phase = "ride"; g.task = { kind: "reps", move: "squat", target: 10, done: 9 };
+    tune(g, -2); expect(g.task).toMatchObject({ target: 10 }); expect(g.adjust).toBe(-2);
+    tune(g, 4); expect(g.task).toMatchObject({ target: 14 }); for (let i = 0; i < 9; i++) tune(g, 4); expect(g.adjust).toBe(8);
+  });
+  it("wraps a picture in a PDF whose index points at the right bytes", () => {
+    const s = new TextDecoder("latin1").decode(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), 10, 20));
+    const start = Number(/startxref\n(\d+)/.exec(s)![1]); expect(s.slice(start, start + 4)).toBe("xref");
+    [...s.matchAll(/^(\d{10}) 00000 n /gm)].forEach((m, i) => expect(s.slice(Number(m[1]))).toMatch(new RegExp(`^${i + 1} 0 obj`)));
+  });
 });

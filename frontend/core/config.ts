@@ -56,6 +56,8 @@ export const RIDE = {
   posePay: 20,
   rush: { everyS: 26, limitS: 8, pay: 35, fine: 10 },
   argueBonus: 50,
+  shoutPay: 15,
+  announcePay: { great: 30, okay: 15, weak: 5 },
   extraRepCap: 5,
   outOfFrameMs: 1200,
 };

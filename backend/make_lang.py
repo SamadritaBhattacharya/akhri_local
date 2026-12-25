@@ -1,0 +1,236 @@
+"""Write backend/data/lang/<code>.json: every ready-made line and all screen text in one language.
+
+Sarvam 105B   writes character lines and exercise instructions natively, so jokes and safety cues survive.
+Mayura        drafts the rest of the screen text, and 105B corrects each draft against the English.
+Sarvam Translate does the health text, which must stay formal and exact.
+
+English lines were written by hand in en-IN.json. Only missing entries are made. Usage: python make_lang.py [--polish] [ta-IN mr-IN ...]
+"""
+import asyncio
+import json
+import re
+import sys
+
+import sarvam
+from main import LINES, ROOT
+
+FRONT = ROOT.parent / "frontend"
+OUT = ROOT / "data" / "lang"
+TWISTER = {
+    "mr-IN": "कच्चा पापड, पक्का पापड!", "ta-IN": "யாரு தச்ச சட்டை, தாத்தா தச்ச சட்டை!",
+    "te-IN": "కాకీక కాకికి కాక కేకికా!", "bn-IN": "পাখি পাকা পেঁপে খায়!", "gu-IN": "કાચો પાપડ, પાકો પાપડ!",
+    "kn-IN": "ಕಪ್ಪು ಕುಂಕುಮ, ಕೆಂಪು ಕುಂಕುಮ!", "ml-IN": "പച്ചപ്പാള, പഴുത്തപാള!", "pa-IN": "ਕੱਚਾ ਪਾਪੜ, ਪੱਕਾ ਪਾਪੜ!", "od-IN": "କଞ୍ଚା ପାମ୍ପଡ଼, ପକ୍କା ପାମ୍ପଡ଼!",
+}
+# Small words a translator got badly wrong (Tamil "Chai" came back as liquor), so they are fixed by hand.
+_CODES = ("hi-IN", "mr-IN", "ta-IN", "te-IN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "pa-IN", "od-IN")
+FIXED = {
+    "Chai": dict(zip(_CODES, ("चाय", "चहा", "டீ", "టీ", "চা", "ચા", "ಟೀ", "ചായ", "ਚਾਹ", "ଚା"))),
+    "Express": dict(zip(_CODES, ("एक्सप्रेस", "एक्सप्रेस", "எக்ஸ்பிரஸ்", "ఎక్స్‌ప్రెస్", "এক্সপ্রেস", "એક્સપ્રેસ", "ಎಕ್ಸ್‌ಪ್ರೆಸ್", "എക്സ്പ്രസ്", "ਐਕਸਪ੍ਰੈਸ", "ଏକ୍ସପ୍ରେସ"))),
+    "Aunty": dict(zip(_CODES, ("आंटी", "आंटी", "ஆன்ட்டி", "ఆంటీ", "আন্টি", "આંટી", "ಆಂಟಿ", "ആന്റി", "ਆਂਟੀ", "ଆଣ୍ଟି"))),
+}
+# Cues the model kept getting wrong (Bengali said "heel" for "knee"), or that the check could not read back.
+BY_HAND = {
+    "bn-IN": {
+        "fix_shape_g": "হাত দুটো হলুদ লাইনের ভেতরে আনো। আর একটু।", "fix_tall_1": "সিট পাওনি, এর মধ্যেই বসা শুরু? সোজা হয়ে দাঁড়াও!",
+        "fix_tall_2": "এখনও স্টপ আসেনি, ঝুঁকো না। হাঁটু সোজা!", "fix_tall_g": "এবার সোজা হয়ে দাঁড়াও। হাঁটু সোজা।",
+        "fix_knees_1": "হাঁটু দুটো নিজেদের মধ্যে আড্ডা মারছে! ওদের বাইরের দিকে রাখো।", "fix_knees_2": "দুই হাঁটুর মাঝে আমার সবজির থলি ঢোকা চাই। বাইরের দিকে খোলো!",
+        "fix_knees_g": "হাঁটু একটু বাইরের দিকে, পায়ের আঙুলের সোজাসুজি।", "fix_march_1": "প্ল্যাটফর্ম ঝাঁট দিচ্ছ নাকি? হাঁটু কোমর পর্যন্ত তোলো!",
+        "fix_march_2": "এত ছোট পা? ফাঁকে পড়ে যাবে। হাঁটু ওপরে!", "fix_march_g": "হাঁটু আর একটু ওপরে। একটা একটা করে।",
+        "fix_lunge_1": "ফাঁক বড়, পা ছোট! পা দূরে রাখো, একটা হাঁটু ভাঁজ করো।", "fix_lunge_g": "পা আর একটু দূরে, তারপর একটা হাঁটু ভাঁজ করো।",
+        "Knees up to hip height, one at a time": "হাঁটু কোমর পর্যন্ত তোলো, একটা একটা করে", "Step wide, bend one knee, come back to centre": "পা চওড়া করে রাখো, একটা হাঁটু ভাঁজ করো, আবার মাঝে ফিরে এসো",
+    },
+    "kn-IN": {"fix_lunge_2": "ಇದು ಲಂಜ್ ಆ ಅಥವಾ ಶೂ ನೋಡ್ತಿದ್ದೀರಾ? ಒಂದು ಕಡೆ ಪೂರ್ತಿ ಬಗ್ಗಿ!", "fix_punch_1": "ಸೊಳ್ಳೆ ಓಡಿಸ್ತಿದ್ದೀರಾ? ಕೈ ಪೂರ್ತಿ ನೇರ, ಭುಜದ ಎತ್ತರಕ್ಕೆ!"},
+    "gu-IN": {"fix_up_g": "હાથ થોડા વધુ ઉપર. થઈ જશે.", "fix_side_1": "દરવાજો રોકો છો કે હવા? હાથ બાજુમાં, ખભા સુધી!", "fix_tilt_2": "બારીની બહાર ડોકિયું કરવાની મનાઈ છે! વચ્ચે, સીધા ઊભા રહો."},
+    "pa-IN": {"fix_tall_1": "ਸੀਟ ਮਿਲੀ ਨਹੀਂ, ਤੇ ਬੈਠਣਾ ਸ਼ੁਰੂ? ਸਿੱਧੇ ਖੜ੍ਹੇ ਹੋ ਜਾਓ!"},
+}
+WRITER = (
+    "You localise a funny workout game set on a Mumbai train into everyday spoken {lang}, in its own script. For each `items` entry write the same message natively under the same key. "
+    "Keep any exercise instruction exact: the same body part, direction and action. Keep the tease about effort only; never mention body, weight, looks, religion, caste, region or gender. "
+    "If a joke does not work, use a local one with the same meaning. Keep station names, numbers and common English words such as seat, ticket, squat, train as people say them. "
+    "Address the player in a gender-neutral way. Short lines, no explanations, no Latin letters."
+)
+EDITOR = (
+    "You check the {lang} screen text of a home workout game set on a Mumbai train. The player earns the train fare with exercise, a camera watches them, and Aunty, a conductor and a ticket checker talk to them. "
+    "Each entry in `items` has the `english` original and a machine `draft`. The draft may be wrong. Return, under the same key, short and natural {lang} in its own script that means exactly what `english` means. "
+    "Facts must not change: 'The mic is off' states a fact and is not an order. 'Ride' is one session of the game; 'hold' means stay in a pose or wait; 'reps' are exercise repetitions; 'board' means get on the train. "
+    "Keep {{n}}, {{name}} and {{time}} exactly. Keep PDF, camera, mic, Sarvam. Write Aunty, chai, express, squat, lunge and the names of moves the way they sound. Buttons stay one to four words. Be polite and gender-neutral, for the player and for the game."
+)
+# A cue that names the wrong body part could hurt someone, so each one is translated back and checked.
+CUES = {
+    "fix_up": r"hand|arm", "fix_side": r"hand|arm", "fix_shape": r"hand|arm", "fix_still": r"hand|arm", "fix_low": r"hip|butt|waist|back|down|low|sit", "fix_tall": r"stand|straight|up",
+    "fix_tilt": r"shoulder|straight|middle|cent", "fix_knees": r"knee", "fix_march": r"knee", "fix_lunge": r"knee|foot|feet|leg|side|bend|lean", "fix_punch": r"hand|arm",
+    "Knees up": r"knee", "Reach both": r"hand|arm", "Sit back": r"hip|waist|butt|sit", "Step wide": r"knee", "Straighten one arm": r"arm|hand", "Both arms": r"arm|hand", "Arms": r"arm|hand", "One arm": r"arm|hand", "Half squat": r"palm|hand",
+}
+
+
+async def wrong_cues(lang: str, items: dict[str, str]) -> list[str]:
+    """Keys whose line no longer names the body part it should."""
+    checks = [(k, v, next((r for c, r in CUES.items() if k.startswith(c)), "")) for k, v in items.items()]
+    checks = [c for c in checks if c[2]]
+    bad = []
+    for i in range(0, len(checks), 10):
+        part = checks[i:i + 10]
+        out = await patient(lambda: sarvam.translate("\n".join(f"{n}. {v}" for n, (_, v, _) in enumerate(part, 1)), "en-IN", lang))
+        backs = re.split(r"(?:^|\s)\d+\.\s", out)[1:]
+        if len(backs) != len(part):
+            backs = [await patient(lambda v=v: sarvam.translate(v, "en-IN", lang)) for _, v, _ in part]
+        bad += [k for (k, _, need), back in zip(part, backs) if not re.search(need, back, re.I)]
+    return bad
+
+
+def screen_text() -> tuple[set[str], set[str], set[str]]:
+    """Every t("...") and formal("...") in the frontend, plus names and hints from config.ts."""
+    plain, formal, hints = set(), set(), set()
+    string = r'"((?:[^"\\]|\\.)+)"'
+    for f in [*FRONT.glob("game/*.tsx"), *FRONT.glob("game/*.ts")]:
+        src = f.read_text(encoding="utf-8")
+        plain |= set(re.findall(r"\b(?:t|tr)\(" + string, src)) | set(re.findall(r"kind === \"hold\" \? " + string, src))
+        plain |= {m for line in src.splitlines() if "setStatus(" in line or "setError(" in line for m in re.findall(string, line) if " " in m and ");" not in m}
+        formal |= set(re.findall(r"\bformal\(" + string, src)) | set(re.findall(r"<Both text=" + string, src))
+        formal |= {m for g in re.findall(r"<Both text=\{(.+?)\} />", src) for m in re.findall(string, g)}
+    formal |= {"My knees", "My back", "My shoulders"}
+    plain |= {"of {n}", "Aunty", "Conductor", "Ticket checker", "Announcement", "Hold the squat", "Loading the pose tracker", "Opening the doors"}
+    cfg = (FRONT / "core" / "config.ts").read_text(encoding="utf-8")
+    plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
+    hints |= set(re.findall(r"hint: " + string, cfg)) | {"Stay low for bonus money. Stand up any time."}
+    return plain - formal - hints, formal, hints
+
+
+_gap = asyncio.Lock()
+
+
+async def patient(job):
+    """The free plan allows 60 calls a minute, so start one a second and wait when it says slow down."""
+    for _ in range(8):
+        async with _gap:
+            await asyncio.sleep(1.1)
+        try:
+            return await job()
+        except sarvam.SarvamError as e:
+            if e.status not in (429, 503, 504, 502):
+                raise
+            await asyncio.sleep(8)
+    return await job()
+
+
+def intact(text: str, out: str) -> str:
+    """Put back {n} and {name} if only their case changed. Empty when one was lost."""
+    for slot in re.findall(r"\{\w+\}", text):
+        out = re.sub(re.escape(slot), slot, out, flags=re.I)
+        if slot not in out:
+            return ""
+    return out.strip() if text.endswith((".", "!", "?")) else out.strip().rstrip(".।")
+
+
+async def screens(lang: str, texts: list[str], formal: bool) -> dict[str, str]:
+    """Send numbered lists of about 600 characters. Anything that comes back wrong is sent again alone."""
+    groups: list[list[str]] = [[]]
+    for text in texts:
+        if sum(map(len, groups[-1])) + len(text) > 600:
+            groups.append([])
+        groups[-1].append(text)
+
+    async def some(group: list[str]) -> dict[str, str]:
+        body = "\n".join(f"{i}. {x}" for i, x in enumerate(group, 1))
+        out = await patient(lambda: sarvam.translate(body, lang, "en-IN", formal))
+        parts = [p.strip() for p in re.split(r"(?:^|\s)\d+\.\s", out)[1:]]
+        good = {t: intact(t, p) for t, p in zip(group, parts)} if len(parts) == len(group) else {}
+        for text in group:
+            if not good.get(text):
+                good[text] = intact(text, await patient(lambda text=text: sarvam.translate(text, lang, "en-IN", formal)))
+                if not good[text]:
+                    print(lang, "stays in English:", text)
+        return {k: v for k, v in good.items() if v}
+    done: dict[str, str] = {}
+    for part in await asyncio.gather(*(some(g) for g in groups if g)):
+        done |= part
+    return done
+
+
+async def native(lang: str, items: dict[str, str]) -> dict[str, str]:
+    """105B, eight at a time, so one bad reply never spoils the rest."""
+    async def some(part: dict[str, str]) -> dict[str, str]:
+        out = await patient(lambda: sarvam.write_json(WRITER.format(lang=sarvam.LANGS[lang]), {"items": part}, "lines", {k: {"type": "string"} for k in part}, max_tokens=1600, temperature=0.3))
+        return {k: str(out[k]).strip() for k in part if out.get(k)}
+    keys, done = list(items), {}
+    parts = [{k: items[k] for k in keys[i:i + 8]} for i in range(0, len(keys), 8)]
+    for got in await asyncio.gather(*map(some, parts), return_exceptions=True):
+        if isinstance(got, BaseException):
+            print(lang, "lines skipped, run again:", got)
+        else:
+            done |= got
+    return done
+
+
+async def polish(lang: str, drafts: dict[str, str]) -> dict[str, str]:
+    """A translator sees one line at a time and guesses. 105B knows it is a game screen, so it corrects each draft."""
+    async def some(part: list[str]) -> dict[str, str]:
+        items = {f"s{i}": {"english": en, "draft": drafts[en]} for i, en in enumerate(part)}
+        out = await patient(lambda: sarvam.write_json(EDITOR.format(lang=sarvam.LANGS[lang]), {"items": items}, "screens", {k: {"type": "string"} for k in items}, max_tokens=2500, temperature=0.1))
+        return {en: fixed for i, en in enumerate(part) if (fixed := intact(en, str(out.get(f"s{i}") or "")))}
+    keys, done = sorted(drafts), {}
+    for got in await asyncio.gather(*(some(keys[i:i + 10]) for i in range(0, len(keys), 10)), return_exceptions=True):
+        if isinstance(got, BaseException):
+            print(lang, "drafts not checked, run again:", got)
+        else:
+            done |= got
+    return done
+
+
+async def make(lang: str) -> None:
+    path = OUT / f"{lang}.json"
+    have = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"lines": {}, "ui": {}}
+    old = {*have["lines"], *have["ui"]}  # already checked once
+    plain, formal, hints = screen_text()
+    if lang == "en-IN":
+        return
+    if lang == "hi-IN":
+        have["lines"] = {k: v["speech"] for k, v in LINES.items()}
+    else:
+        have["lines"]["twister"] = TWISTER[lang]
+        have["lines"] |= await native(lang, {k: v["speech"] for k, v in LINES.items() if k not in have["lines"]})
+    todo = sorted(hints - set(have["ui"]))
+    got = await native(lang, {f"h{i}": h for i, h in enumerate(todo)})
+    have["ui"] |= {h: got[f"h{i}"] for i, h in enumerate(todo) if f"h{i}" in got}
+    for group, exact in ((plain, False), (formal, True)):
+        fresh = await screens(lang, sorted(group - set(have["ui"])), exact)
+        if "--polish" in sys.argv:
+            fresh = {k: v for k, v in have["ui"].items() if k in group} | fresh
+        have["ui"] = {k: v for k, v in have["ui"].items() if k not in fresh} | await polish(lang, {k: fresh.get(k, k) for k in {*fresh, *(group - set(have["ui"]))}})
+    keep = plain | formal | hints
+    hand = BY_HAND.get(lang, {})
+    have["ui"] |= {en: by[lang] for en, by in FIXED.items()}
+    for tries in range(4):
+        cues = {**{k: v for k, v in have["lines"].items() if k.startswith("fix_") and lang != "hi-IN"}, **{h: have["ui"][h] for h in hints if h in have["ui"]}}
+        cues = {k: v for k, v in cues.items() if k not in hand and k not in old}
+        wrong = await wrong_cues(lang, cues)
+        if not wrong:
+            break
+        print(lang, "wrong body part:", [(k, cues[k]) for k in wrong])
+        if tries == 3:  # better a correct English or Hindi cue than a wrong one
+            for k in wrong:
+                have["lines"].pop(k, None), have["ui"].pop(k, None)
+            break
+        ids = {f"k{i}": k for i, k in enumerate(wrong)}
+        for i, new in (await native(lang, {i: LINES[k]["speech"] if k in LINES else k for i, k in ids.items()})).items():
+            have["lines" if ids[i] in LINES else "ui"][ids[i]] = new
+    for k, v in hand.items():
+        have["lines" if k in LINES else "ui"][k] = v
+    have = {"lines": {k: have["lines"][k] for k in LINES if k in have["lines"]}, "ui": {k: v for k, v in sorted(have["ui"].items()) if k in keep}}
+    OUT.mkdir(exist_ok=True)
+    path.write_text(json.dumps(have, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(lang, len(have["lines"]), "lines,", len(have["ui"]), "screen texts")
+
+
+async def main() -> None:
+    langs = [a for a in sys.argv[1:] if not a.startswith("--")] or [x for x in sarvam.LANGS if x != "hinglish"]
+    gate = asyncio.Semaphore(4)
+
+    async def one(x: str) -> None:
+        async with gate:
+            await make(x)
+    await asyncio.gather(*map(one, langs))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

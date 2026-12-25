@@ -1,4 +1,5 @@
-"""Save every ready-made line as an mp3 in backend/audio. Skips files that exist; use --force to redo."""
+"""Save every ready-made line as an mp3 in backend/audio. Skips files that exist; use --force to redo.
+Other languages are spoken on first use and kept in backend/audio/<language>."""
 import asyncio
 import sys
 
@@ -10,7 +11,7 @@ async def run() -> None:
     AUDIO.mkdir(exist_ok=True)
     for line_id, line in LINES.items():
         path = AUDIO / f"{line_id}.mp3"
-        if path.exists() and "--force" not in sys.argv:
+        if line["who"] == "player" or (path.exists() and "--force" not in sys.argv):
             continue
         try:
             path.write_bytes(await speak(line["speech"], line["who"]))
