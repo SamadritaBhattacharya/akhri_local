@@ -33,9 +33,11 @@ Each station is a 12 s stop with a shop. Every leg starts with a 3 s countdown.
 | Hold a pose for 2 s | ₹20 |
 | "Dhakka!" surprise pose, 8 s to react | ₹35, or lose ₹10 |
 | Win the Seat Fight | ₹50 |
-| Fare, per second | ₹0.8, ₹1.2 or ₹1.7 by level |
+| Fare, per second | ₹1.2, ₹2.4 or ₹3 by level |
 | Express ticket, ₹60 | much faster for 15 s |
 | Chai, ₹40 | 20 s of rest with the fare on hold |
+
+In simulated rides on Fast local, a player who moves about half the time only just gets home, and one who moves a third of the time does not.
 
 At ₹0 you get 15 seconds to earn ₹10. Miss it and the conductor throws you off.
 

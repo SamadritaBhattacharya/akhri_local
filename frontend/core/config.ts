@@ -3,10 +3,11 @@ export type Level = "easy" | "normal" | "beast";
 export type MoveId = "march" | "reach" | "squat" | "lunge" | "punch";
 export type PoseId = "handles" | "door" | "pakad" | "patli" | "namaste";
 
+// Fares are balanced so that moving about half the time only just gets a Fast local player home.
 export const LEVELS: Record<Level, { label: string; blurb: string; reps: Record<MoveId, number>; holdS: number; fare: number }> = {
-  easy: { label: "Slow local", blurb: "Half squats count. Fare is cheap.", reps: { march: 20, reach: 8, squat: 6, lunge: 10, punch: 12 }, holdS: 10, fare: 0.8 },
-  normal: { label: "Fast local", blurb: "Full reps only. The real commute.", reps: { march: 30, reach: 10, squat: 10, lunge: 16, punch: 20 }, holdS: 15, fare: 1.2 },
-  beast: { label: "Virar fast", blurb: "Nobody gets a seat. Nobody rests.", reps: { march: 50, reach: 15, squat: 15, lunge: 24, punch: 30 }, holdS: 30, fare: 1.7 },
+  easy: { label: "Slow local", blurb: "Half squats count. Fare is cheap.", reps: { march: 20, reach: 8, squat: 6, lunge: 10, punch: 12 }, holdS: 10, fare: 1.2 },
+  normal: { label: "Fast local", blurb: "Full reps only. The real commute.", reps: { march: 30, reach: 10, squat: 10, lunge: 16, punch: 20 }, holdS: 15, fare: 2.4 },
+  beast: { label: "Virar fast", blurb: "Nobody gets a seat. Nobody rests.", reps: { march: 50, reach: 15, squat: 15, lunge: 24, punch: 30 }, holdS: 30, fare: 3 },
 };
 
 export const MOVES: Record<MoveId, { name: string; hint: string; pay: number; push: number }> = {

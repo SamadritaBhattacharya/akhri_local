@@ -94,6 +94,16 @@ describe("the ride", () => {
     buy(g, "chai"); expect(g.phase).toBe("chai");
     const w = g.wallet; step(g, 1000, at(SPECS.stand), S); expect(g.wallet).toBe(w);
   });
+  it.each([[0.5, "won"], [0.3, "lost"]] as const)("moving %s of the time on Normal ends in: %s", (pace, end) => {
+    const g = newGame("normal"); let t = 0;
+    for (let ms = 0; g.phase !== "won" && g.phase !== "lost" && ms < 1_800_000; ms += 40) {
+      const move = ms % 20000 < 20000 * pace; if (move) t += 40;
+      step(g, 40, move ? sampleBody(g, t) : at(SPECS.stand), S);
+      if (g.phase === "argue") resolveStory(g, { won: false, extra: 2, move: "squat" });
+      if (g.phase === "question") resolveStory(g, { won: false, extra: 3, move: "lunge" });
+    }
+    expect(g.phase).toBe(end);
+  });
   it("freezes when the player leaves the picture", () => {
     const g = newGame("normal"); g.phase = "ride"; step(g, 2000, null, S);
     const before = { d: g.distance, w: g.wallet }; step(g, 5000, null, S);

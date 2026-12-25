@@ -36,17 +36,17 @@ export function UnwellScreen({ urgent, onHome }: { urgent: boolean; onHome: () =
   );
 }
 export function Scorecard({ g, progress, sample, onAgain }: { g: Game; progress: Progress; sample: boolean; onAgain: () => void }) {
-  const won = g.phase === "won", s = g.stats, where = STATIONS[Math.min(LEGS, g.leg)].name;
+  const won = g.phase === "won", lost = g.phase === "lost", s = g.stats, where = STATIONS[Math.min(LEGS, g.leg)].name;
   const share = async () => {
-    const text = `${won ? "I made it to Borivali" : `I was thrown off near ${where}`} on Akhri Local. ${s.cleanReps} clean reps, ₹${Math.round(s.earned)} earned, ${s.argumentsWon} arguments won.`;
+    const text = `${won ? "I made it to Borivali" : lost ? `I was thrown off near ${where}` : `I rode as far as ${where}`} on Akhri Local. ${s.cleanReps} clean reps, ₹${Math.round(s.earned)} earned, ${s.argumentsWon} arguments won.`;
     try { if (navigator.share) await navigator.share({ text, url: location.origin }); else { await navigator.clipboard.writeText(`${text} ${location.origin}`); alert("Copied. Paste it anywhere."); } } catch { /* the player closed the share sheet */ }
   };
   return (
     <main className="min-h-[100svh] bg-deep px-4 py-8 text-cream md:px-10 md:py-12">
       <div className="mx-auto max-w-5xl">
         {sample && <p className="khand mb-4 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">Sample ride: not saved to your progress</p>}
-        <p className="modak text-[clamp(3.500rem,11vw,8rem)] text-signal">{won ? "घर आ गया!" : "उतरो!"}</p>
-        <h1 className="khand text-4xl font-bold md:text-5xl">{won ? `Home in ${time(s.rideMs)}` : `Out of money near ${where}`}</h1>
+        <p className="modak text-[clamp(3.500rem,11vw,8rem)] text-signal">{won ? "घर आ गया!" : lost ? "उतरो!" : "फिर मिलेंगे!"}</p>
+        <h1 className="khand text-4xl font-bold md:text-5xl">{won ? `Home in ${time(s.rideMs)}` : lost ? `Out of money near ${where}` : `You got off near ${where}`}</h1>
         <div className="ticket mt-8 grid gap-8 p-7 md:grid-cols-[1.1fr_1fr] md:p-10">
           <div><SplitFlap value={s.cleanReps} pad={3} label="Clean reps" className="text-8xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">clean reps</p></div>
           <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl">

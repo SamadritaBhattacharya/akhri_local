@@ -234,11 +234,11 @@ export default function Play() {
     if (screen !== "calibrate" && screen !== "ride") return;
     const st = new Stage(canvas.current!), b = (beat.current ??= new Beat());
     if (screen === "ride") b.start();
-    let raf = 0, last = performance.now(), hudAt = 0, still = 0, beepAt = 0, shown = SPECS.stand; let sum: Stand[] = [];
+    let raf = 0, last = performance.now(), hudAt = 0, still = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1; let sum: Stand[] = [];
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(100, now - last); last = now;
-      const g = game.current; if (!g) return;
+      const g = game.current; if (!g || !canvas.current) return;
       const t = tracker.current; let body: Body | null = null;
       if (t) body = t.read(now); else if (sample) body = sampleBody(g, now);
       st.begin();
@@ -261,6 +261,7 @@ export default function Play() {
       const h = hold.current, frozen = h.paused || h.pain || h.thinking;
       if (!frozen) {
         const ev = step(g, dt, body, stand.current); if (ev.length) handle(ev);
+        if (sample && g.phase === "ride" && g.leg !== shoppedLeg && g.wallet >= 100) { shoppedLeg = g.leg; purchase(g.leg === 2 ? "chai" : "express"); } // so the sample shows the shop too
         if (g.phase === "station" && body && !sample) { // hands-free shop: one hand up for 1.2 s
           const l = body.lWri.y < body.nose.y, r = body.rWri.y < body.nose.y, want: Item | null = l && !r ? "chai" : r && !l ? "express" : null;
           const s = shopHold.current; if (want && want === s.item) { s.ms += dt; if (s.ms > 1200) { purchase(want); s.ms = -99999; } } else shopHold.current = { item: want, ms: 0 };
