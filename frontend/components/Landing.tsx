@@ -87,11 +87,13 @@ export default function Landing() {
               <span className="rise block">The last train</span>
               <span className="rise block text-signal" style={{ animationDelay: ".12s" }}>runs on your sweat</span>
             </h1>
-            <p className="rise mt-6 max-w-lg rounded-xl bg-ink/75 px-4 py-3 text-xl leading-snug md:text-2xl" style={{ animationDelay: ".24s" }}>A workout game for your camera and your voice. Reps earn the fare. Run out of money and you walk home.</p>
+            <p className="rise mt-6 max-w-lg rounded-xl bg-ink/75 px-4 py-3 text-xl leading-snug md:text-2xl" style={{ animationDelay: ".24s" }}>People quit their New Year workout because it is boring and nobody holds them to it. Aunty does. And if you lie to the ticket checker, he catches you and you pay in lunges.</p>
           </div>
           <div className="rise pointer-events-auto mt-9 flex flex-wrap gap-4" style={{ animationDelay: ".36s" }}>
             <Link href="/play" className="btn btn-go">Catch the train</Link>
-            <button className="btn btn-paper" onClick={horn}>Blow the horn</button>
+            <Link href="/play?try=1" className="btn btn-stop">Argue with Aunty now</Link>
+            <Link href="/play?sample=1" className="btn btn-paper">Watch a sample ride</Link>
+            <p className="basis-full text-lg font-semibold text-cream [text-shadow:0_2px_12px_rgba(8,28,32,.9)]">No camera needed for the last two. Arguing takes about 90 seconds, by voice or by tapping.</p>
           </div>
         </section>
 
@@ -101,7 +103,8 @@ export default function Landing() {
             <div data-in className="ticket pointer-events-auto p-7 md:p-9">
               <h2 className="khand text-5xl font-bold md:text-7xl">She has your seat</h2>
               <p className="mt-4 text-lg leading-relaxed md:text-xl">Aunty has been on this train since before you were tired. Hold a squat and argue for the seat out loud. A good reason wins it. A bad one gets you more squats.</p>
-              <button className="btn btn-go mt-6" onClick={pokeAunty}>Ask Aunty nicely</button>
+              <div className="mt-6 flex flex-wrap gap-3"><button className="btn btn-paper" onClick={pokeAunty}>Ask Aunty nicely</button><Link href="/play?try=1" className="btn btn-go">Argue with her now</Link></div>
+              <button className="mt-4 min-h-11 font-bold underline underline-offset-4" onClick={horn}>Blow the horn</button>
             </div>
           </div>
         </section>
@@ -140,7 +143,7 @@ export default function Landing() {
           <div data-in className="ml-auto w-full max-w-lg max-md:mt-[50svh]">
             <div className="ticket p-7 md:p-9">
               <h2 className="khand text-5xl font-bold md:text-7xl">He remembers everything</h2>
-              <p className="mt-4 text-lg leading-relaxed">The ticket checker asks simple questions between your lunges. Then he asks them again.</p>
+              <p className="mt-4 text-lg leading-relaxed">The ticket checker asks simple questions between your lunges. Then he asks them again. Change your story and you owe three more.</p>
               <dl className="mt-6 space-y-3 text-lg">
                 <div className="rounded-lg bg-ink/8 p-4"><dt className="font-bold">You, Bandra</dt><dd>“Andheri se chadha, sir.”</dd></div>
                 <div className="rounded-lg bg-ink/8 p-4"><dt className="font-bold">You, two minutes later</dt><dd>“Dadar se, sir.”</dd></div>
@@ -152,7 +155,8 @@ export default function Landing() {
 
         <section id="sarvam" className="paper relative z-10 px-5 py-24 md:px-10 md:py-36">
           <div className="mx-auto max-w-6xl">
-            <h2 data-in className="khand max-w-3xl text-6xl font-bold md:text-8xl">Four Sarvam stops per argument</h2>
+            <h2 data-in className="khand max-w-3xl text-6xl font-bold md:text-8xl">What you say changes the workout</h2>
+            <p data-in className="mt-5 max-w-3xl text-xl leading-relaxed">A good excuse wins the seat. A bad one adds squats. A lie adds lunges. Every argument makes four Sarvam stops.</p>
             <ol className="relative mt-16 grid gap-10 md:grid-cols-4 md:gap-6">
               <span aria-hidden className="absolute bottom-6 left-[17px] top-4 w-2 bg-mauve md:bottom-auto md:left-4 md:right-[18%] md:top-[15px] md:h-2 md:w-auto" />
               {STOPS.map((s) => (
@@ -167,7 +171,9 @@ export default function Landing() {
             </ol>
             <div data-in className="mt-20 grid gap-x-14 gap-y-8 border-t-3 border-ink pt-10 text-lg leading-relaxed md:grid-cols-2">
               <p><strong className="khand mb-2 block text-3xl">Argue in your own language</strong>Play in Hinglish, English or ten Indian languages. Mayura and Sarvam Translate help put the screens in your language, and Bulbul gives the characters local voices.</p>
-              <p><strong className="khand mb-2 block text-3xl">Order chai out loud</strong>Dictate turns “ek chai do” or “easy karo” into action. Show Document AI a real train ticket, and the checker will know where you got on.</p>
+              <p><strong className="khand mb-2 block text-3xl">Just talk, any time</strong>Ask “আমার কতটা progress হয়েছে?” in the middle of a squat and Aunty answers in Bengali, with your real numbers. Say “ek chai do” and the chaiwala turns up. Show Document AI a real train ticket, and the checker knows where you got on.</p>
+              <p><strong className="khand mb-2 block text-3xl">Bring your own workout</strong>Say your own list of exercises, or paste a favourite YouTube workout. Sarvam 105B turns it into moves the camera can count.</p>
+              <p><strong className="khand mb-2 block text-3xl">Someone keeps count</strong>Daily streak, points, titles and a new dare every day. If your reps stay sloppy, the ticket checker comes to look.</p>
               <p><strong className="khand mb-2 block text-3xl">Your video stays with you</strong>The camera picture is processed on your own device and never uploaded or recorded. Voice clips go to Sarvam through our server, and we do not store them.</p>
               <p><strong className="khand mb-2 block text-3xl">Pain ends the joke</strong>Say something hurts and everything stops, roasting included. No jumping is needed, and marching always counts.</p>
             </div>

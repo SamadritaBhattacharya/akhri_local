@@ -1,12 +1,13 @@
 // Progress lives in this browser only. Health answers never leave it.
-import type { Level } from "./config";
+import { CHALLENGES, POINTS, RANKS, type Level } from "./config";
 import type { Lang } from "./i18n";
-import type { Game, Sore } from "./engine";
+import { pointsOf, type Game, type Sore } from "./engine";
 
-export type Prefs = { level: Level; sore: Sore[]; quiet: boolean; gentle: boolean; cleared: "" | "yes" | "no"; doctorOk: boolean; lang: Lang };
-export type Progress = { rides: number; streak: number; lastDay: string; bestMs: number | null; adjust: number };
-export const PREFS: Prefs = { level: "normal", sore: [], quiet: false, gentle: false, cleared: "", doctorOk: false, lang: "hinglish" };
-export const PROGRESS: Progress = { rides: 0, streak: 0, lastDay: "", bestMs: null, adjust: 0 };
+export type Prefs = { level: Level; sore: Sore[]; quiet: boolean; gentle: boolean; cleared: "" | "yes" | "no"; doctorOk: boolean; handsfree: boolean; lang: Lang };
+export type Progress = { rides: number; streak: number; lastDay: string; bestMs: number | null; adjust: number; points: number; bestPoints: number; bestCombo: number; reps: number; argumentsWon: number; challengeDay: string; log: Ride[] };
+export type Ride = { day: string; points: number; reps: number; ms: number; won: boolean };
+export const PREFS: Prefs = { level: "normal", sore: [], quiet: false, gentle: false, cleared: "", doctorOk: false, handsfree: true, lang: "hinglish" };
+export const PROGRESS: Progress = { rides: 0, streak: 0, lastDay: "", bestMs: null, adjust: 0, points: 0, bestPoints: 0, bestCombo: 0, reps: 0, argumentsWon: 0, challengeDay: "", log: [] };
 
 export function load<T extends object>(key: string, base: T): T {
   try { return { ...base, ...JSON.parse(localStorage.getItem(`akhri.${key}`) ?? "{}") }; } catch { return base; }
@@ -16,13 +17,33 @@ export function save(key: string, value: object) {
 }
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** Today's dare: the same for everybody, a new one each day. */
+export const challengeOf = (day = today()) => CHALLENGES[Math.floor(Date.parse(day) / 86_400_000) % CHALLENGES.length];
+export function challengeDone(g: Game, day = today()): boolean {
+  const c = challengeOf(day), s = g.stats;
+  return { reps: s.cleanReps, argue: s.argumentsWon, combo: g.bestCombo, voice: s.voiceWins, poses: s.poses }[c.id] >= c.need;
+}
+export const rankOf = (points: number) => {
+  const i = RANKS.findLastIndex((r) => points >= r.at), next = RANKS[i + 1];
+  return { label: RANKS[i].label, next: next?.label ?? null, left: next ? next.at - points : 0, fill: next ? (points - RANKS[i].at) / (next.at - RANKS[i].at) : 1 };
+};
+/** The streak as it stands today: it ends once more than three days have passed. */
+export const streakNow = (p: Progress, day = today()) => (p.lastDay && gapDays(p.lastDay, day) <= 3 ? p.streak : 0);
+const gapDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
 /** One or two rest days keep the streak alive. Reps go up after a clean ride, down after a struggle, and never up after pain. */
 export function afterRide(p: Progress, g: Game, pain: boolean, day = today()): Progress {
   const won = g.phase === "won";
   const total = g.stats.cleanReps + g.stats.badReps, clean = total > 0 && g.stats.cleanReps / total >= 0.85;
-  const adjust = pain || !won ? p.adjust - 2 : clean ? p.adjust + 2 : p.adjust;
-  const next = { ...p, adjust: Math.max(-4, Math.min(6, adjust)) };
+  const adjust = g.plan ? p.adjust : pain || !won ? p.adjust - 2 : clean ? p.adjust + 2 : p.adjust;
+  const dare = challengeDone(g, day) && p.challengeDay !== day, points = pointsOf(g) + (dare ? POINTS.challenge : 0);
+  const next: Progress = { ...p, adjust: Math.max(-4, Math.min(6, adjust)) };
+  if (g.stats.cleanReps > 0) Object.assign(next, {
+    points: p.points + points, bestPoints: Math.max(p.bestPoints, points), bestCombo: Math.max(p.bestCombo, g.bestCombo), reps: p.reps + g.stats.cleanReps,
+    argumentsWon: p.argumentsWon + g.stats.argumentsWon, challengeDay: dare ? day : p.challengeDay,
+    log: [...p.log, { day, points, reps: g.stats.cleanReps, ms: g.stats.rideMs, won }].slice(-30),
+  });
   if (!won) return next;
-  const gap = p.lastDay ? Math.round((Date.parse(day) - Date.parse(p.lastDay)) / 86_400_000) : 99;
+  const gap = p.lastDay ? gapDays(p.lastDay, day) : 99;
   return { ...next, rides: p.rides + 1, lastDay: day, streak: gap === 0 ? Math.max(1, p.streak) : gap <= 3 ? p.streak + 1 : 1, bestMs: p.bestMs === null ? g.stats.rideMs : Math.min(p.bestMs, g.stats.rideMs) };
 }

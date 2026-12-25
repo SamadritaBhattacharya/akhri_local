@@ -85,20 +85,26 @@ async def _post(path: str, timeout: float, **kwargs) -> dict:
     return await _call("POST", path, timeout, **kwargs)
 
 
-async def transcribe(audio: bytes, content_type: str, lang: str = "hinglish", terms: list[str] | None = None, mode: str = "codemix") -> str:
-    """codemix keeps English words in English, which suits how people really talk. transcribe keeps one script, which suits comparing."""
+async def hear(audio: bytes, content_type: str, lang: str = "hinglish", terms: list[str] | None = None, mode: str = "codemix") -> tuple[str, str, float]:
+    """The words, the language Saaras heard and how sure it is. `unknown` lets it work the language out.
+
+    codemix keeps English words in English, which suits how people really talk. transcribe keeps one script, which suits comparing."""
     j = await _post(
         "/speech-to-text",
         10.0,
         data={
             "model": "saaras:v4",
             "mode": mode,
-            "language_code": "unknown" if lang == "hinglish" else code(lang),
+            "language_code": "unknown" if lang in ("hinglish", "unknown") else code(lang),
             "keyterms": json.dumps([t[:64] for t in [*(terms or []), *TERMS]], ensure_ascii=False),
         },
         files={"file": ("reply", audio, content_type or "audio/webm")},
     )
-    return str(j.get("transcript") or "").strip()
+    return str(j.get("transcript") or "").strip(), str(j.get("language_code") or ""), float(j.get("language_probability") or 0)
+
+
+async def transcribe(audio: bytes, content_type: str, lang: str = "hinglish", terms: list[str] | None = None, mode: str = "codemix") -> str:
+    return (await hear(audio, content_type, lang, terms, mode))[0]
 
 
 async def translate(text: str, target: str, source: str = "auto", formal: bool = False) -> str:
@@ -137,9 +143,26 @@ async def extract(image: bytes, content_type: str, schema: dict) -> dict:
     raise SarvamError(504, "Document AI took too long")
 
 
+async def video_title(video_id: str) -> str:
+    """YouTube's public oEmbed page gives a title without a key. The video itself is never watched."""
+    try:
+        r = await _client.get("https://www.youtube.com/oembed", params={"url": f"https://www.youtube.com/watch?v={video_id}", "format": "json"}, timeout=6.0)
+        return str(r.json().get("title") or "")[:150] if r.status_code == 200 else ""
+    except (httpx.HTTPError, ValueError, AttributeError):
+        return ""
+
+
 async def decide(state: dict, questions: dict) -> dict:
     j = await _post("/v2/systemone", 7.0, json={"model": "sarvam-prism", "state": state, "questions": questions})
     return j.get("answers") or {}
+
+
+def _json(text: str) -> dict:
+    """Read the reply. One that was cut off after a finished value is closed and kept."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return json.loads(text.rstrip().rstrip(",") + "}")
 
 
 async def write_json(system: str, payload: dict, name: str, properties: dict, max_tokens: int = 400, temperature: float = 0.8) -> dict:
@@ -150,15 +173,15 @@ async def write_json(system: str, payload: dict, name: str, properties: dict, ma
         "max_tokens": max_tokens,
         "temperature": temperature,
         "messages": [
-            {"role": "system", "content": system},
+            {"role": "system", "content": f"{system} Answer with compact JSON on one line."},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
         "response_format": {"type": "json_schema", "json_schema": {"name": name, "schema": schema, "strict": True}},
     }
     for _ in range(2):  # now and then a reply is not valid JSON, so ask once more
-        j = await _post("/v2/chat/completions", 8.0 if max_tokens <= 400 else 40.0, json=body)
+        j = await _post("/v2/chat/completions", 8.0 if max_tokens <= 600 else 40.0, json=body)
         try:
-            out = json.loads(j["choices"][0]["message"]["content"])
+            out = _json(j["choices"][0]["message"]["content"])
         except (KeyError, IndexError, TypeError, ValueError):
             continue
         if isinstance(out, dict):

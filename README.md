@@ -2,34 +2,59 @@
 
 ![Akhri Local poster: Aunty drives the last train through the rain towards a barbell on the tracks](image.png)
 
-**The last train runs on your sweat.** A 3D workout game for the Sarvam Year-End Hackathon, "Hit the Gym" track.
+**A workout game that catches you lying.** Made for the Sarvam Year-End Hackathon, "Hit the Gym" track.
+
+People quit their New Year workout because it's boring and nobody holds them to it. Aunty does.
+
+**What you say changes your workout:**
+
+| You say | What happens |
+|---|---|
+| A good excuse, while holding a squat | Aunty gives you the seat, and ₹50 |
+| A bad excuse | Two more squats |
+| One story now, another story later | The ticket checker quotes both back to you. Three more lunges |
+| "আন্টি, আমার কতটা progress হয়েছে?" in the middle of a rep | Aunty answers in Bengali with your real numbers |
+| "Ek chai do" | The chaiwala turns up with a steaming glass, and you get a paid break |
+| "Pair dukh raha hai" | The exercise and the jokes stop, and the game asks if the pain is real |
 
 You stand in front of your camera and appear inside a Mumbai local. A chalk outline shows the pose to fill. Every clean rep earns rupees, the fare drains every second, and if you run out of money you get thrown off. On the way you argue with Aunty for a seat, and a ticket checker catches you if your story changes.
 
 - **Live link:** not deployed yet
 - **Demo video:** not recorded yet
 
+## Try it without a camera
+
+- **Argue with Aunty now**, on the first page: straight into the Seat Fight, then the ticket checker, in about 90 seconds. Use your voice, tap a reply or type your own. Tip: change your answer when he asks again.
+- **Watch a sample ride:** a make-believe player does the whole ride, and the AI characters still reply for real.
+
 ## Play
 
 1. Pick a speed, tell it what is sore, and answer the health check.
 2. Stand about two metres back until your whole body fits.
 3. Fill the outline. Reps push the train and pay the fare.
-4. Pay the conductor ₹60 to go faster, or buy a ₹40 chai to rest. At a station you can also buy by raising one hand.
+4. Pay the conductor ₹60 to go faster, or buy a ₹40 chai to rest. Water is free. At a station you can also buy by raising one hand.
 5. Reach Borivali.
 
 ### Things to say
 
 - **Shout the line** to start the train, and again when you get home.
 - **Order** at Dadar: "Ek chai do!" or "Express chahiye!"
-- **Be the announcer** at Bandra. A dramatic announcement pays more.
+- **Act:** announce the station, sell samosas, praise Aunty, give your best gym excuse or make a hero's entry. The mix changes every ride, and more drama pays more.
 - **Say the tongue twister** at Andheri.
-- **Press Talk**, or `V`, at any time: "easy karo", "aur tez", "ruko", "bas". At a station you can also hold up both hands.
+- **Just talk, any time.** The mic stays on while its light is on, so you can ask or order anything in the middle of a rep, in any of the 11 languages, whatever language the game is set to. Talk to somebody else in the room and Aunty stays out of it.
+- **Or press Talk** (`V`). You can switch the always-on mic off before the ride.
 
-The ride waits while you talk. If the mic can't hear you, tap a reply instead. Play in Hinglish, Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi or Odia.
+Reps never stop for a chat. The ride waits only for the arguments, the voice tasks and the Talk button. If the mic can't hear you, tap a reply instead. Play in Hinglish, Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi or Odia.
 
 At the end, **Share PDF** sends your scorecard as a PDF, or saves it if your device can't share files.
 
-No camera? Press **Watch a sample ride**. A make-believe player does the moves, and the AI characters still reply for real.
+### Your own workout
+
+Type or say your exercises, or paste a YouTube workout link, and Sarvam 105B turns them into a ride. The camera can count five moves and five poses, so burpees become marching and a plank becomes a held half squat; the game shows you every swap. For a video we read only its title. Nobody watches it.
+
+### Coming back tomorrow
+
+You get points, titles, a day streak that allows two rest days, personal bests, the last 14 days, and a new dare every day. If most of your reps are sloppy for a while, the ticket checker comes and wants five clean ones. All of this is saved in your browser, without an account.
 
 ## Run it on your computer
 
@@ -72,21 +97,23 @@ Open http://localhost:10000. This runs the same `Dockerfile` that Render uses, s
 
 | Product | Model | Job in the game | Code |
 |---|---|---|---|
-| Saaras | `saaras:v4` | Turns what the player says into text, knowing their language and the station names | `backend/sarvam.py` |
-| Sarvam Prism | `sarvam-prism` | Judges the excuse, spots a changed story, helps check for pain | `backend/main.py`, `backend/prompts.py` |
-| Sarvam 105B | `sarvam-105b-conversations` | Writes the character's reply and notes the player's claims | `backend/main.py`, `backend/prompts.py` |
+| Saaras | `saaras:v4` | Turns what the player says into text and tells us which language it was | `backend/sarvam.py` |
+| Sarvam Prism | `sarvam-prism` | Judges the excuse, spots a changed story, grades the acting, picks the best of three comebacks, helps check for pain | `backend/main.py`, `backend/prompts.py` |
+| Sarvam 105B | `sarvam-105b-conversations` | Answers any question, writes the comebacks and roasts from live ride numbers, notes the player's claims, builds a plan from your list | `backend/main.py`, `backend/prompts.py` |
 | Bulbul | `bulbul:v4-flash` | Speaks as Aunty, the conductor, the ticket checker and the station announcer, with local voices | `backend/sarvam.py` |
 | Mayura | `mayura:v1` | Turns what the player says into English for the pain check, puts the best excuse in English, drafts the screens in 10 languages | `backend/main.py`, `backend/make_lang.py` |
 | Sarvam Translate | `sarvam-translate:v1` | Drafts the health and safety text | `backend/make_lang.py` |
 | Dictate | `/v2/dictate` | Turns "ek chai do" or "easy karo" into one game action | `backend/main.py`, `backend/prompts.py` |
 | Document AI | `/doc-ai/v1/job/extract` | Reads the stations on a real train ticket, so the checker can compare | `backend/main.py` |
 
-One argument uses the first four: the voice becomes text, the text is judged, a reply is written, and the reply is spoken.
+One argument uses the first four: the voice becomes text, Prism judges it, 105B writes three comebacks, Prism picks one, and Bulbul speaks it.
 
 ## Privacy and safety
 
 - Camera video is processed in your browser. It is never uploaded, recorded or stored.
-- Voice clips go to Sarvam through our backend. We do not store them.
+- Voice clips go to Sarvam through our backend. We do not store them. With the always-on mic, a clip is sent only when it hears speech, at most eight a minute, and only while the mic light is on.
+- To answer you, Aunty gets your ride numbers, such as reps, money and streak. She never gets your health answers.
+- A YouTube link is used only to ask YouTube for the title.
 - A ticket photo is sent only if you add one. We read two station names from it and do not keep it.
 - Health answers stay in your browser.
 - The Sarvam key stays on the backend. The browser never sees it.

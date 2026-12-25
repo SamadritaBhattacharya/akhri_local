@@ -39,6 +39,7 @@ BY_HAND = {
         "fix_lunge_1": "ফাঁক বড়, পা ছোট! পা দূরে রাখো, একটা হাঁটু ভাঁজ করো।", "fix_lunge_g": "পা আর একটু দূরে, তারপর একটা হাঁটু ভাঁজ করো।",
         "Knees up to hip height, one at a time": "হাঁটু কোমর পর্যন্ত তোলো, একটা একটা করে", "Step wide, bend one knee, come back to centre": "পা চওড়া করে রাখো, একটা হাঁটু ভাঁজ করো, আবার মাঝে ফিরে এসো",
     },
+    "ml-IN": {"If something hurts now, rest today. If your knees, back or shoulders are often sore, choose them above and you will get gentler exercises.": "ഇപ്പോൾ എന്തെങ്കിലും വേദനിക്കുന്നുണ്ടെങ്കിൽ, ഇന്ന് വിശ്രമിക്കുക. നിങ്ങളുടെ കാൽമുട്ടുകളോ പുറമോ തോളുകളോ പതിവായി വേദനിക്കാറുണ്ടെങ്കിൽ, അവ മുകളിൽ തിരഞ്ഞെടുക്കുക. അപ്പോൾ നിങ്ങൾക്ക് ലളിതമായ വ്യായാമങ്ങൾ ലഭിക്കും."},
     "kn-IN": {"fix_lunge_2": "ಇದು ಲಂಜ್ ಆ ಅಥವಾ ಶೂ ನೋಡ್ತಿದ್ದೀರಾ? ಒಂದು ಕಡೆ ಪೂರ್ತಿ ಬಗ್ಗಿ!", "fix_punch_1": "ಸೊಳ್ಳೆ ಓಡಿಸ್ತಿದ್ದೀರಾ? ಕೈ ಪೂರ್ತಿ ನೇರ, ಭುಜದ ಎತ್ತರಕ್ಕೆ!"},
     "gu-IN": {"fix_up_g": "હાથ થોડા વધુ ઉપર. થઈ જશે.", "fix_side_1": "દરવાજો રોકો છો કે હવા? હાથ બાજુમાં, ખભા સુધી!", "fix_tilt_2": "બારીની બહાર ડોકિયું કરવાની મનાઈ છે! વચ્ચે, સીધા ઊભા રહો."},
     "pa-IN": {"fix_tall_1": "ਸੀਟ ਮਿਲੀ ਨਹੀਂ, ਤੇ ਬੈਠਣਾ ਸ਼ੁਰੂ? ਸਿੱਧੇ ਖੜ੍ਹੇ ਹੋ ਜਾਓ!"},
@@ -89,7 +90,7 @@ def screen_text() -> tuple[set[str], set[str], set[str]]:
         formal |= set(re.findall(r"\bformal\(" + string, src)) | set(re.findall(r"<Both text=" + string, src))
         formal |= {m for g in re.findall(r"<Both text=\{(.+?)\} />", src) for m in re.findall(string, g)}
     formal |= {"My knees", "My back", "My shoulders"}
-    plain |= {"of {n}", "Aunty", "Conductor", "Ticket checker", "Announcement", "Hold the squat", "Loading the pose tracker", "Opening the doors"}
+    plain |= {"of {n}", "Aunty", "Conductor", "Ticket checker", "Announcement", "Hold the squat", "Loading the pose tracker", "Opening the doors", "You are the announcer", "Sell samosas", "Praise Aunty", "Your best excuse", "Hero's entry"}
     cfg = (FRONT / "core" / "config.ts").read_text(encoding="utf-8")
     plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
     hints |= set(re.findall(r"hint: " + string, cfg)) | {"Stay low for bonus money. Stand up any time."}
@@ -114,11 +115,13 @@ async def patient(job):
 
 
 def intact(text: str, out: str) -> str:
-    """Put back {n} and {name} if only their case changed. Empty when one was lost."""
+    """Put back {n} and {name} if only their case changed. Empty when one was lost or made up."""
     for slot in re.findall(r"\{\w+\}", text):
         out = re.sub(re.escape(slot), slot, out, flags=re.I)
         if slot not in out:
             return ""
+    if set(re.findall(r"\{\w+\}", out)) - set(re.findall(r"\{\w+\}", text)):  # one was made up
+        return ""
     return out.strip() if text.endswith((".", "!", "?")) else out.strip().rstrip(".।")
 
 

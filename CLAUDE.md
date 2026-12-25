@@ -88,9 +88,12 @@ Keep all of these numbers in one config file so they are easy to tune.
 
 - Voice unlocks stations and wins arguments. Match unlock lines loosely, because transcripts will not be exact. After two failed tries, let the player continue.
 - Listen only while the mic icon is lit. Never listen while a character is speaking.
+- The mic is on for the whole workout by default (a setup switch turns it off). It uses `VAD_OPEN`, sends at most 8 clips a minute, never freezes the ride, and ignores talk that is not for the game.
+- `/api/talk` answers any question in the language that was spoken, using the live numbers from `frontend/game/facts.ts`. Never put health answers in there.
+- Orders must show on screen: chai and water in `frontend/three/Treats.tsx`, the express as speed streaks.
 - Give the player 8 seconds to start. Keep clips short.
 - The voice detector is `frontend/core/vad.ts`. It must survive short syllables, a breath mid-sentence, a quiet mic and a noisy fan. All game sound goes silent while the mic is open.
-- Voice tasks: shout to start, order at Dadar, announce at Bandra, tongue twister at Andheri, shout at home, and the Talk button. The ride waits during each one.
+- Voice tasks: shout to start, an acting job on the first and last leg, order at Dadar, announce or act at Bandra, tongue twister at Andheri, shout at home, and the Talk button. The ride waits during each one.
 - Grunts use loudness only. They give a small bonus and never penalise silence during a rep.
 - Commands: "easy karo", "aur tez", "bas", "dard ho raha hai". Stop must also work by button.
 - Quiet mode offers tap replies for anyone who cannot use a mic.
@@ -135,7 +138,7 @@ Rules:
 2. Record the reply and send it to Saaras. Show the transcript.
 3. Run the pain check (see Safety) before anything else.
 4. Prism chooses `convinced`, `unsure` or `rejected`. Its probabilities move the Aunty Trust Meter.
-5. Sarvam 105B gets the verdict, the player's words and recent dialogue. It returns one line under 20 words that matches the verdict.
+5. Sarvam 105B gets the verdict, the player's words and recent dialogue. It writes three lines under 20 words that match the verdict, and Prism picks one. The verdict is stamped on the screen.
 6. Bulbul speaks it. Show the text first.
 7. If the reply is not ready in about 3 seconds, play a ready-made "thinking" line, then play the reply when it arrives.
 
@@ -161,6 +164,8 @@ At most two exchanges per argument, so it never becomes a long wait.
 - One voice at a time. Aunty has priority and the commentator fills gaps. Never queue more than one line.
 - Roast effort only. Never mention body, weight, looks, religion, caste, region or gender stereotypes. Put this in every character prompt.
 - Posture: when the player gets a pose or rep wrong, Aunty says one line with a tease and the exact fix, then praises them when they correct it (`frontend/core/posture.ts`, lines `fix_*`). Wait 1.5 s before speaking, never repeat the same complaint within 14 s, and never take money for it.
+- The ticket checker also comes when most recent reps are bad: five clean reps, or a small fine and shorter sets. Never in gentle mode.
+- Facts and jokes need separate prompts: with joke rules in the talk prompt, Aunty got sums wrong.
 - Gentle Aunty setting: encouragement only. Every `fix_*` line needs a gentle version ending in `_g`.
 - Write directly in the chosen language. Do not translate from English.
 
@@ -179,7 +184,8 @@ Hinglish by default, plus Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujar
 - Health check: link to the official PAR-Q+ form and ask whether it cleared the player. Do not copy or rewrite its questions. If not cleared, lock the workout until the player confirms a doctor or qualified exercise professional said yes.
 - Swaps: knees = seated punches instead of squats and lunges; back = gentle standing march instead of holds; shoulders = march instead of reaches. These are drafts and need a trainer's review.
 - Next ride: 2 more reps after a clean ride, 2 fewer after a struggle. Never add reps after a pain report.
-- Habit loop: daily route, streak that counts rest days, time to beat, scorecard (clean reps, arguments won, best excuse).
+- Habit loop: points, titles, dare of the day, streak that counts rest days, time to beat, last 14 days, scorecard (clean reps, arguments won, best excuse). All in `frontend/core/save.ts`.
+- Own workout: `/api/plan` maps a spoken or typed list, or a YouTube title, to the moves the camera can count. Say clearly that the video is not watched.
 
 ## Safety
 
@@ -197,8 +203,8 @@ Hinglish by default, plus Hindi, English, Marathi, Tamil, Telugu, Bengali, Gujar
 
 ## Screens
 
-1. **Home:** today's route, streak, time to beat, Start, Sample mode
-2. **Setup:** onboarding, health check, camera check
+1. **Home:** the pitch, Start, "Argue with Aunty now" (`/play?try=1`, no camera needed), Sample mode
+2. **Setup:** records and dare, onboarding, own workout, health check, camera check
 3. **Ride:** big clock, rep counter, hold ring, camera view with joints, character and subtitle, Trust Meter, mic icon, Pause, Stop
 4. **Scorecard:** clean reps, arguments won, best excuse, streak, share as PDF (`frontend/game/pdf.ts`)
 5. **`/status`:** one small test call per Sarvam product, showing pass or fail

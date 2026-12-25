@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, toBody, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
-import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
+import { LEGS, buy, makeTask, newGame, pointsOf, resolveStory, startScene, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
+import { facts } from "../game/facts";
 import { pdfFromJpeg } from "../game/pdf";
 import { Fitter } from "./fit";
 import { count, newCounter } from "./moves";
 import { FIX_LINES, Posture } from "./posture";
 import { lineText, setWords, t } from "./i18n";
-import { VAD, Vad } from "./vad";
-import { PROGRESS, afterRide } from "./save";
+import { VAD, VAD_OPEN, Vad } from "./vad";
+import { PROGRESS, afterRide, challengeDone, challengeOf, rankOf, streakNow } from "./save";
 import { moveSpec, sampleBody } from "./sample";
 
 const at = (spec: Spec) => shapeToBody(buildShape(spec, S));
@@ -275,5 +276,94 @@ describe("languages and voice money", () => {
     const s = new TextDecoder("latin1").decode(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), 10, 20));
     const start = Number(/startxref\n(\d+)/.exec(s)![1]); expect(s.slice(start, start + 4)).toBe("xref");
     [...s.matchAll(/^(\d{10}) 00000 n /gm)].forEach((m, i) => expect(s.slice(Number(m[1]))).toMatch(new RegExp(`^${i + 1} 0 obj`)));
+  });
+});
+
+describe("the ticket checker looks at sloppy reps", () => {
+  const riding = () => { const g = newGame("normal"); g.phase = "ride"; g.leg = 1; g.storyDone = true; g.wallet = 500; g.rushInMs = 1e9; g.task = { kind: "reps", move: "squat", target: 40, done: 0 }; return g; };
+  /** Squats of one depth, on a train that never arrives. */
+  const squats = (g: Game, n: number, depth: number, stop: (e: GameEvent) => boolean = () => false) => {
+    const seen: string[] = [];
+    for (let t = 0; t < n * 2600; t += 40) { g.distance = 5; g.wallet = Math.max(g.wallet, 100); for (const e of step(g, 40, at(mix(SPECS.stand, moveSpec("squat", t), depth)), S)) { seen.push(e.type); if (stop(e)) return seen; } }
+    return seen;
+  };
+  it("comes after many half squats, and leaves after five clean ones", () => {
+    const g = riding(); expect(squats(g, 12, 0.5, (e) => e.type === "inspect")).toContain("inspect");
+    expect(g.task).toMatchObject({ kind: "reps", move: "squat", target: 5 });
+    expect(squats(g, 7, 1)).toContain("inspect_ok"); expect(g.inspect).toBeNull(); expect(g.stats.inspections).toBe(1);
+  });
+  it("takes a small fine once, then makes it easier and stays away for a while", () => {
+    const g = riding(); squats(g, 12, 0.5, (e) => e.type === "inspect"); const before = g.adjust;
+    expect(squats(g, 20, 0.5, (e) => e.type === "inspect_fail")).toContain("inspect_fail");
+    expect(g.adjust).toBe(before - 2); expect(g.inspectCoolMs).toBeGreaterThan(60000); expect(g.phase).toBe("ride");
+  });
+  it("stops the fare while he watches, so nobody is thrown off during the check", () => {
+    const g = riding(); g.wallet = 3; g.inspect = { leftMs: 20000, got: 0 }; for (let i = 0; i < 150; i++) step(g, 100, at(SPECS.stand), S); expect(g.wallet).toBe(3); expect(g.phase).toBe("ride");
+  });
+  it("never comes for clean squats or in gentle mode", () => {
+    expect(squats(riding(), 12, 1)).not.toContain("inspect");
+    const g = riding(); g.inspectCoolMs = Infinity; expect(squats(g, 14, 0.5)).not.toContain("inspect");
+  });
+});
+
+describe("the player's own workout", () => {
+  const plan = { name: "Mine", items: [{ asked: "burpees", use: "march" as const, reps: 24 }, { asked: "chair sit", use: "squat" as const, reps: 9 }, { asked: "tree pose", use: "patli" as const, reps: 1 }] };
+  it("is followed in order, over and over, with the player's own names", () => {
+    const g = newGame("normal", [], 6, plan), seen = [];
+    for (g.planNo = 0; g.planNo < 4; g.planNo++) seen.push(makeTask(g));
+    expect(seen[0]).toMatchObject({ kind: "reps", move: "march", target: 24, asked: "burpees" }); expect(seen[1]).toMatchObject({ move: "squat", target: 9 });
+    expect(seen[2]).toMatchObject({ kind: "pose", pose: "patli" }); expect(seen[3]).toMatchObject({ asked: "burpees" });
+  });
+  it("still swaps moves for sore knees", () => { const g = newGame("normal", ["knees"], 0, plan); g.planNo = 1; expect(makeTask(g)).toMatchObject({ move: "punch" }); });
+});
+
+describe("breaks, scenes and voice", () => {
+  it("water is free, stops the fare and comes once per stop", () => {
+    const g = newGame("normal"); g.phase = "ride"; g.wallet = 5;
+    expect(buy(g, "water")).toEqual([{ type: "bought", item: "water" }]); expect(g).toMatchObject({ phase: "chai", treat: "water", wallet: 5 });
+    let ms = 0; while ((g.phase as string) === "chai") { step(g, 100, at(SPECS.stand), S); ms += 100; } expect(ms).toBe(RIDE.water.seconds * 1000); expect(g.wallet).toBe(5);
+    expect(buy(g, "water")).toEqual([]);
+  });
+  it("can jump straight into either argument", () => {
+    const g = newGame("normal"); expect(startScene(g, 1)).toEqual([{ type: "argue" }]); expect(g.phase).toBe("argue");
+    resolveStory(g, { won: false, extra: 2, move: "squat" }); expect(g.task).toMatchObject({ move: "squat", target: 2 });
+    expect(startScene(g, 2)).toEqual([{ type: "question" }]); resolveStory(g, { won: false, extra: 3, move: "lunge" }); expect(g.task).toMatchObject({ move: "lunge", target: 3 });
+  });
+  it("asks for one voice act on the first and last leg", () => {
+    for (const leg of [0, 1, LEGS - 1]) { const g = newGame("normal"); g.phase = "ride"; g.leg = leg; g.storyDone = true; g.distance = RIDE.legDistance * 0.5; g.wallet = 500; let n = 0; for (let i = 0; i < 200; i++) n += step(g, 100, at(SPECS.stand), S).filter((e) => e.type === "voice").length; expect(n).toBe(leg === 1 ? 0 : 1); }
+  });
+});
+
+describe("points and records", () => {
+  const ride = (day: string, clean = 90) => { const g = newGame("normal"); g.phase = "won"; g.stats = { ...g.stats, cleanReps: clean, argumentsWon: 2, voiceWins: 5, poses: 8, rideMs: 300000 }; g.bestCombo = 15; return { g, day }; };
+  it("adds up points, records and today's dare, but pays the dare once a day", () => {
+    const { g, day } = ride("2026-12-26"), one = afterRide(PROGRESS, g, false, day), two = afterRide(one, g, false, day);
+    expect(challengeDone(g, day)).toBe(true); expect(one.points).toBe(pointsOf(g) + 100); expect(two.points - one.points).toBe(pointsOf(g));
+    expect(two).toMatchObject({ rides: 2, streak: 1, bestCombo: 15, reps: 180, argumentsWon: 4 }); expect(two.log).toHaveLength(2);
+  });
+  it("remembers an unfinished try without counting it for the streak", () => {
+    const { g, day } = ride("2026-12-26", 12); g.phase = "lost"; const p = afterRide(PROGRESS, g, false, day);
+    expect(p.log[0]).toMatchObject({ won: false, reps: 12 }); expect(p.streak).toBe(0);
+  });
+  it("ends an old streak, gives titles and has a dare for every day", () => {
+    const p = { ...PROGRESS, streak: 6, lastDay: "2026-12-20" }; expect(streakNow(p, "2026-12-23")).toBe(6); expect(streakNow(p, "2026-12-24")).toBe(0);
+    expect(rankOf(0)).toMatchObject({ label: "Platform pe", left: 800 }); expect(rankOf(99999)).toMatchObject({ next: null, fill: 1 });
+    expect(new Set(["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29"].map((d) => challengeOf(d).id)).size).toBe(5);
+  });
+  it("tells Aunty real numbers and never the health answers", () => {
+    const g = newGame("normal", ["knees"]); g.phase = "ride"; g.wallet = 27.6; g.leg = 1; const f = facts(g, PROGRESS);
+    expect(f).toMatchObject({ money: 27, short_for_chai: 13, stations_left_to_go_home: 3 }); expect(JSON.stringify(f)).not.toMatch(/knee|sore/i); expect(Object.keys(f).length).toBeLessThanOrEqual(30);
+  });
+});
+
+describe("listening while working out", () => {
+  const hear = (level: (ms: number) => number) => { const v = new Vad(VAD_OPEN); for (let ms = 0; ; ms += 40) { const h = v.push(level(ms), 40); if (h === "done" || h === "silent") return { ms, h, send: v.began }; } };
+  it("sends a sentence and drops footsteps, breathing and silence", () => {
+    expect(hear((ms) => (ms > 1000 && ms < 2600 ? 0.06 : 0.004))).toMatchObject({ h: "done", send: true });
+    expect(hear((ms) => (ms % 700 < 90 ? 0.09 : 0.004)).send).toBe(false);
+    expect(hear(() => 0.008)).toMatchObject({ h: "silent", send: false });
+  });
+  it("does not restart in the middle of a first word", () => {
+    expect(hear((ms) => (ms > VAD_OPEN.waitMs - 120 && ms < VAD_OPEN.waitMs + 1500 ? 0.06 : 0.004))).toMatchObject({ h: "done", send: true });
   });
 });

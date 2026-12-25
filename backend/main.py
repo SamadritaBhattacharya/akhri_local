@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 import prompts
 import sarvam
-from rules import RateLimiter, clean_line, command_from, is_claim, is_contradiction, pain_level, said_it, verdict_from
+from rules import RateLimiter, clean_line, clean_plan, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
 
 ROOT = Path(__file__).parent
 for env_file in (ROOT.parent / ".env.local", ROOT.parent / ".env", ROOT / ".env"):
@@ -111,6 +111,16 @@ async def _hear(text: str, audio: UploadFile | None, lang: str, terms: list[str]
     return text.strip()[:MAX_TEXT]
 
 
+async def _hear_any(text: str, audio: UploadFile | None, lang: str) -> tuple[str, str]:
+    """What was said and the language to answer in. People switch language mid-ride, so the menu choice is only a hint."""
+    _lang(lang)
+    if audio is None:
+        said = text.strip()[:MAX_TEXT]
+        return said, spoken_language(said, lang)
+    said, found, sure = await sarvam.hear(await _clip(audio), audio.content_type or "audio/webm", "unknown")
+    return said[:MAX_TEXT], spoken_language(said, lang, found, sure)
+
+
 async def _english(said: str, lang: str) -> str:
     """Our pain words are in Hindi and English, so Mayura puts every other language into English first."""
     if lang in ("hinglish", "hi-IN", "en-IN") or not said:
@@ -135,6 +145,21 @@ async def _say(line_out: dict, who: str, lang: str) -> dict:
     return {"text": text, "audio": audio}
 
 
+async def _funniest(system: str, payload: dict) -> dict:
+    """Sarvam 105B writes three comebacks and Prism picks the one Aunty says."""
+    out = await sarvam.write_json(system + prompts.THREE, payload, "comebacks", prompts.LINES, max_tokens=600)
+    lines = [x for x in out.get("lines") or [] if isinstance(x, dict) and clean_line(x.get("text"))][:3]
+    if not lines:
+        raise sarvam.SarvamError(502, "No comeback")
+    if len(lines) == 1:
+        return lines[0]
+    try:
+        a = await sarvam.decide({"situation": payload}, {"best": {**prompts.PICK_Q, "criteria": {f"line_{i}": clean_line(x["text"]) for i, x in enumerate(lines)}}})
+        return lines[int(str((a.get("best") or {}).get("choice"))[-1])]
+    except (sarvam.SarvamError, ValueError, IndexError):
+        return lines[0]
+
+
 def _pain(said: str, answers: dict) -> str:
     level = pain_level(said)
     if level == "none" and float((answers.get("pain") or {}).get("noul") or 0) >= 0.7:
@@ -143,10 +168,10 @@ def _pain(said: str, answers: dict) -> str:
 
 
 @app.post("/api/argue")
-async def argue(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), history: str = Form("[]"), gentle: bool = Form(False), lang: str = Form("hinglish")):
+async def argue(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), history: str = Form("[]"), gentle: bool = Form(False), squat: bool = Form(True), lang: str = Form("hinglish")):
     """Seat Fight: hear the excuse, check for pain, judge it, answer in Aunty's voice."""
     _guard(talk_limit, request)
-    said = await _hear(text, audio, _lang(lang))
+    said, lang = await _hear_any(text, audio, lang)
     if not said:
         return {"heard": "", "pain": "none"}
     english = await _english(said, lang)
@@ -156,12 +181,7 @@ async def argue(request: Request, text: str = Form(""), audio: UploadFile | None
     if (pain := _pain(said, a)) != "none":
         return {"heard": said, "pain": pain}
     verdict, trust = verdict_from(a.get("verdict") or {})
-    out = await sarvam.write_json(
-        prompts.voice(prompts.AUNTY, lang, gentle),
-        {"player_said": said, "verdict": verdict, "recent_dialogue": _history(history)},
-        "aunty_line",
-        prompts.LINE,
-    )
+    out = await _funniest(prompts.voice(prompts.AUNTY, lang, gentle), {"player_said": said, "verdict": verdict, "holding_squat": squat, "recent_dialogue": _history(history)})
     return {"heard": said, "pain": "none", "verdict": verdict, "trust": trust, "reply": await _say(out, "aunty", lang)}
 
 
@@ -169,7 +189,7 @@ async def argue(request: Request, text: str = Form(""), audio: UploadFile | None
 async def question(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), claims: str = Form("[]"), asked: str = Form(""), last: bool = Form(False), lang: str = Form("hinglish")):
     """Jhooth Pakda: compare the new answer with what the player said earlier in this ride."""
     _guard(talk_limit, request)
-    said = await _hear(text, audio, _lang(lang))
+    said, lang = await _hear_any(text, audio, lang)
     if not said:
         return {"heard": "", "pain": "none"}
     english = await _english(said, lang)
@@ -208,23 +228,88 @@ async def shout(request: Request, text: str = Form(""), audio: UploadFile | None
     return {"heard": said, "pain": pain, "score": round(score, 2), "ok": score >= 0.55}
 
 
-@app.post("/api/announce")
-async def announce(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), station: str = Form(""), lang: str = Form("hinglish")):
-    """The player is the station announcer. Prism grades it and the conductor answers."""
+@app.post("/api/perform")
+async def perform(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), act: str = Form(""), station: str = Form(""), gentle: bool = Form(False), lang: str = Form("hinglish")):
+    """A little acting job: announcer, hawker, flatterer, excuse maker, film hero. Prism grades it and a character reacts."""
     _guard(talk_limit, request)
-    said = await _hear(text, audio, _lang(lang))
+    if act not in prompts.ACTS:
+        raise HTTPException(404, "Unknown act.")
+    said, lang = await _hear_any(text, audio, lang)
     if not said:
         return {"heard": "", "pain": "none"}
     english = await _english(said, lang)
     if (pain := pain_level(f"{said} | {english}")) != "none":
         return {"heard": said, "pain": pain}
-    a = await sarvam.decide({"player_said": said, "player_said_english": english, "station": station[:40]}, {"pain": prompts.PAIN_Q, "grade": prompts.GRADE_Q})
+    who, job = prompts.ACTS[act]
+    a = await sarvam.decide({"job": job, "player_said": said, "player_said_english": english, "station": station[:40]}, {"pain": prompts.PAIN_Q, "grade": prompts.GRADE_Q})
     if (pain := _pain(said, a)) != "none":
         return {"heard": said, "pain": pain}
     grade = (a.get("grade") or {}).get("choice")
     grade = grade if grade in ("great", "okay", "weak") else "okay"
-    out = await sarvam.write_json(prompts.voice(prompts.ANNOUNCE, lang), {"player_said": said, "station": station[:40], "grade": grade}, "conductor_line", prompts.LINE)
-    return {"heard": said, "pain": "none", "grade": grade, "reply": await _say(out, "conductor", lang)}
+    out = await sarvam.write_json(prompts.voice(prompts.ACT[who] + prompts.ACT_REPLY, lang, gentle), {"job": job, "player_said": said, "station": station[:40], "grade": grade}, "act_line", prompts.LINE)
+    return {"heard": said, "pain": "none", "grade": grade, "reply": await _say(out, who, lang)}
+
+
+@app.post("/api/talk")
+async def talk(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), ride: str = Form("{}"), history: str = Form("[]"), overheard: bool = Form(False), gentle: bool = Form(False), lang: str = Form("hinglish")):
+    """Say anything, in any language, at any time. Aunty answers it, and does it if it was an order."""
+    _guard(talk_limit, request)
+    said, lang = await _hear_any(text, audio, lang)
+    if sum(c.isalpha() for c in said) < 2:
+        return {"heard": "", "pain": "none", "action": "ignore"}
+    english = await _english(said, lang)
+    if (pain := pain_level(f"{said} | {english}")) != "none":
+        return {"heard": said, "pain": pain, "action": "none"}
+    # Both run together to save a second. If Prism hears pain, the joke is thrown away unsaid.
+    checked, out = await asyncio.gather(
+        sarvam.decide({"player_said": said, "player_said_english": english}, {"pain": prompts.PAIN_Q}),
+        sarvam.write_json(
+            prompts.voice(prompts.TALK, lang, gentle),
+            {"player_said": said, "ride": _facts(ride), "recent_dialogue": _history(history), "overheard": overheard},
+            "aunty_answer", prompts.TALK_LINE, temperature=0.4,
+        ),
+        return_exceptions=True,
+    )
+    if (pain := _pain(said, checked if isinstance(checked, dict) else {})) != "none":
+        return {"heard": said, "pain": pain, "action": "none"}
+    if isinstance(out, BaseException):
+        if not isinstance(out, sarvam.SarvamError) or (action := command_from(f"{said} | {english}")) == "none":
+            raise out
+        return {"heard": said, "pain": "none", "action": action}  # an order still works without her voice
+    action = out.get("action") if out.get("action") in prompts.TALK_LINE["action"]["enum"] else "none"
+    if action == "ignore" and not overheard:
+        action = "none"
+    if action == "ignore":
+        return {"heard": said, "pain": "none", "action": action}
+    return {"heard": said, "pain": "none", "action": action, "lang": lang, "reply": await _say(out, "aunty", lang)}
+
+
+@app.post("/api/roast")
+async def roast(request: Request, moment: str = Form("station"), ride: str = Form("{}"), history: str = Form("[]"), gentle: bool = Form(False), lang: str = Form("hinglish")):
+    """One fresh line about how the ride is really going."""
+    _guard(talk_limit, request)
+    out = await _funniest(prompts.voice(prompts.ROAST, _lang(lang), gentle), {"moment": "end" if moment == "end" else "station", "ride": _facts(ride), "already_said": _history(history)})
+    return {"reply": await _say(out, "aunty", lang)}
+
+
+@app.post("/api/plan")
+async def plan(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), url: str = Form(""), lang: str = Form("hinglish")):
+    """The player's own list, said or typed, or a favourite YouTube video, turned into moves the camera can count."""
+    _guard(talk_limit, request)
+    said, lang = await _hear_any(text, audio, lang)
+    vid = video_id(url[:300])
+    if url.strip() and not vid:
+        raise HTTPException(422, "That is not a YouTube link.")
+    title = await sarvam.video_title(vid) if vid else ""
+    if vid and not title and not said:
+        raise HTTPException(422, "YouTube did not give a title for that video.")
+    if not said and not title:
+        return {"heard": "", "pain": "none", "items": []}
+    if (pain := pain_level(f"{said} | {await _english(said, lang)}")) != "none":
+        return {"heard": said, "pain": pain, "items": []}
+    out = await sarvam.write_json(prompts.voice(prompts.PLAN, lang), {"player_said": said, "video_title": title}, "workout", prompts.PLAN_LINE, max_tokens=1200, temperature=0.4)
+    items = clean_plan(out.get("items"))
+    return {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "line": clean_line(out.get("text"))}
 
 
 @app.post("/api/command")
@@ -239,7 +324,7 @@ async def command(request: Request, text: str = Form(""), audio: UploadFile | No
     level = pain_level(f"{said} | {english}")
     if action == "pain" and level == "none":
         level = "possible"
-    if action not in ("chai", "express", "easier", "harder", "pause", "stop"):
+    if action not in ("chai", "water", "express", "easier", "harder", "pause", "stop"):
         action = command_from(f"{said} | {english}")
     return {"heard": said, "pain": level, "action": action if level == "none" else "none"}
 
@@ -259,6 +344,15 @@ async def english(request: Request, text: str = Form("")):
     """The best excuse, in English, for the scorecard."""
     _guard(talk_limit, request)
     return {"text": await sarvam.translate(text.strip()[:MAX_TEXT], "en-IN") if text.strip() else ""}
+
+
+def _facts(raw: str) -> dict:
+    """Live numbers from the ride. Short and flat, so nothing big can hide in them."""
+    try:
+        facts = json.loads(raw)
+    except ValueError:
+        return {}
+    return {str(k)[:30]: v if isinstance(v, (int, float)) else str(v)[:60] for k, v in list(facts.items())[:30]} if isinstance(facts, dict) else {}
 
 
 def _history(raw: str) -> list[dict]:

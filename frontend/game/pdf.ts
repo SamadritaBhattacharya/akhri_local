@@ -53,7 +53,7 @@ export async function scorecardPdf(d: Card): Promise<File> {
     put(n, bx + 67, y + 240, 190, khand, YELLOW, 130, "center"); c.fillStyle = "rgba(255,255,255,.18)"; c.fillRect(bx, y + 173, 134, 4);
   });
   put(d.repsLabel, x + 60, y + 350, 54, khand, INK, 440);
-  d.stats.forEach(([v, l], i) => { const sx = x + 570 + (i % 2) * 255, sy = y + 130 + Math.floor(i / 2) * 138; put(v, sx, sy, 80, khand, INK, 235); put(l, sx, sy + 40, 32, khand, INK, 235); });
+  d.stats.forEach(([v, l], i) => { const sx = x + 570 + (i % 2) * 255, sy = y + 130 + Math.floor(i / 2) * 122; put(v, sx, sy, 80, khand, INK, 235); put(l, sx, sy + 40, 32, khand, INK, 235); });
   if (d.excuse) {
     put(d.excuseLabel, x + 60, y + 665, 40, khand, MAUVE, w - 120);
     c.font = `700 40px ${body}`; let ty = y + 725;

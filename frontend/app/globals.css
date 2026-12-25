@@ -65,7 +65,16 @@ button:not(:disabled) { cursor: pointer; }
 .floatpay { animation: floatpay .9s ease-out forwards; }
 @keyframes floatpay { from { transform: translateY(0) scale(.7); opacity: 1; } to { transform: translateY(-90px) scale(1.15); opacity: 0; } }
 
+.stamp { animation: stamp .42s cubic-bezier(.2,1.3,.4,1); transform: rotate(-5deg); box-shadow: 0 14px 40px -8px rgba(0,0,0,.6); }
+@keyframes stamp { from { transform: rotate(-16deg) scale(2.3); opacity: 0; } 60% { transform: rotate(-4deg) scale(.95); opacity: 1; } }
+.hearing { animation: hearing .8s ease-out infinite; }
+@keyframes hearing { from { box-shadow: 0 0 0 0 rgba(197,48,31,.8); } to { box-shadow: 0 0 0 14px rgba(197,48,31,0); } }
+.express i { position: absolute; height: 5px; border-radius: 9px; background: linear-gradient(90deg, transparent, #ffc61a); animation: streak .55s linear infinite; }
+.express i:nth-child(odd) { transform: scaleX(-1); }
+@keyframes streak { from { translate: 0 0; opacity: 0; } 30% { opacity: .85; } to { translate: 0 0; opacity: 0; scale: 2.4 1; } }
+
 @media (prefers-reduced-motion: reduce) {
+  .express { display: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto !important; }
 }

@@ -35,7 +35,9 @@ Each station is a 12 s stop with a shop. Every leg starts with a 3 s countdown.
 | Win the Seat Fight | ₹50 |
 | Fare, per second | ₹1.2, ₹2.4 or ₹3 by level |
 | Express ticket, ₹60 | much faster for 15 s |
-| Chai, ₹40 | 20 s of rest with the fare on hold |
+| Chai, ₹40 | 20 s of rest with the fare on hold. The chaiwala comes, and the glass empties as the break runs out |
+| Water, free, once per leg | 10 s of rest with the fare on hold |
+| Ticket checker inspects sloppy reps | ₹20 for five clean ones in 30 s, or a ₹15 fine and two fewer reps per set |
 
 In simulated rides on Fast local, a player who moves about half the time only just gets home, and one who moves a third of the time does not.
 
@@ -92,7 +94,9 @@ She spots eleven mistakes, teases you once and says how to fix it. For example: 
 
 ### Seat Fight
 
-You hold a squat and argue. Saaras hears you, Prism judges the excuse, Sarvam 105B writes the reply and Bulbul speaks it. The Trust Meter shows Prism's probabilities. There are at most two exchanges, and losing adds squats.
+You hold a squat and argue. Saaras hears you, Prism judges the excuse, Sarvam 105B writes the reply and Bulbul speaks it. The Trust Meter shows Prism's probabilities. There are at most two exchanges. Each verdict is stamped across the screen, so anyone watching sees that words changed the workout: a good reason wins the seat, a bad one adds two squats, and winning forgives them.
+
+Sarvam 105B writes three comebacks and Prism picks the one that is funny, true and polite. One line on its own was often vague.
 
 ### Jhooth Pakda
 
@@ -102,18 +106,39 @@ If the player added a photo of a real ticket, its stations count as the first cl
 
 Characters can add at most five reps per leg.
 
+### The inspection
+
+When six of the last eight reps were bad, or the player keeps stopping, the ticket checker comes for five clean reps. The fare stops while he watches. If the player fails, the sets get shorter, because the move is probably too hard today. He then stays away for at least 75 seconds, and Gentle Aunty keeps him away for good.
+
+### Talking to Aunty
+
+The mic listens during the workout while its light is on. A clip is sent only after about 0.3 s of clear speech, so stomping and breathing are dropped, and at most eight are sent a minute. It is off while any character speaks.
+
+`/api/talk` finds out which language was spoken, checks for pain, then lets 105B answer with the live ride numbers and choose one action: chai, water, express, easier, harder, pause, stop, or nothing. Talk meant for somebody else is ignored. The code decides what an action does; the model only names it.
+
+At each station, and on the scorecard, she also says one new line about how the ride is really going.
+
 ### Voice tasks
 
 | When | Task | Pays |
 |---|---|---|
 | Before the train starts | Shout "Aaj toh train pakadni hai!" | ₹15 |
 | Dadar | Order chai or the express out loud | The thing you ordered, at its price |
-| Bandra | Announce the next station. Prism grades it | ₹30, ₹15 or ₹5 |
+| On the first and last leg | One acting job: best excuse, selling samosas, praising Aunty or a hero's entry. Prism grades it | ₹30, ₹15 or ₹5 |
+| Bandra | Announce the next station, or another acting job | ₹30, ₹15 or ₹5 |
 | Andheri | Repeat Aunty's tongue twister | ₹15 |
 | Borivali | Shout "Ghar aa gaya!" | ₹15 |
-| Any time | Talk button: chai, express, easier, harder, pause, stop | Nothing |
+| Any time | Ask or order anything, by just talking or with the Talk button | Nothing |
 
-The ride and the fare wait during a voice task. A set line is matched loosely, with one more try. When the mic hears nothing twice, the replies are tapped instead.
+The ride and the fare wait during a voice task, but not while the player just talks. A set line is matched loosely, with one more try. When the mic hears nothing twice, the replies are tapped instead.
+
+## Your own workout
+
+`/api/plan` takes words, a voice clip or a YouTube link. For a link, only the video id is used, to ask YouTube for the title. 105B maps each exercise to one of the five moves or five poses, and `clean_plan` in [rules.py](../backend/rules.py) keeps the amounts safe. The list replaces the normal deck and repeats until home. Sore areas are still swapped.
+
+## Points and records
+
+Clean rep 10, argument 50, pose 20, voice task 20, inspection passed 30, dare of the day 100. Points only go up. Six titles run from "Platform pe" to "Station master". The streak allows two rest days between rides. An unfinished ride keeps its points but does not count for the streak. Sample rides save nothing.
 
 ## Look and sound
 
@@ -137,6 +162,8 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 | Separate Next.js and Python apps | Requested, and it keeps the key away from the browser |
 | Pose tracking runs in a worker | On the main thread the ride dropped to 12 frames a second; now it runs at about 50 to 60 on a laptop with Intel graphics |
 | A slow AI reply gets a "thinking" line after 3 s, then plays | The original plan dropped late replies, but the reply is the best part |
+| "Argue with Aunty now" skips to the two arguments | A judge should be having fun within 30 seconds, camera or not |
+| Aunty answers in the language she hears | People switch language when they are tired, whatever the menu says |
 | Sample ride uses the same rules and counters | A judge without a camera sees the real game |
 
 ## Not built yet
@@ -147,4 +174,4 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 
 ## Not tested yet
 
-The camera path was tested by filming the 3D character and playing the film back as a webcam. Calibration and march counting passed live, and squats were counted from the same kind of film. It still needs a real person, a real microphone and a real phone.
+The camera path was tested by filming the 3D character and playing the film back as a webcam. Calibration and march counting passed live, and squats were counted from the same kind of film. The always-on mic was tested with computer-made Bengali and Hindi speech. It still needs a real person, a real microphone and a real phone.

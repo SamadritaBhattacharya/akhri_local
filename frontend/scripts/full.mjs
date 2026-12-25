@@ -5,7 +5,7 @@ const p = await b.newPage(); await p.setViewport({ width: 1440, height: 810 });
 const t0 = Date.now(), at = new Map(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + "s", ...a);
 p.on("pageerror", (e) => say("PAGEERROR", String(e).slice(0, 300)));
 p.on("request", (r) => at.set(r, Date.now()));
-p.on("response", async (r) => { if (r.status() >= 400) say(r.status(), r.url()); if (/api\/(argue|question|shout|announce|command|english)/.test(r.url())) { const j = await r.json().catch(() => ({})); if (j.reply) j.reply.audio = j.reply.audio ? "yes" : "no"; say(Date.now() - at.get(r.request()) + " ms", JSON.stringify(j)); await p.screenshot({ path: `${out}/full-ai-${Math.round((Date.now() - t0) / 1000)}.png` }); } });
+p.on("response", async (r) => { if (r.status() >= 400) say(r.status(), r.url()); if (/api\/(argue|question|shout|perform|talk|roast|command|english)/.test(r.url())) { const j = await r.json().catch(() => ({})); if (j.reply) j.reply.audio = j.reply.audio ? "yes" : "no"; say(Date.now() - at.get(r.request()) + " ms", JSON.stringify(j)); await p.screenshot({ path: `${out}/full-ai-${Math.round((Date.now() - t0) / 1000)}.png` }); } });
 if (process.env.PLAY_LANG) await p.evaluateOnNewDocument((lang) => localStorage.setItem("akhri.prefs", JSON.stringify({ lang })), process.env.PLAY_LANG);
 await p.goto((process.env.URL ?? "http://localhost:3100") + "/play?sample=1&leg=" + (process.argv[3] ?? 0));
 let last = ""; for (let i = 0; Date.now() - t0 < 560000; i++) {

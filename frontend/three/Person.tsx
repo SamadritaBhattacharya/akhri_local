@@ -11,11 +11,12 @@ export type Look = {
   kind: "hero" | "aunty" | "tc" | "conductor" | "commuter";
   skin: string; hair: string; top: string; bottom: string; accent?: string; shoes?: string; longHair?: boolean; longSleeve?: boolean; trousers?: boolean; glasses?: boolean; moustache?: boolean;
 };
-export const LOOKS: Record<"hero" | "aunty" | "tc" | "conductor", Look> = {
+export const LOOKS: Record<"hero" | "aunty" | "tc" | "conductor" | "chaiwala", Look> = {
   hero: { kind: "hero", skin: "#d99a6c", hair: "#1b1412", top: "#ffc61a", bottom: "#17343b", accent: "#ee6c4d", shoes: "#f6ead6" },
   aunty: { kind: "aunty", skin: "#d2926a", hair: "#221a1c", top: "#ffc61a", bottom: "#c2286b", accent: "#ffc61a", glasses: true },
   tc: { kind: "tc", skin: "#b9794f", hair: "#2b2523", top: "#1d2633", bottom: "#e9e4d8", accent: "#ffc61a", longSleeve: true, trousers: true, moustache: true, shoes: "#15100e" },
   conductor: { kind: "conductor", skin: "#a86a45", hair: "#141010", top: "#5f7048", bottom: "#3f4c34", accent: "#d63c2f", trousers: true, moustache: true, shoes: "#2a1a12" },
+  chaiwala: { kind: "commuter", skin: "#b5774c", hair: "#1d1614", top: "#f1e9d8", bottom: "#2f5d73", trousers: true, moustache: true, shoes: "#6b2f1f" },
 };
 
 // Metres, y down like the camera picture, then flipped when drawn.

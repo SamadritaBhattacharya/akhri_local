@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "@/core/engine";
-import { LEGS } from "@/core/engine";
-import { STATIONS } from "@/core/config";
+import { LEGS, pointsOf } from "@/core/engine";
+import { POINTS, STATIONS } from "@/core/config";
 import { formal, lang, t, translated } from "@/core/i18n";
-import type { Progress } from "@/core/save";
+import { challengeDone, rankOf, today, type Progress } from "@/core/save";
 import { SplitFlap } from "@/components/SplitFlap";
-import { english } from "./api";
+import { english, roast } from "./api";
+import { facts } from "./facts";
 import { scorecardPdf } from "./pdf";
-import { time } from "./Setup";
+import { time } from "./Records";
+import { hush, sayReply } from "./voice";
 
 function Modal({ title, children }: { title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -42,14 +44,22 @@ export function UnwellScreen({ urgent, onHome }: { urgent: boolean; onHome: () =
   );
 }
 
-export function Scorecard({ g, progress, sample, onAgain }: { g: Game; progress: Progress; sample: boolean; onAgain: () => void }) {
+export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g: Game; progress: Progress; before: Progress; sample: boolean; gentle: boolean; onAgain: () => void }) {
   const won = g.phase === "won", lost = g.phase === "lost", s = g.stats, where = STATIONS[Math.min(LEGS, g.leg)].name;
-  const [meaning, setMeaning] = useState(""), [pdf, setPdf] = useState<File | null>(null), [note, setNote] = useState("");
+  const [meaning, setMeaning] = useState(""), [pdf, setPdf] = useState<File | null>(null), [note, setNote] = useState(""), [verdict, setVerdict] = useState("");
+  const dare = !sample && challengeDone(g) && before.challengeDay !== today(), points = pointsOf(g) + (dare ? POINTS.challenge : 0), record = !sample && before.bestPoints > 0 && points > before.bestPoints, rank = rankOf(progress.points), up = !sample && rank.label !== rankOf(before.points).label;
   const big = won ? "घर आ गया!" : lost ? "उतरो!" : "फिर मिलेंगे!";
   const title = won ? t("Home! Ride time: {time}", { time: time(s.rideMs) }) : lost ? t("Out of money near {name}", { name: where }) : t("You got off near {name}", { name: where });
-  const stats: [string, string][] = [[`₹${Math.round(s.earned)}`, t("earned")], [`₹${Math.round(s.spent)}`, t("spent on comfort")], [`${s.argumentsWon}`, t("arguments won")], [`${s.voiceWins}`, t("voice tasks won")], [`${s.poses}`, t("outlines filled")], [`${g.bestCombo}`, t("best combo")], ...(sample ? [] : [[`${progress.streak}`, t("ride streak")] as [string, string]])];
+  const stats: [string, string][] = [[`${points}`, t("points")], [`₹${Math.round(s.earned)}`, t("earned")], [`₹${Math.round(s.spent)}`, t("spent on comfort")], [`${s.argumentsWon}`, t("arguments won")], [`${s.voiceWins}`, t("voice tasks won")], [`${s.poses}`, t("outlines filled")], [`${g.bestCombo}`, t("best combo")], ...(sample ? [] : [[`${progress.streak}`, t("day streak")] as [string, string]])];
   const said = s.bestExcuse;
 
+  // Aunty's last word, written from this ride's real numbers.
+  useEffect(() => {
+    if (!s.cleanReps && !s.argumentsWon && !said) return;
+    let on = true; roast("end", facts(g, before), [], gentle).then(({ reply }) => { if (!on) return; setVerdict(reply.text); void sayReply("aunty", reply); }).catch(() => {});
+    return () => { on = false; hush(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per finished ride
+  }, []);
   // Mayura puts the best excuse in English, so friends from anywhere get the joke.
   useEffect(() => {
     if (!said || lang() === "en-IN") return;
@@ -78,9 +88,11 @@ export function Scorecard({ g, progress, sample, onAgain }: { g: Game; progress:
   return (
     <main className="min-h-[100svh] bg-deep px-4 py-8 text-cream md:px-10 md:py-12">
       <div className="mx-auto max-w-5xl">
-        {sample && <p className="khand mb-4 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">{t("Sample ride: not saved to your progress")}</p>}
+        {sample && <p className="khand mb-8 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">{t("Sample ride: not saved to your progress")}</p>}
         <p className="modak text-[clamp(3.500rem,11vw,8rem)] text-signal">{big}</p>
         <h1 className="khand text-4xl font-bold md:text-5xl">{title}</h1>
+        {(record || up || dare) && <ul className="khand mt-4 flex flex-wrap gap-3 text-2xl font-bold text-ink">{record && <li className="rounded-md bg-signal px-4 py-2">{t("New points record!")}</li>}{up && <li className="rounded-md bg-coral px-4 py-2">{t("New title: {name}", { name: t(rank.label) })}</li>}{dare && <li className="rounded-md bg-[#8ecdc3] px-4 py-2">{t("Today's dare is done")} +{POINTS.challenge}</li>}</ul>}
+        {verdict && <div aria-live="polite" className="bubble pop mt-6 max-w-3xl p-5"><p className="khand text-xl font-bold text-mauve">{t("Aunty's verdict")}</p><p className="mt-1 text-3xl font-bold leading-tight max-md:text-2xl">{verdict}</p></div>}
         <div className="ticket mt-8 grid gap-8 p-7 md:grid-cols-[1.1fr_1fr] md:p-10">
           <div><SplitFlap value={s.cleanReps} pad={3} label={t("clean reps")} className="text-8xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">{t("clean reps")}</p></div>
           <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>

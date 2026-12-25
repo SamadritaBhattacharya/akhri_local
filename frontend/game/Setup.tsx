@@ -2,15 +2,16 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LEVELS, type Level } from "@/core/config";
-import type { Sore } from "@/core/engine";
+import type { Plan, Sore } from "@/core/engine";
 import { LANGS, formal, t, translated } from "@/core/i18n";
 import type { Prefs, Progress } from "@/core/save";
 import { readTicket, type Ticket } from "./api";
+import { PlanBox } from "./PlanBox";
+import { Records } from "./Records";
 
 const SORE: [Sore, string][] = [["knees", "My knees"], ["back", "My back"], ["shoulders", "My shoulders"]];
-export const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket }: { prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
+export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
   const [scan, setScan] = useState<"" | "busy" | "fail">("");
   const scanTicket = async (f: File | undefined) => {
     if (!f) return;
@@ -25,9 +26,10 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket }
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="board khand px-5 py-3 text-2xl font-bold">आख़री लोकल</Link>
-          {progress.rides > 0 && <p className="khand text-xl font-bold">{t("Streak {n}", { n: progress.streak })}{progress.bestMs !== null && ` · ${t("Best {n}", { n: time(progress.bestMs) })}`}</p>}
+          <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-stop !min-h-12 !text-xl" onClick={() => onStart(true, true)}>{t("No camera? Argue with Aunty")}</button><button type="button" className="btn btn-paper !min-h-12 !text-xl" onClick={() => onStart(true)}>{t("Watch a sample ride")}</button></div>
         </div>
         <h1 className="khand mt-8 text-6xl font-bold md:text-8xl">{t("Get your ticket")}</h1>
+        {(progress.rides > 0 || progress.log.length > 0) && <Records p={progress} />}
         <form className="mt-8 grid items-start gap-8 lg:grid-cols-[1.35fr_1fr]" onSubmit={(e) => { e.preventDefault(); if (!locked) onStart(false); }}>
           <div className="space-y-8">
             <fieldset>
@@ -51,14 +53,16 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket }
               <div className="flex flex-wrap gap-3">{SORE.map(([s, n]) => <button type="button" key={s} aria-pressed={prefs.sore.includes(s)} className={chip(prefs.sore.includes(s))} onClick={() => flip(s)}>{formal(n)}</button>)}</div>
               <p className="mt-3">{formal("We swap in gentler moves for those areas.")}</p>
             </fieldset>
+            <PlanBox plan={plan} onPlan={onPlan} quiet={prefs.quiet} />
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("How will you argue?")}</legend>
               <div className="flex flex-wrap gap-3">
                 <button type="button" aria-pressed={!prefs.quiet} className={chip(!prefs.quiet)} onClick={() => set({ quiet: false })}>{t("Out loud")}</button>
                 <button type="button" aria-pressed={prefs.quiet} className={chip(prefs.quiet)} onClick={() => set({ quiet: true })}>{t("Quietly, by tapping")}</button>
                 <button type="button" aria-pressed={prefs.gentle} className={chip(prefs.gentle)} onClick={() => set({ gentle: !prefs.gentle })}>{t("Gentle Aunty, only kind words")}</button>
+                {!prefs.quiet && <button type="button" aria-pressed={prefs.handsfree} className={chip(prefs.handsfree)} onClick={() => set({ handsfree: !prefs.handsfree })}>{t("Hear me during the whole ride")}</button>}
               </div>
-              <p className="mt-3">{t("Voice clips go to Sarvam through our server and are not stored by us. The mic listens only while its light is on.")}</p>
+              <p className="mt-3">{!prefs.quiet && prefs.handsfree ? t("While the mic light is on, whatever you say is sent to Sarvam through our server and is not stored by us. Turn this off to talk only when a character asks or you press Talk.") : t("Voice clips go to Sarvam through our server and are not stored by us. The mic listens only while its light is on.")}</p>
             </fieldset>
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("Do you have a real train ticket?")}</legend>
@@ -66,7 +70,7 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket }
               <p role="status" className="mt-3">{scan === "fail" ? t("I couldn't read a station on that. Try a clearer photo, or skip it.") : t("Optional. The ticket checker will remember where you really got on. The photo goes to Sarvam to be read and is not stored by us.")}</p>
             </fieldset>
           </div>
-          <div className="ticket p-7 md:p-8">
+          <div className="ticket p-7 md:p-8 lg:sticky lg:top-6">
             <fieldset>
               <legend className="khand text-3xl font-bold">{formal("Health check")}</legend>
               <p className="mt-3 leading-relaxed">{formal("First, fill in the official health form.")} <a className="font-bold text-teal underline underline-offset-4" href="https://eparmedx.com/" target="_blank" rel="noreferrer">PAR-Q+</a> {formal("Did it clear you to exercise?")}</p>
@@ -80,7 +84,7 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket }
             </fieldset>
             <button type="submit" disabled={locked} className="btn btn-go mt-7 w-full !text-3xl">{t("Board the train")}</button>
             {locked && <p className="mt-3">{t("Answer the health check to board.")}</p>}
-            <button type="button" className="mt-5 min-h-11 w-full text-lg font-bold underline underline-offset-4" onClick={() => onStart(true)}>{t("No camera? Watch a sample ride")}</button>
+            <button type="button" className="mt-5 min-h-11 w-full text-lg font-bold underline underline-offset-4" onClick={() => onStart(true)}>{t("Watch a sample ride")}</button>
             {error && <p role="alert" className="mt-4 rounded-lg bg-stop p-4 font-bold text-white">{error}</p>}
           </div>
         </form>

@@ -1,7 +1,7 @@
 // Character voices and the microphone. One voice at a time, and never listen while someone is speaking.
 import { lang, lineSpeech } from "@/core/i18n";
 import { LINES, type LineId, type Who } from "@/core/lines";
-import { Vad } from "@/core/vad";
+import { VAD_OPEN, Vad } from "@/core/vad";
 import { live } from "@/three/live";
 import { duck, listening, sfx } from "./sound";
 
@@ -52,6 +52,7 @@ async function play(who: Who, src: Promise<string> | null, speech: string): Prom
 export const sayLine = (id: LineId) => play(LINES[id].who, voice.muted ? null : lineUrl(id), lineSpeech(id));
 export const sayReply = (who: Who, r: { text: string; audio: string | null }) => play(who, r.audio ? Promise.resolve(`data:audio/mpeg;base64,${r.audio}`) : null, r.text);
 
+export type Recording = { stop: () => void; cancel: () => void; talking: () => boolean; done: Promise<Blob | null> };
 /** The mic is opened once and each clip ends by itself when the player stops talking. */
 export class Mic {
   private stream: MediaStream | null = null; private ctx: AudioContext | null = null; private an: AnalyserNode | null = null;
@@ -64,23 +65,25 @@ export class Mic {
   get ready() { return !!this.stream; }
   level(): number { if (!this.an) return 0; const b = new Float32Array(this.an.fftSize); this.an.getFloatTimeDomainData(b); let s = 0; for (const v of b) s += v * v; return Math.sqrt(s / b.length); }
   /** Up to 8 s to start talking, then until a 1.5 s pause. Resolves null only if the mic picked up nothing at all. */
-  record(onLevel: (l: number) => void): { stop: () => void; cancel: () => void; done: Promise<Blob | null> } {
-    if (!this.stream) return { stop: () => {}, cancel: () => {}, done: Promise.resolve(null) };
-    void this.ctx?.resume(); sfx.mic(true); listening(true); // the train goes quiet so it is never mistaken for the player
+  record(onLevel: (l: number) => void, open = false): Recording {
+    if (!this.stream) return { stop: () => {}, cancel: () => {}, talking: () => false, done: Promise.resolve(null) };
+    // `open` listens in the background of the workout: no beeps, the train keeps its sound, and a silent clip is dropped.
+    void this.ctx?.resume(); if (!open) { sfx.mic(true); listening(true); } // the train goes quiet so it is never mistaken for the player
     const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(this.stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 64000 });
     const chunks: Blob[] = []; rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    const vad = new Vad(), t0 = performance.now(); let last = t0, cancelled = false, manual = false;
+    const vad = new Vad(open ? VAD_OPEN : undefined), t0 = performance.now(); let last = t0, cancelled = false, manual = false;
     const end = () => { clearInterval(timer); if (rec.state !== "inactive") rec.stop(); };
-    const done = new Promise<Blob | null>((res) => { rec.onstop = () => { clearInterval(timer); onLevel(0); listening(false); if (!cancelled) sfx.mic(false); res(!cancelled && (vad.worthSending || manual) ? new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }) : null); }; });
+    const done = new Promise<Blob | null>((res) => { rec.onstop = () => { clearInterval(timer); onLevel(0); if (open) { if (!isSpeaking()) duck(false); } else { listening(false); if (!cancelled) sfx.mic(false); } res(!cancelled && (open ? vad.began : vad.worthSending || manual) ? new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }) : null); }; });
     const timer = setInterval(() => {
       const now = performance.now(), l = this.level(); onLevel(Math.min(1, l * 9));
-      if (now - t0 < 250) { last = now; return; } // our own "mic on" sound
-      const heard = vad.push(l, now - last); last = now;
+      if (!open && now - t0 < 250) { last = now; return; } // our own "mic on" sound
+      const was = vad.began, heard = vad.push(l, now - last); last = now;
+      if (open && !was && vad.began) duck(true); // hear the player better
       if (heard === "done" || heard === "silent") end();
     }, 40);
     rec.start(200);
-    return { stop: () => { manual = true; end(); }, cancel: () => { cancelled = true; end(); }, done };
+    return { stop: () => { manual = true; end(); }, cancel: () => { cancelled = true; end(); }, talking: () => vad.began && rec.state !== "inactive", done };
   }
   close() { this.stream?.getTracks().forEach((t) => t.stop()); void this.ctx?.close(); this.stream = null; this.ctx = null; }
 }

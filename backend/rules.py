@@ -51,10 +51,58 @@ def is_claim(text: str) -> bool:
     return bool(text) and not _no_claim.search(text)
 
 
+_scripts = [
+    ("bn-IN", "\u0980-\u09ff"), ("pa-IN", "\u0a00-\u0a7f"), ("gu-IN", "\u0a80-\u0aff"), ("od-IN", "\u0b00-\u0b7f"),
+    ("ta-IN", "\u0b80-\u0bff"), ("te-IN", "\u0c00-\u0c7f"), ("kn-IN", "\u0c80-\u0cff"), ("ml-IN", "\u0d00-\u0d7f"),
+]
+
+
+def spoken_language(text: str, chosen: str, detected: str = "", sure: float = 0.0) -> str:
+    """Which language to answer in. The script settles most of it; Hindi and Marathi share one, so the detector helps there."""
+    letters = len(re.findall(r"[^\W\d_]", text)) or 1
+    for lang, chars in _scripts:
+        if len(re.findall(f"[{chars}]", text)) / letters > 0.4:
+            return lang
+    if re.search(r"[\u0900-\u097f]", text):
+        if detected == "mr-IN" and sure >= 0.6:
+            return "mr-IN"
+        return chosen if chosen in ("hinglish", "hi-IN") or (chosen == "mr-IN" and detected != "hi-IN") else "hi-IN"
+    if detected == "en-IN" and sure >= 0.8 and len(text.split()) >= 4:
+        return "en-IN"
+    return chosen
+
+
+MOVES = {"march": (10, 60), "reach": (4, 20), "squat": (4, 20), "lunge": (4, 24), "punch": (6, 40)}
+POSES = ("handles", "door", "pakad", "patli", "namaste")
+
+
+def video_id(url: str) -> str:
+    """Only the id is taken out of the link, so our server never opens an address a stranger typed."""
+    m = re.search(r"(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})(?![\w-])", url)
+    return m.group(1) if m else ""
+
+
+def clean_plan(items: object) -> list[dict]:
+    """The model proposes a workout. Only moves the camera can count, in sensible amounts, get through."""
+    out = []
+    for i in items if isinstance(items, list) else []:
+        move = i.get("use") if isinstance(i, dict) else None
+        if move not in MOVES and move not in POSES:
+            continue
+        low, high = MOVES.get(move, (1, 1))
+        try:
+            reps = int(i.get("reps") or 10)
+        except (TypeError, ValueError):
+            reps = 10
+        out.append({"asked": clean_line(i.get("asked"), 40), "use": move, "reps": max(low, min(high, reps))})
+    return out[:8]
+
+
 _commands = [
     ("stop", r"\bbas\b|बस\b|band kar|बंद कर|\bstop\b|\bquit\b|\bend\b"),
     ("easier", r"easy|easier|aasa+n|आसान|ईज़ी|इज़ी|\bkam\b|कम कर|slow(er| down)|too hard|dheere|धीरे|less|fewer"),
     ("harder", r"harder|hard kar|mushkil|मुश्किल|aur tez|और तेज़|और तेज|aur (do|zyada)|और (दो|ज़्यादा)|\bmore\b"),
+    ("water", r"pa+ni|पानी|\bwater\b"),
     ("chai", r"cha+i|चाय|\btea\b|\bbreak\b"),
     ("express", r"express|एक्सप्रेस|fast|फ़ास्ट|फास्ट|\btez\b|तेज़|तेज"),
     ("pause", r"\bruk|रुक|रुको|pause|wait|hold on"),

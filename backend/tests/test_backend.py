@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import main  # noqa: E402
 import sarvam  # noqa: E402
-from rules import RateLimiter, command_from, is_claim, is_contradiction, pain_level, said_it, verdict_from  # noqa: E402
+from rules import RateLimiter, clean_plan, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id  # noqa: E402
 
 
 @pytest.fixture
@@ -76,8 +76,10 @@ def test_argue_and_question_flow(client, monkeypatch):
         return {"pain": {"noul": .01}, "verdict": {"choice": "convinced", "probabilities": {"convinced": .9}},
                 "match": {"choice": "contradiction", "probabilities": {"contradiction": .93}}}
 
-    async def write(system, payload, name, properties):
+    async def write(system, payload, name, properties, **_):
         seen["payload"] = payload
+        if name == "comebacks":
+            return {"lines": [{"text": "Theek hai, baitho.", "speech": "ठीक है, बैठो।"}]}
         return {"text": "Theek hai, baitho.", "speech": "ठीक है, बैठो।", "topic": "boarding_station", "claim": "Dadar"}
 
     async def speak(text, who, lang):
@@ -102,6 +104,12 @@ def test_broken_json_is_asked_for_once_more(monkeypatch):
     with pytest.raises(sarvam.SarvamError):
         asyncio.run(sarvam.write_json("", {}, "x", {"text": {}}))
     assert replies == []
+
+
+def test_a_cut_off_reply_is_kept_when_its_line_is_whole():
+    assert sarvam._json('{"text": "Baitho", "speech": "बैठो"\n  \n  ') == {"text": "Baitho", "speech": "बैठो"}
+    with pytest.raises(ValueError):
+        sarvam._json('{"text": "Bai')
 
 
 def test_no_key_is_a_clean_error(client):
@@ -129,8 +137,8 @@ def test_pain_in_another_language_is_caught_through_english(client, monkeypatch)
         raise AssertionError("no AI judge may run after a pain report")
     monkeypatch.setattr(sarvam, "translate", english)
     monkeypatch.setattr(sarvam, "decide", boom)
-    for path in ("/api/argue", "/api/question", "/api/announce", "/api/command", "/api/shout"):
-        r = client.post(path, data={"text": "எனக்கு நெஞ்சு வலிக்குது", "lang": "ta-IN", "line": "shout_home"}).json()
+    for path in ("/api/argue", "/api/question", "/api/talk", "/api/perform", "/api/plan", "/api/command", "/api/shout"):
+        r = client.post(path, data={"text": "எனக்கு நெஞ்சு வலிக்குது", "lang": "ta-IN", "line": "shout_home", "act": "excuse"}).json()
         assert r["pain"] == "urgent", path
 
 
@@ -166,3 +174,75 @@ def test_unknown_language_and_player_lines(client):
     assert client.get("/api/line/tc_ok?lang=../..").status_code == 404
     assert client.get("/api/line/shout_home").status_code == 404
     assert client.post("/api/ticket", files={"photo": ("a.pdf", b"x", "application/pdf")}).status_code == 415
+
+
+@pytest.mark.parametrize("text,chosen,found,sure,answer", [
+    ("আন্টি, আমার কতটা progress হয়েছে?", "hinglish", "bn-IN", .9, "bn-IN"), ("আন্টি, আমার কতটা progress হয়েছে?", "ta-IN", "", 0, "bn-IN"),
+    ("இன்னும் எத்தனை ஸ்டேஷன்", "hinglish", "", 0, "ta-IN"), ("एक चाय दो", "hinglish", "hi-IN", .9, "hinglish"), ("मला चहा हवा", "hinglish", "mr-IN", .9, "mr-IN"),
+    ("मला चहा हवा", "mr-IN", "", 0, "mr-IN"), ("एक चाय दो", "ta-IN", "hi-IN", .9, "hi-IN"), ("how much money do I have", "hinglish", "en-IN", .95, "en-IN"), ("chai do", "hinglish", "en-IN", .95, "hinglish"),
+])
+def test_answers_in_the_language_that_was_spoken(text, chosen, found, sure, answer):
+    assert spoken_language(text, chosen, found, sure) == answer
+
+
+def fake(monkeypatch, out, pain=.01):
+    seen = {}
+
+    async def decide(state, questions):
+        return {"pain": {"noul": pain}, "best": {"choice": "line_1"}, "verdict": {"choice": "convinced", "probabilities": {"convinced": .9}}}
+
+    async def write(system, payload, name, properties, **_):
+        seen.update(payload=payload, system=system)
+        return out
+
+    async def speak(text, who, lang):
+        seen.update(voice=(who, lang), spoken=text)
+        return b"mp3"
+    for name, f in (("decide", decide), ("write_json", write), ("speak", speak)):
+        monkeypatch.setattr(sarvam, name, f)
+    return seen
+
+
+def test_talk_answers_with_ride_facts_and_does_the_order(client, monkeypatch):
+    seen = fake(monkeypatch, {"action": "chai", "text": "Lo chai", "speech": "लो चाय"})
+    r = client.post("/api/talk", data={"text": "ek chai do", "ride": json.dumps({"money": 90, "note": "x" * 500})}).json()
+    assert r["action"] == "chai" and r["reply"]["text"] == "Lo chai" and seen["payload"]["ride"]["money"] == 90 and len(seen["payload"]["ride"]["note"]) == 60
+
+
+def test_talk_drops_the_joke_when_prism_hears_pain(client, monkeypatch):
+    fake(monkeypatch, {"action": "none", "text": "haha", "speech": "haha"}, pain=.9)
+    r = client.post("/api/talk", data={"text": "kuch theek nahi lag raha"}).json()
+    assert r["pain"] == "possible" and "reply" not in r
+
+
+def test_overheard_chat_is_ignored_but_a_button_press_is_answered(client, monkeypatch):
+    fake(monkeypatch, {"action": "ignore", "text": "Haan?", "speech": "हाँ?"})
+    assert "reply" not in client.post("/api/talk", data={"text": "mummy baad mein", "overheard": "true"}).json()
+    assert client.post("/api/talk", data={"text": "mummy baad mein"}).json()["action"] == "none"
+
+
+def test_prism_picks_the_comeback(client, monkeypatch):
+    seen = fake(monkeypatch, {"lines": [{"text": "a", "speech": "a"}, {"text": "b", "speech": "bee"}, {"text": "c", "speech": "c"}]})
+    assert client.post("/api/argue", data={"text": "Subah se khada hoon"}).json()["reply"]["text"] == "b" and seen["spoken"] == "bee"
+    assert client.post("/api/roast", data={"moment": "end"}).json()["reply"]["text"] == "b"
+
+
+def test_only_a_video_id_leaves_a_link():
+    assert video_id("https://www.youtube.com/watch?list=1&v=gC_L9qAHVJ8&t=3") == video_id("https://youtu.be/gC_L9qAHVJ8?si=x") == video_id("youtube.com/shorts/gC_L9qAHVJ8") == "gC_L9qAHVJ8"
+    assert video_id("https://evil.com/?u=http://169.254.169.254/") == video_id("https://youtu.be/short") == ""
+
+
+def test_plan_keeps_only_countable_moves_in_safe_amounts():
+    got = clean_plan([{"asked": "squats", "use": "squat", "reps": 500}, {"asked": "swim", "use": "swim", "reps": 9}, "x", {"asked": "tree", "use": "patli", "reps": "?"}, {"use": "march", "reps": 1}])
+    assert [(i["use"], i["reps"]) for i in got] == [("squat", 20), ("patli", 1), ("march", 10)] and clean_plan("nope") == []
+
+
+def test_plan_route(client, monkeypatch):
+    fake(monkeypatch, {"name": "Mix", "items": [{"asked": "boxing", "use": "punch", "reps": 20}], "text": "Chalo", "speech": "चलो"})
+
+    async def title(_):
+        return "Boxing for beginners"
+    monkeypatch.setattr(sarvam, "video_title", title)
+    assert client.post("/api/plan", data={"url": "https://youtu.be/gC_L9qAHVJ8"}).json()["items"] == [{"asked": "boxing", "use": "punch", "reps": 20}]
+    assert client.post("/api/plan", data={"url": "https://evil.com/x"}).status_code == 422
+    assert client.post("/api/plan", data={"text": "my knee hurts"}).json()["pain"] == "possible"

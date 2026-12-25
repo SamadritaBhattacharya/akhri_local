@@ -1,5 +1,7 @@
 import { lang } from "@/core/i18n";
+import type { PlanItem } from "@/core/engine";
 import type { LineId } from "@/core/lines";
+import type { Facts } from "./facts";
 
 export type Reply = { text: string; audio: string | null };
 export type Pain = "none" | "possible" | "urgent";
@@ -8,9 +10,13 @@ export type Claim = { topic: string; claim: string };
 export type QuestionResult = { heard: string; pain: Pain; result?: "consistent" | "contradiction" | "unclear"; claim?: Claim | null; reply?: Reply };
 export type Said = Blob | string;
 export type ShoutResult = { heard: string; pain: Pain; score: number; ok: boolean };
-export type AnnounceResult = { heard: string; pain: Pain; grade?: "great" | "okay" | "weak"; reply?: Reply };
-export type Action = "chai" | "express" | "easier" | "harder" | "pause" | "stop" | "none";
+export type ActResult = { heard: string; pain: Pain; grade?: "great" | "okay" | "weak"; reply?: Reply };
+export type Act = "announce" | "hawker" | "flatter" | "excuse" | "dialogue";
+export type Action = "chai" | "water" | "express" | "easier" | "harder" | "pause" | "stop" | "ignore" | "none";
 export type CommandResult = { heard: string; pain: Pain; action: Action };
+export type TalkResult = CommandResult & { reply?: Reply };
+export type PlanResult = { heard: string; pain: Pain; video?: string; name?: string; items: PlanItem[]; line?: string };
+export type Turn = { who: string; said: string };
 export type Ticket = { from: string; to: string };
 
 async function send<T>(path: string, said: Said, fields: Record<string, string>): Promise<T> {
@@ -21,10 +27,14 @@ async function send<T>(path: string, said: Said, fields: Record<string, string>)
   if (!r.ok) throw new Error(`${path} ${r.status}`);
   return r.json() as Promise<T>;
 }
-export const argue = (said: Said, history: { who: string; said: string }[], gentle: boolean) => send<ArgueResult>("/api/argue", said, { history: JSON.stringify(history), gentle: String(gentle) });
+export const argue = (said: Said, history: { who: string; said: string }[], gentle: boolean, squat: boolean) => send<ArgueResult>("/api/argue", said, { history: JSON.stringify(history), gentle: String(gentle), squat: String(squat) });
 export const question = (said: Said, claims: Claim[], asked: string, last: boolean) => send<QuestionResult>("/api/question", said, { claims: JSON.stringify(claims), asked, last: String(last) });
 export const shout = (said: Said, line: LineId) => send<ShoutResult>("/api/shout", said, { line });
-export const announce = (said: Said, station: string) => send<AnnounceResult>("/api/announce", said, { station });
+export const perform = (said: Said, act: Act, station: string, gentle: boolean) => send<ActResult>("/api/perform", said, { act, station, gentle: String(gentle) });
+/** Anything, in any language. `overheard` means nobody pressed a button, so it may not be meant for us. */
+export const talk = (said: Said, ride: Facts, history: Turn[], overheard: boolean, gentle: boolean) => send<TalkResult>("/api/talk", said, { ride: JSON.stringify(ride), history: JSON.stringify(history), overheard: String(overheard), gentle: String(gentle) });
+export const roast = (moment: "station" | "end", ride: Facts, history: Turn[], gentle: boolean) => send<{ reply: Reply }>("/api/roast", "", { moment, ride: JSON.stringify(ride), history: JSON.stringify(history), gentle: String(gentle) });
+export const makePlan = (said: Said, url: string) => send<PlanResult>("/api/plan", said, { url });
 export const command = (said: Said) => send<CommandResult>("/api/command", said, {});
 export const english = (text: string) => send<{ text: string }>("/api/english", text, {});
 

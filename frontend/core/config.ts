@@ -42,6 +42,7 @@ export const RIDE = {
   pushDecay: 0.09, // per second
   express: { price: 60, seconds: 15, speed: 1.4 },
   chai: { price: 40, seconds: 20 },
+  water: { price: 0, seconds: 10 }, // free, once between two stations
   brokeSeconds: 15,
   escapeWallet: 10,
   stationSeconds: 12,
@@ -57,7 +58,23 @@ export const RIDE = {
   rush: { everyS: 26, limitS: 8, pay: 35, fine: 10 },
   argueBonus: 50,
   shoutPay: 15,
-  announcePay: { great: 30, okay: 15, weak: 5 },
+  actPay: { great: 30, okay: 15, weak: 5 },
   extraRepCap: 5,
+  // The ticket checker comes when most of the last reps were bad, or the player keeps stopping.
+  inspect: { window: 8, bad: 6, need: 5, limitS: 30, fine: 15, pay: 20, coolS: 75 },
   outOfFrameMs: 1200,
 };
+
+/** Points are for showing off. They never cost money and never go down. */
+export const POINTS = { rep: 10, argument: 50, pose: 20, voice: 20, inspection: 30, challenge: 100 };
+export const RANKS = [
+  { at: 0, label: "Platform pe" }, { at: 800, label: "Window seat" }, { at: 2500, label: "Season pass holder" }, { at: 6000, label: "Dabba captain" }, { at: 12000, label: "Local legend" }, { at: 25000, label: "Station master" },
+] as const;
+/** One small dare a day, the same for everybody. */
+export const CHALLENGES = [
+  { id: "reps", need: 80, label: "Do 80 clean reps in one ride" },
+  { id: "argue", need: 2, label: "Win both arguments in one ride" },
+  { id: "combo", need: 15, label: "Get 15 clean reps in a row" },
+  { id: "voice", need: 5, label: "Win 5 voice tasks in one ride" },
+  { id: "poses", need: 8, label: "Fill 8 outlines in one ride" },
+] as const;
