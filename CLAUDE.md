@@ -154,7 +154,8 @@ At most two exchanges per argument, so it never becomes a long wait.
 - Aunty: sharp, funny, secretly proud of you. Ticket checker: calm, suspicious, remembers everything. Conductor: loud and rushed. Commentator: calls reps like a cricket match.
 - One voice at a time. Aunty has priority and the commentator fills gaps. Never queue more than one line.
 - Roast effort only. Never mention body, weight, looks, religion, caste, region or gender stereotypes. Put this in every character prompt.
-- Gentle Aunty setting: encouragement only.
+- Posture: when the player gets a pose or rep wrong, Aunty says one line with a tease and the exact fix, then praises them when they correct it (`frontend/core/posture.ts`, lines `fix_*`). Wait 1.5 s before speaking, never repeat the same complaint within 14 s, and never take money for it.
+- Gentle Aunty setting: encouragement only. Every `fix_*` line needs a gentle version ending in `_g`.
 - Write directly in the chosen language. Do not translate from English.
 
 ## Languages

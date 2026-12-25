@@ -4,6 +4,7 @@ import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./con
 import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
 import { Fitter } from "./fit";
 import { count, newCounter } from "./moves";
+import { FIX_LINES, Posture } from "./posture";
 import { PROGRESS, afterRide } from "./save";
 import { moveSpec, sampleBody } from "./sample";
 
@@ -194,4 +195,31 @@ describe("fitting the outline to the player", () => {
       expect(Math.abs(f.stand!.hipY - S.hipY)).toBeLessThan(0.005);
     }
   });
+});
+
+describe("Aunty corrects the posture", () => {
+  const holding = (pose: PoseId) => { const g = newGame("normal"); g.phase = "ride"; g.task = { kind: "pose", pose, heldMs: 0, needMs: 2000, leftMs: 12000, rush: false }; return g; };
+  const see = (g: Game, p: Posture, b: (t: number) => Body, ms: number, gentle = false) => { const said: string[] = []; for (let t = 0; t < ms; t += 33) { const body = b(t); g.ok = g.task.kind === "pose" ? matchPose(body, SPECS[g.task.pose], S).ok : {}; const l = p.watch(g, body, S, 33, true, gentle); if (l) said.push(l); } return said; };
+  it.each([["handles", "stand", "up"], ["door", "stand", "side"], ["namaste", "stand", "low"], ["handles", "namaste", "tall"]] as const)("%s done as %s gets the right advice once", (pose, doing, fault) => {
+    expect(see(holding(pose), new Posture(), () => at(SPECS[doing]), 6000)).toEqual([`fix_${fault}_1`]);
+  });
+  it("leaves a good pose and a player on the way into it alone", () => {
+    expect(see(holding("door"), new Posture(), (t) => at(t < 1000 ? SPECS.stand : SPECS.door), 6000)).toEqual([]);
+  });
+  it("tells shaky arms to stay still, and admits it when the player fixes it", () => {
+    const wobble = (t: number) => at(t < 3000 && Math.floor(t / 400) % 2 ? SPECS.stand : SPECS.door);
+    expect(see(holding("door"), new Posture(), wobble, 6000)).toEqual(["fix_still_1", "fix_done"]);
+  });
+  it("explains bad reps, is kind in gentle mode, and does not nag", () => {
+    const g = newGame("normal"), p = new Posture(); g.phase = "ride"; g.task = { kind: "reps", move: "squat", target: 10, done: 0 };
+    p.badRep("squat"); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual(["fix_low_1"]);
+    p.badRep("squat"); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual([]);
+    p.goodRep(); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual(["fix_done"]);
+    const q = new Posture(); q.badRep("squat"); expect(see(g, q, () => at(SPECS.stand), 1000, true)).toEqual(["fix_low_g"]);
+  });
+  it.each(Object.keys(PERIODS) as MoveId[])("says nothing about a clean %s", (move) => {
+    const g = newGame("normal"); g.phase = "ride"; g.task = { kind: "reps", move, target: 10, done: 0 };
+    expect(see(g, new Posture(), (t) => at(moveSpec(move, t)), 12000)).toEqual([]);
+  });
+  it("has a line for everything she can say", () => { expect(FIX_LINES).toHaveLength(34); });
 });

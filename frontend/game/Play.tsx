@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SPECS, buildShape, mix, visible, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
 import { Fitter } from "@/core/fit";
+import { FIX_LINES, Posture } from "@/core/posture";
 import { RIDE, STATIONS } from "@/core/config";
 import { LEGS, buy, newGame, resolveStory, skipPhase, speedOf, step, type Game, type GameEvent, type Item } from "@/core/engine";
 import { LINES, type LineId, type Who } from "@/core/lines";
@@ -43,7 +44,7 @@ export default function Play() {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null), mic = useRef<Mic | null>(null), beat = useRef<Beat | null>(null);
-  const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter());
+  const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter()), posture = useRef(new Posture());
   const hold = useRef({ paused: false, thinking: false, pain: false });
   const run = useRef(0); // changes when a ride ends, so late replies are dropped
   const pick = useRef<((t: string | null) => void) | null>(null), rec = useRef<ReturnType<Mic["record"]> | null>(null);
@@ -183,7 +184,7 @@ export default function Play() {
     const g = game.current; if (!g) return;
     const float = (text: string, good: boolean) => { const id = ++payId.current; setPays((p) => [...p.slice(-4), { id, text, good }]); setTimeout(() => setPays((p) => p.filter((x) => x.id !== id)), 900); };
     for (const e of events) switch (e.type) {
-      case "rep": if (e.good) { sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); } else { sfx.bad(); float("Half", false); void say("aunty_half"); } break;
+      case "rep": if (e.good) { posture.current.goodRep(); sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); } else { sfx.bad(); float("Half", false); if (g.task.kind === "reps") posture.current.badRep(g.task.move); } break;
       case "task_done": sfx.win(); break;
       case "pose_ok": sfx.win(); float(`+₹${e.rush ? RIDE.rush.pay : RIDE.posePay}`, true); live.mood = 0.7; void say("aunty_pose_ok"); break;
       case "pose_missed": sfx.bad(); if (e.rush) float(`-₹${RIDE.rush.fine}`, false); void say("aunty_pose_bad"); break;
@@ -220,7 +221,7 @@ export default function Play() {
       }
       if (id !== run.current) return;
       const g = newGame(prefs.level, prefs.sore, isSample ? 0 : progress.adjust);
-      if (isSample) { g.leg = Math.min(LEGS - 1, Math.max(0, Number(new URLSearchParams(location.search).get("leg")) || 0)); skipPhase(g); stand.current = SAMPLE_STAND; } else { stand.current = null; fit.current = new Fitter(); }
+      if (isSample) { g.leg = Math.min(LEGS - 1, Math.max(0, Number(new URLSearchParams(location.search).get("leg")) || 0)); skipPhase(g); stand.current = SAMPLE_STAND; } else { stand.current = null; fit.current = new Fitter(); posture.current = new Posture(); preload(FIX_LINES.filter((k) => prefs.gentle ? k.endsWith("_g") : !k.endsWith("_g"))); }
       game.current = g; live.broke = false; live.mood = 0; live.speed = 0;
       setGuest("coach"); setHud(snap(g)); setScreen(isSample ? "ride" : "calibrate");
     } catch (e) {
@@ -263,6 +264,8 @@ export default function Play() {
       if (!sample) stand.current = fit.current.stand;
       if (!frozen) {
         const ev = step(g, dt, body, stand.current); if (ev.length) handle(ev);
+        const fix = posture.current.watch(g, body, stand.current, dt, !isSpeaking() && now - lastTalk.current > 1500, prefs.gentle);
+        if (fix) { live.mood = fix === "fix_done" ? 0.8 : -0.6; void say(fix, true); }
         if (sample && g.phase === "ride" && g.leg !== shoppedLeg && g.wallet >= 100) { shoppedLeg = g.leg; purchase(g.leg === 2 ? "chai" : "express"); } // so the sample shows the shop too
         if (g.phase === "station" && body && !sample) { // hands-free shop: one hand up for 1.2 s
           const l = body.lWri.y < body.nose.y, r = body.rWri.y < body.nose.y, want: Item | null = l && !r ? "chai" : r && !l ? "express" : null;
@@ -290,7 +293,7 @@ export default function Play() {
     const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key === "1") purchase("chai"); if (e.key === "2") purchase("express"); if (e.key === "p" || e.key === "Escape") pause(true); };
     document.addEventListener("visibilitychange", hide); addEventListener("keydown", key);
     return () => { cancelAnimationFrame(raf); b.stop(); document.removeEventListener("visibilitychange", hide); removeEventListener("keydown", key); };
-  }, [screen, sample, handle, pause, purchase, say]);
+  }, [screen, sample, handle, pause, purchase, say, prefs.gentle]);
 
   // The landing page's sample link opens the sample ride straight away.
   const auto = useRef(false);

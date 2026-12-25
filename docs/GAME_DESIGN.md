@@ -82,6 +82,14 @@ A pose is described once, as a few angles, in `SPECS` in [body.ts](../frontend/c
 
 They roast effort only. Body, weight, looks, religion, caste, region and gender are never joke material. "Gentle Aunty" only encourages.
 
+### Aunty corrects your posture
+
+She spots eleven mistakes, teases you once and says how to fix it. For example: "Haath upar, beta! Khana nahi khaya kya aaj?" If you correct it, she admits it.
+
+- She notices arms too low, not wide enough, outside the outline or shaking; hips too high or too low; leaning; knees falling inwards; low marching knees; short lunges; half punches.
+- A mistake must last 1.5 seconds, so she leaves you alone while you move into a pose. She does not repeat the same complaint within 14 seconds.
+- It is advice only and never costs money. Gentle Aunty has kind versions.
+
 ### Seat Fight
 
 You hold a squat and argue. Saaras hears you, Prism judges the excuse, Sarvam 105B writes the reply and Bulbul speaks it. The Trust Meter shows Prism's probabilities. There are at most two exchanges, and losing adds squats.
