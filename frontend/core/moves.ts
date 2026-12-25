@@ -34,12 +34,12 @@ export function count(move: MoveId, c: Counter, b: Body, s: Stand, level: Level)
     }
     case "march": {
       if (!visible(b, ["lHip", "rHip", "lKne", "rKne"])) return null;
-      // Knee height above its standing place: 0 at rest, 1 at hip height.
-      const lift = (k: "lKne" | "rKne") => (s.hipY + s.leg * 0.5 - b[k].y) / (s.leg * 0.5);
+      // Knee height above its standing place: 0 at rest, 1 at the hip joint. On camera, a thigh held level reads about 0.65.
+      const lift = (k: "lKne" | "rKne") => (s.kneeY - b[k].y) / Math.max(0.05, s.kneeY - s.hipY);
       const l = lift("lKne"), r = lift("rKne");
       if (c.phase === "ready") { if (Math.max(l, r) > 0.28) { c.phase = "out"; c.side = l > r ? "l" : "r"; c.peak = Math.max(l, r); } return null; }
       const now = c.side === "l" ? l : r;
-      return cycle(c, now, 0.28, 0.18, level === "easy" ? 0.35 : 0.55);
+      return cycle(c, now, 0.28, 0.18, level === "easy" ? 0.32 : 0.45);
     }
     case "reach": {
       if (!visible(b, ["lSho", "rSho"]) || b.lWri.v < 0.3 || b.rWri.v < 0.3) return null;

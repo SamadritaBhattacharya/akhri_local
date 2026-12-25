@@ -1,12 +1,16 @@
-// MediaPipe pose tracking. Everything runs in this browser: the video never leaves the device.
-import type { PoseLandmarker, PoseLandmarkerResult } from "@mediapipe/tasks-vision";
-import { smooth, toBody, visible, type Body } from "@/core/body";
+// The camera and its tracker. Everything runs in this browser: the video never leaves the device.
+import { smooth, type Body } from "@/core/body";
+import type { FromWorker, ToWorker } from "./pose.worker";
+
+export class TrackerError extends Error {}
 
 export class PoseTracker {
-  readonly video = document.createElement("video");
-  readonly mask = document.createElement("canvas");
-  hasMask = false; body: Body | null = null; aspect = 4 / 3;
-  private lm: PoseLandmarker | null = null; private stream: MediaStream | null = null; private last = -1; private img: ImageData | null = null; private closed = false;
+  /** The newest tracked frame and the player's mask for exactly that frame. */
+  frame: ImageBitmap | null = null; mask: ImageBitmap | null = null; body: Body | null = null; aspect = 4 / 3;
+  /** Once measured, stay with this player even if somebody walks past. */
+  locked = false;
+  private video = document.createElement("video"); private worker: Worker | null = null; private stream: MediaStream | null = null;
+  private last = -1; private at = 0; private busy = false; private closed = false;
 
   async open(onStep: (s: string) => void) {
     onStep("Asking for the camera");
@@ -16,31 +20,28 @@ export class PoseTracker {
     await this.video.play();
     this.aspect = this.video.videoWidth / this.video.videoHeight;
     onStep("Loading the pose tracker");
-    const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
-    const files = await FilesetResolver.forVisionTasks("/mediapipe");
-    const make = (delegate: "GPU" | "CPU") => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: "/models/pose_landmarker_lite.task", delegate }, runningMode: "VIDEO", numPoses: 1, outputSegmentationMasks: true, minPoseDetectionConfidence: 0.55, minTrackingConfidence: 0.55 });
-    this.lm = await make("GPU").catch(() => make("CPU"));
+    const w = (this.worker = new Worker(new URL("./pose.worker.ts", import.meta.url)));
+    await new Promise<void>((ok, no) => {
+      w.onerror = (e) => no(new TrackerError(e.message));
+      w.onmessage = ({ data }: MessageEvent<FromWorker>) => { if (data.type === "ready") ok(); else if (data.type === "failed") no(new TrackerError(data.why)); else this.take(data); };
+      this.send({ type: "open", origin: location.origin });
+    });
     if (this.closed) this.close();
   }
+  private send(m: ToWorker, t: Transferable[] = []) { this.worker?.postMessage(m, t); }
+  private take(r: Extract<FromWorker, { type: "result" }>) {
+    this.busy = false; this.frame?.close(); this.mask?.close();
+    this.frame = r.frame; this.mask = r.mask; this.aspect = r.frame.width / r.frame.height;
+    const now = performance.now(), dt = Math.min(200, now - this.at); this.at = now;
+    this.body = r.body && smooth(this.body, r.body, 1 - 0.45 ** (dt / 33)); // same feel on fast and slow devices
+  }
 
-  /** Read the newest frame. Returns the smoothed body, or null when nobody is there. */
+  /** Hand over the newest camera frame if the worker is free, and return the latest smoothed body. */
   read(now: number): Body | null {
-    if (!this.lm || this.video.readyState < 2 || this.video.currentTime === this.last) return this.body;
-    this.last = this.video.currentTime; this.aspect = this.video.videoWidth / this.video.videoHeight;
-    this.lm.detectForVideo(this.video, now, (r: PoseLandmarkerResult) => {
-      const p = r.landmarks[0];
-      if (!p) { this.body = null; this.hasMask = false; return; }
-      const next = toBody(p, this.aspect);
-      this.body = visible(next, ["lSho", "rSho", "lHip", "rHip"]) ? smooth(this.body, next) : null;
-      const m = r.segmentationMasks?.[0];
-      if (!m) return;
-      const a = m.getAsFloat32Array(), w = m.width, h = m.height, c = this.mask.getContext("2d")!;
-      if (!this.img || this.img.width !== w || this.img.height !== h) { this.mask.width = w; this.mask.height = h; this.img = c.createImageData(w, h); }
-      const d = this.img.data;
-      for (let i = 0; i < a.length; i++) d[i * 4 + 3] = a[i] < 0.35 ? 0 : a[i] > 0.75 ? 255 : (a[i] - 0.35) * 637;
-      c.putImageData(this.img, 0, 0); this.hasMask = true;
-    });
+    if (!this.worker || this.busy || this.video.readyState < 2 || this.video.currentTime === this.last) return this.body;
+    this.last = this.video.currentTime; this.busy = true;
+    createImageBitmap(this.video).then((frame) => { if (this.closed) frame.close(); else this.send({ type: "frame", frame, now, locked: this.locked }, [frame]); }, () => { this.busy = false; });
     return this.body;
   }
-  close() { this.closed = true; this.stream?.getTracks().forEach((t) => t.stop()); this.lm?.close(); this.lm = null; }
+  close() { this.closed = true; this.stream?.getTracks().forEach((t) => t.stop()); this.worker?.terminate(); this.worker = null; this.frame?.close(); this.mask?.close(); this.frame = this.mask = null; }
 }

@@ -19,7 +19,7 @@ export const LOOKS: Record<"hero" | "aunty" | "tc" | "conductor", Look> = {
 };
 
 // Metres, y down like the camera picture, then flipped when drawn.
-export const RIG: Stand = { cx: 0, footY: 0, hipY: -0.84, shoY: -1.33, noseY: -1.62, hipW: 0.2, shoW: 0.4, leg: 0.78, torso: 0.49, arm: 0.53 };
+export const RIG: Stand = { cx: 0, footY: 0, kneeY: -0.45, hipY: -0.84, shoY: -1.33, noseY: -1.62, hipW: 0.2, shoW: 0.4, leg: 0.78, torso: 0.49, arm: 0.53 };
 
 const UP = new THREE.Vector3(0, 1, 0);
 const cap = new THREE.CapsuleGeometry(1, 1, 8, 18);
@@ -82,6 +82,7 @@ export function Person({ look, spec, who, seated = false, mood, shadow = true, s
     for (const [side, k] of [[-1, "l"], [1, "r"]] as const) {
       const p = (j: "Hip" | "Ank" | "Sho" | "Elb" | "Wri") => shape[`${k}${j}`];
       v.hip.set(p("Hip").x, -p("Hip").y + sit, 0); v.ank.set(p("Ank").x, -p("Ank").y + 0.07, 0);
+      v.ank.z = 0.38 * ((side < 0 ? s.liftL : s.liftR) ?? 0); // foot under the knee, so a marching thigh comes up level
       if (seated) { v.ank.z = 0.36; v.ank.x = side * 0.13; }
       pole.set(side * (0.25 + (s.feet ? s.feet[0] : 0) * 1.6), seated ? 1.4 : 0, 1);
       bend(v.hip, v.ank, 0.4, 0.4, pole, v.kne);

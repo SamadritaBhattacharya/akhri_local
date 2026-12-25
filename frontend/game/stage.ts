@@ -22,14 +22,14 @@ export class Stage {
 
   player(t: PoseTracker, cutout: boolean) {
     const c = this.el.getContext("2d")!, { k, x } = this.map(t.aspect), w = Math.round(t.aspect * k);
-    if (t.video.readyState < 2) return;
-    if (!cutout || !t.hasMask) {
-      c.save(); c.globalAlpha = 0.92; c.translate(x + w, 0); c.scale(-1, 1); c.drawImage(t.video, 0, 0, w, k); c.restore(); return;
+    if (!t.frame) return;
+    if (!cutout || !t.mask) {
+      c.save(); c.globalAlpha = 0.92; c.translate(x + w, 0); c.scale(-1, 1); c.drawImage(t.frame, 0, 0, w, k); c.restore(); return;
     }
     const W = Math.round(t.aspect * 720), H = 720;
     for (const e of [this.person, this.tint]) if (e.width !== W) { e.width = W; e.height = H; }
     const p = this.person.getContext("2d")!, q = this.tint.getContext("2d")!;
-    p.save(); p.clearRect(0, 0, W, H); p.translate(W, 0); p.scale(-1, 1); p.filter = "blur(1.5px)"; p.drawImage(t.mask, 0, 0, W, H); p.filter = "none"; p.globalCompositeOperation = "source-in"; p.drawImage(t.video, 0, 0, W, H); p.restore();
+    p.save(); p.clearRect(0, 0, W, H); p.translate(W, 0); p.scale(-1, 1); p.filter = "blur(1.5px)"; p.drawImage(t.mask, 0, 0, W, H); p.filter = "none"; p.globalCompositeOperation = "source-in"; p.drawImage(t.frame, 0, 0, W, H); p.restore();
     // a paper-sticker edge so the player reads clearly against the busy train
     q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, W, H); q.drawImage(this.person, 0, 0); q.globalCompositeOperation = "source-in"; q.fillStyle = "#fbf4e6"; q.fillRect(0, 0, W, H);
     const o = k * 0.006;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, shapeToBody, smooth, standingStraight, visible, type Body, type Spec } from "./body";
+import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
 import { buy, makeTask, newGame, resolveStory, step, swap, type Game, type GameEvent } from "./engine";
 import { count, newCounter } from "./moves";
@@ -29,6 +29,9 @@ describe("rep counting", () => {
   it("10 half squats count as 0 on Normal and 10 on Easy", () => {
     expect(reps("squat", 10, "normal", 0, 0.5)).toEqual({ ok: 0, bad: 10 });
     expect(reps("squat", 10, "easy", 0, 0.5)).toEqual({ ok: 10, bad: 0 });
+  });
+  it("a lazy march with low knees does not count on Normal", () => {
+    expect(reps("march", 10, "normal", 0, 0.42).ok).toBe(0);
   });
   it("standing still with jitter counts nothing", () => {
     const c = Object.fromEntries((Object.keys(PERIODS) as MoveId[]).map((m) => [m, newCounter()]));
@@ -110,5 +113,18 @@ describe("progress", () => {
     expect(afterRide(p, done("won"), false, "2026-12-30").streak).toBe(1);
     expect(afterRide(p, done("won"), true, "2026-12-26").adjust).toBe(-2);
     expect(afterRide(p, done("lost"), false, "2026-12-26")).toMatchObject({ adjust: -2, streak: 3 });
+  });
+});
+
+describe("choosing the player", () => {
+  const me = at(SPECS.stand), hip = { x: (me.lHip.x + me.rHip.x) / 2, y: (me.lHip.y + me.rHip.y) / 2 };
+  const move = (b: Body, dx: number, legs = 1) => Object.fromEntries(Object.entries(b).map(([k, p]) => [k, { ...p, x: p.x + dx, v: /Kne|Ank/.test(k) ? legs : p.v }])) as Body;
+  it("prefers the central person whose legs show over a bystander", () => {
+    expect(pickPlayer([move(me, -0.4, 0.3), me], hip.x * 2, null)).toBe(1);
+  });
+  it("stays with the player and ignores a stranger when the player leaves", () => {
+    expect(pickPlayer([move(me, 0.6), move(me, 0.05)], hip.x * 2, hip)).toBe(1);
+    expect(pickPlayer([move(me, 0.6)], hip.x * 2, hip)).toBe(-1);
+    expect(pickPlayer([], hip.x * 2, null)).toBe(-1);
   });
 });

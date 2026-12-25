@@ -12,7 +12,7 @@ import type { Guest } from "@/three/RideScene";
 import { argue, question, type Claim, type Pain, type Said } from "./api";
 import { PainDialog, PauseDialog, Scorecard, UnwellScreen } from "./Dialogs";
 import { ArguePanel, Bubble, Hud, snap, type Snap, type Story, type Talk } from "./Hud";
-import { PoseTracker } from "./pose";
+import { PoseTracker, TrackerError } from "./pose";
 import { Setup } from "./Setup";
 import { Beat, audio, sfx } from "./sound";
 import { Stage } from "./stage";
@@ -222,9 +222,9 @@ export default function Play() {
       game.current = g; live.broke = false; live.mood = 0; live.speed = 0;
       setGuest("coach"); setHud(snap(g)); setScreen(isSample ? "ride" : "calibrate");
     } catch (e) {
-      cleanup();
+      console.warn(e); cleanup();
       const name = e instanceof DOMException ? e.name : "";
-      setError(name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's address bar, then try again." : name === "NotFoundError" ? "No camera found. Plug one in, or watch the sample ride." : "The camera could not start. Close other apps using it, then try again.");
+      setError(e instanceof TrackerError ? "The pose tracker did not load. Refresh the page, or watch the sample ride." : name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's address bar, then try again." : name === "NotFoundError" ? "No camera found. Plug one in, or watch the sample ride." : "The camera could not start. Close other apps using it, then try again.");
       setScreen("setup");
     }
   };
@@ -248,12 +248,12 @@ export default function Play() {
       if (screen === "calibrate") {
         const ok = !!body && standingStraight(body);
         if (ok) { sum.push(measure(body!)); still += dt; } else { still = 0; sum = []; }
-        const guide: Stand = { cx: aspect / 2, footY: 0.92, hipY: 0.52, shoY: 0.26, noseY: 0.15, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28 };
+        const guide: Stand = { cx: aspect / 2, footY: 0.92, kneeY: 0.72, hipY: 0.52, shoY: 0.26, noseY: 0.15, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28 };
         st.outline(buildShape(SPECS.stand, guide), aspect, { ok: ok ? { hips: true, armLu: true, armLf: true, armRu: true, armRf: true } : {}, fill: still / 1500 });
         if (now - hudAt > 150) { hudAt = now; setStatus(!body ? "Step back until your whole body fits" : ok ? "Hold still" : "Show your feet and stand tall"); }
         if (still >= 1500) {
           const avg = {} as Stand; for (const k of Object.keys(sum[0]) as (keyof Stand)[]) avg[k] = sum.reduce((a, s) => a + s[k], 0) / sum.length;
-          stand.current = avg; sfx.win(); setScreen("ride"); void say("aunty_welcome", true);
+          stand.current = avg; if (t) t.locked = true; sfx.win(); setScreen("ride"); void say("aunty_welcome", true);
         }
         return;
       }
@@ -300,7 +300,7 @@ export default function Play() {
   return (
     <main className="fixed inset-0 overflow-hidden bg-ink">
       {screen !== "loading" && <><RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" /></>}
-      {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{status}</p>{screen === "calibrate" && <button className="btn btn-paper mt-4" onClick={() => { cleanup(); setScreen("setup"); }}>Back</button>}</div>}
+      {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{status}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>Back</button>}</div>}
       {screen === "ride" && hud && <Hud s={hud} pays={pays} sample={sample} onBuy={purchase} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
       {screen === "ride" && <Bubble talk={talk} />}
       {story && <ArguePanel story={story} who={storyWho} level={micLevel} onPick={(t) => pick.current?.(t)} onDone={() => rec.current?.stop()} />}
