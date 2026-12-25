@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 import prompts
 import sarvam
@@ -34,6 +35,8 @@ _line_locks: dict[str, asyncio.Lock] = {}
 
 
 def _ip(request: Request) -> str:
+    if real := request.headers.get("cf-connecting-ip"):  # set by the network in front of Render
+        return real
     fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
     return fwd or (request.client.host if request.client else "local")
 
@@ -197,3 +200,19 @@ async def status(request: Request):
 
     first, p, l = await asyncio.gather(run("Bulbul", bulbul), run("Sarvam Prism", prism), run("Sarvam 105B", llm))
     return {"results": [await run("Saaras", saaras), l, p, first]}
+
+
+class Site(StaticFiles):
+    """The built pages: /play is play.html, and files with a hash in their name never change."""
+
+    async def get_response(self, path: str, scope):
+        page = path not in ("", ".") and "." not in Path(path).name
+        res = await super().get_response(f"{path}.html" if page else path, scope)
+        if path.replace("\\", "/").startswith("_next/static/"):
+            res.headers["cache-control"] = "public, max-age=31536000, immutable"
+        return res
+
+
+SITE = ROOT.parent / "frontend" / "out"
+if SITE.is_dir():  # only after a STATIC_SITE build; on your own computer Next.js serves the pages
+    app.mount("/", Site(directory=SITE, html=True))

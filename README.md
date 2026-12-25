@@ -89,7 +89,10 @@ The frontend tests count clean, half and lazy reps, and play whole rides at ever
 
 ## Put it online
 
-The frontend and backend are hosted separately.
+The game runs as one free Render service. The `Dockerfile` builds the pages, and the Python server hands them out next to the API.
 
-1. Host `backend/` on any Python host and set `SARVAM_API_KEY` there.
-2. Host `frontend/` on Vercel with the root folder set to `frontend`, and set `BACKEND_URL` to the backend's address.
+1. In Render, choose **New > Blueprint** and pick this repo. It reads `render.yaml`.
+2. Paste your `SARVAM_API_KEY` when Render asks.
+3. When it is live, open `/status` on your new address and press **Test all four**.
+
+**Keep it awake:** Render's free server sleeps after 15 quiet minutes and takes about a minute to wake. The timer in `.github/workflows/keep-awake.yml` visits it every 10 minutes. To switch it on, go to the GitHub repo's **Settings > Secrets and variables > Actions > Variables** and add `APP_URL` with your live address. GitHub sometimes runs timers late, so the first visitor may still wait now and then.

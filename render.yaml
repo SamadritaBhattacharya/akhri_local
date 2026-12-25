@@ -1,0 +1,12 @@
+# Render Blueprint: one free web service with the pages and the Python API together.
+services:
+  - type: web
+    name: akhri-local
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false # Render asks for this once. Never write the key here.

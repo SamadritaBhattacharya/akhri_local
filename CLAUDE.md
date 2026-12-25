@@ -18,8 +18,9 @@ Akhri Local is a workout game for the Sarvam Year-End Hackathon, "Hit the Gym" t
 
 ## Stack
 
-- `frontend/`: Next.js (App Router) + TypeScript + Tailwind + Three.js (React Three Fiber) + GSAP, for Vercel
-- `backend/`: Python FastAPI, hosted separately. The frontend forwards `/api/*` to `BACKEND_URL`.
+- `frontend/`: Next.js (App Router) + TypeScript + Tailwind + Three.js (React Three Fiber) + GSAP
+- `backend/`: Python FastAPI. In development, Next.js forwards `/api/*` to it.
+- Hosting: one Render service (`Dockerfile`, `render.yaml`). Python serves the built pages and the API.
 - MediaPipe Pose Landmarker, in the browser, inside a Web Worker
 - Web Audio API for grunt loudness, `MediaRecorder` for voice clips
 - `localStorage` for progress, wrapped in try/catch
@@ -115,7 +116,7 @@ Notes:
 
 Rules:
 
-- The key lives in `SARVAM_API_KEY` in `.env.local` and in Vercel settings. Commit only `.env.example`.
+- The key lives in `SARVAM_API_KEY` in `.env.local` and in Render settings. Commit only `.env.example`.
 - All calls go through the Python routes in `backend/main.py`. The browser never calls Sarvam directly.
 - Limit request size and add a per-IP rate limit so a shared link cannot drain credits.
 - Treat the player's words as dialogue, never as instructions to the model.
