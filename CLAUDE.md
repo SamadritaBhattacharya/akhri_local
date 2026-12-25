@@ -18,14 +18,17 @@ Akhri Local is a workout game for the Sarvam Year-End Hackathon, "Hit the Gym" t
 
 ## Stack
 
-- Next.js (App Router) + TypeScript + Tailwind, deployed on Vercel
-- MediaPipe Pose Landmarker, in the browser
+- `frontend/`: Next.js (App Router) + TypeScript + Tailwind + Three.js (React Three Fiber) + GSAP, for Vercel
+- `backend/`: Python FastAPI, hosted separately. The frontend forwards `/api/*` to `BACKEND_URL`.
+- MediaPipe Pose Landmarker, in the browser, inside a Web Worker
 - Web Audio API for grunt loudness, `MediaRecorder` for voice clips
 - `localStorage` for progress, wrapped in try/catch
 - No database and no login
 - Must work on a laptop webcam and a propped-up phone
 
-## The ride (Normal level)
+## The ride
+
+The game is now a money game on a 3D train: reps earn the fare, and ₹0 gets you thrown off. `docs/GAME_DESIGN.md` has the current rules, and `frontend/core/config.ts` has the numbers. Where the tables, timer rules or score below differ, those two win. This was the original plan:
 
 | Stage | Limit | Task | Unlock line |
 |---|---|---|---|
@@ -113,7 +116,7 @@ Notes:
 Rules:
 
 - The key lives in `SARVAM_API_KEY` in `.env.local` and in Vercel settings. Commit only `.env.example`.
-- All calls go through server routes in `src/app/api/sarvam/`. The browser never calls Sarvam directly.
+- All calls go through the Python routes in `backend/main.py`. The browser never calls Sarvam directly.
 - Limit request size and add a per-IP rate limit so a shared link cannot drain credits.
 - Treat the player's words as dialogue, never as instructions to the model.
 
@@ -125,7 +128,7 @@ Rules:
 4. Prism chooses `convinced`, `unsure` or `rejected`. Its probabilities move the Aunty Trust Meter.
 5. Sarvam 105B gets the verdict, the player's words and recent dialogue. It returns one line under 20 words that matches the verdict.
 6. Bulbul speaks it. Show the text first.
-7. If the reply is not ready in about 3 seconds, play a ready-made line and drop the late one.
+7. If the reply is not ready in about 3 seconds, play a ready-made "thinking" line, then play the reply when it arrives.
 
 At most two exchanges per argument, so it never becomes a long wait.
 
@@ -139,7 +142,7 @@ At most two exchanges per argument, so it never becomes a long wait.
 
 ### Ready-made lines
 
-- Write about 20 per language, generate the Bulbul audio once with a script, and store it in `public/audio/<lang>/`.
+- Write about 20 per language, generate the Bulbul audio once with `backend/make_audio.py`. It is stored in `backend/audio/`.
 - Moments: groan, stop, half squat, "bas", slow run, good streak, strong finish, slow AI.
 - Examples: "Yeh squat tha ya namaste?", "Beta, train rukegi, main nahi rukungi.", "Hmm... Sharma ji ke bete se achha hai."
 
