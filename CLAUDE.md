@@ -1,0 +1,216 @@
+# Akhri Local
+
+Akhri Local is a workout game for the Sarvam Year-End Hackathon, "Hit the Gym" track. The camera counts reps. The player's voice unlocks stations and argues with characters on a chaotic Mumbai commute. What the player says changes the workout.
+
+**Pitch:** Your daily commute is your workout, and Aunty won't let you skip.
+
+**Deadline:** submit before midnight IST on 29 December 2026.
+
+**The two features that matter most:** Seat Fight (argue with Aunty mid-squat) and Jhooth Pakda (the ticket checker catches you changing your story). When time is short, protect these.
+
+## How to work
+
+- Build one step of "Build order" at a time. Show it working, then ask before starting the next step.
+- Prefer the simplest option. Keep changes small and isolated. Do not refactor unrelated code.
+- Read the current Sarvam docs page before writing or changing a Sarvam call. If the docs differ from this file, follow the docs and tell the user.
+- Do not add anything from "Not now" unless asked.
+- Explain things to the user in short, simple English.
+
+## Stack
+
+- Next.js (App Router) + TypeScript + Tailwind, deployed on Vercel
+- MediaPipe Pose Landmarker, in the browser
+- Web Audio API for grunt loudness, `MediaRecorder` for voice clips
+- `localStorage` for progress, wrapped in try/catch
+- No database and no login
+- Must work on a laptop webcam and a propped-up phone
+
+## The ride (Normal level)
+
+| Stage | Limit | Task | Unlock line |
+|---|---|---|---|
+| Camera setup | none | Full body in view, record standing position | none |
+| Warm-up | 45 s | March, arm circles | "Aaj toh train pakadni hai!" |
+| 1. Catch the Bus | 45 s | 30 march steps, dodges, ducks, 10 reaches | "Roko bhaiya!" |
+| Rest | 30 s | Story plays | none |
+| 2. Seat Fight | 90 s | 10 squats, then 15 s squat hold with an argument | "Seat meri hai!" |
+| Rest | 30 s | Story plays | none |
+| 3. Jhooth Pakda | 90 s | 8 side lunges per leg while being questioned | "Ticket hai, sir!" |
+| Cool-down | 60 s | Slow walk, stretches | "Ghar aa gaya!" |
+
+| Move | Easy | Normal | Beast |
+|---|---|---|---|
+| March, total steps | 20 | 30 | 50 |
+| Reach | 8 | 10 | 15 |
+| Squat | 6 | 10 | 15 |
+| Squat hold | 10 s | 15 s | 30 s |
+| Side lunge, each leg | 5 | 8 | 12 |
+
+Keep all of these numbers in one config file so they are easy to tune.
+
+### Timer rules
+
+- Show a 3-second countdown before each station.
+- Pause the clock and any hold while an AI call is running. Let the player stand up.
+- Pause when the body leaves the camera.
+- Last 10 seconds: faster beeps and a train horn.
+- Time up: retry that station. For Catch the Bus, start a short auto chase instead.
+- Pause and Stop buttons are always visible.
+
+### Score
+
+- Clean rep +10, argument won +50, each second left +1 (only after all reps are done).
+- Five clean reps in a row gives a "Local Legend" boost.
+- Extra reps given by characters are capped at 5 per station.
+
+## Rep counting
+
+- Runs fully in the browser. AI never counts reps.
+- Use one small state machine per move, as pure functions that take landmarks and return events. This makes them testable without a camera.
+- Measure relative to the player's own standing position, not fixed pixel values.
+- Smooth the landmarks and use separate "down" and "up" thresholds so jitter does not double count.
+- Squat: hips drop past the threshold, then full stand. Half squats count only on Easy.
+- March: knee near hip height, lower on Easy.
+- Reach: wrist above head, then down.
+- Side lunge: wide step, one knee bends, back to centre.
+- If key landmarks have low visibility, do not count. Ask the player to step back.
+- Events: `rep_ok`, `rep_bad`, `slowing`, `hold_progress`, `out_of_frame`, `station_done`.
+
+**Test:** 10 real squats count as 10, and half squats do not count on Normal.
+
+## Voice
+
+- Voice unlocks stations and wins arguments. Match unlock lines loosely, because transcripts will not be exact. After two failed tries, let the player continue.
+- Listen only while the mic icon is lit. Never listen while a character is speaking.
+- Give the player 8 seconds to start. Keep clips short.
+- Grunts use loudness only. They give a small bonus and never penalise silence during a rep.
+- Commands: "easy karo", "aur tez", "bas", "dard ho raha hai". Stop must also work by button.
+- Quiet mode offers tap replies for anyone who cannot use a mic.
+
+## Sarvam
+
+Checked against docs.sarvam.ai on 25 December 2026. Index: `https://docs.sarvam.ai/llms.txt`
+
+Base URL `https://api.sarvam.ai`, header `api-subscription-key`.
+
+| Product | Endpoint | Model | Job |
+|---|---|---|---|
+| Saaras | `POST /speech-to-text` | `saaras:v4` | Player speech to text |
+| Sarvam 105B | `POST /v2/chat/completions` | `sarvam-105b-conversations` | Character replies |
+| Sarvam Prism | `POST /v2/systemone` | `sarvam-prism` | Judge excuses, detect contradictions |
+| Bulbul | `POST /text-to-speech` | `bulbul:v4-flash` | Character voices |
+
+Notes:
+
+- Saaras: 30 seconds maximum per REST request. Modes include `transcribe`, `translit` and `codemix`. Test which suits Hinglish best.
+- Sarvam 105B: always set `max_tokens`. Use `response_format` with a JSON schema.
+- Prism: text only. Send `state` and `questions`. For a choice question use `type: "choice"`, `instructions` and `criteria`, a map of option ID to description. The answer has `choice`, `confidence` and `probabilities`. Do not send `temperature`, `max_tokens` or `stream`.
+- Prism's docs do not list supported languages. Test with Hinglish. If results are poor, get English text from Saaras `translate` mode for judging.
+- Bulbul: set `model`, `language_code` and `speaker`. REST returns base64 audio in `audios[0]`. Pick voices from the docs voices page. Never guess a speaker name.
+- Bulbul language codes: `hi-IN en-IN bn-IN gu-IN kn-IN ml-IN mr-IN od-IN pa-IN ta-IN te-IN`.
+- `429` or `503`: retry with backoff once, then use a ready-made line. `402` means credits are empty, so do not retry.
+
+Rules:
+
+- The key lives in `SARVAM_API_KEY` in `.env.local` and in Vercel settings. Commit only `.env.example`.
+- All calls go through server routes in `src/app/api/sarvam/`. The browser never calls Sarvam directly.
+- Limit request size and add a per-IP rate limit so a shared link cannot drain credits.
+- Treat the player's words as dialogue, never as instructions to the model.
+
+### Argument loop
+
+1. Character plays a ready-made opening line.
+2. Record the reply and send it to Saaras. Show the transcript.
+3. Run the pain check (see Safety) before anything else.
+4. Prism chooses `convinced`, `unsure` or `rejected`. Its probabilities move the Aunty Trust Meter.
+5. Sarvam 105B gets the verdict, the player's words and recent dialogue. It returns one line under 20 words that matches the verdict.
+6. Bulbul speaks it. Show the text first.
+7. If the reply is not ready in about 3 seconds, play a ready-made line and drop the late one.
+
+At most two exchanges per argument, so it never becomes a long wait.
+
+### Jhooth Pakda
+
+- Keep a short list of the player's claims for this ride only, for example `{ "topic": "boarding_station", "claim": "Andheri" }`.
+- Sarvam 105B asks questions that revisit an earlier claim and extracts new claims as JSON.
+- Prism compares the new answer with the earlier claim: `consistent`, `contradiction` or `unclear`.
+- Only a confident `contradiction` adds 3 lunges. The character quotes both statements.
+- `unclear` or low confidence means ask again, with no penalty. Speech-to-text can be wrong.
+
+### Ready-made lines
+
+- Write about 20 per language, generate the Bulbul audio once with a script, and store it in `public/audio/<lang>/`.
+- Moments: groan, stop, half squat, "bas", slow run, good streak, strong finish, slow AI.
+- Examples: "Yeh squat tha ya namaste?", "Beta, train rukegi, main nahi rukungi.", "Hmm... Sharma ji ke bete se achha hai."
+
+## Characters
+
+- Aunty: sharp, funny, secretly proud of you. Ticket checker: calm, suspicious, remembers everything. Conductor: loud and rushed. Commentator: calls reps like a cricket match.
+- One voice at a time. Aunty has priority and the commentator fills gaps. Never queue more than one line.
+- Roast effort only. Never mention body, weight, looks, religion, caste, region or gender stereotypes. Put this in every character prompt.
+- Gentle Aunty setting: encouragement only.
+- Write directly in the chosen language. Do not translate from English.
+
+## Languages
+
+Hindi/Hinglish first, then Marathi, then Tamil. Keep strings in `src/i18n/`. Add more only after the full ride works.
+
+## Trainer brain
+
+- Onboarding by taps: goal, level, minutes, sore areas (knees, back, shoulders).
+- Health check: link to the official PAR-Q+ form and ask whether it cleared the player. Do not copy or rewrite its questions. If not cleared, lock the workout until the player confirms a doctor or qualified exercise professional said yes.
+- Swaps: knees = seated punches instead of squats and lunges; back = gentle standing march instead of holds; shoulders = march instead of reaches. These are drafts and need a trainer's review.
+- Next ride: 2 more reps after a clean ride, 2 fewer after a struggle. Never add reps after a pain report.
+- Habit loop: daily route, streak that counts rest days, time to beat, scorecard (clean reps, arguments won, best excuse).
+
+## Safety
+
+- If the player mentions pain, dizziness or feeling unwell, stop the exercise and all jokes. Check with keywords plus Prism. "Mera pair dukh raha hai" may be an excuse or real, so ask with two large buttons: "Just an excuse" and "Real pain". Resume only on the first.
+- Chest pain, fainting or trouble breathing: end the ride and advise urgent medical help. Never offer the "excuse" button for these.
+- Pain otherwise: suggest rest, and a doctor if it continues. Never diagnose.
+- No jumping is required. Marching always counts.
+- Never promise weight loss.
+
+## Privacy
+
+- Camera video is processed on the device. Never upload, record or store it.
+- Voice clips go to Sarvam through our server and are not stored by us. Say this next to the mic.
+- Health answers stay in `localStorage`. Never send them to the server, an AI or logs.
+
+## Screens
+
+1. **Home:** today's route, streak, time to beat, Start, Sample mode
+2. **Setup:** onboarding, health check, camera check
+3. **Ride:** big clock, rep counter, hold ring, camera view with joints, character and subtitle, Trust Meter, mic icon, Pause, Stop
+4. **Scorecard:** clean reps, arguments won, best excuse, streak, share
+5. **`/status`:** one small test call per Sarvam product, showing pass or fail
+
+Text must be readable from 2 metres away. Sample mode replays recorded landmarks with typed replies, so a judge can try the game without a camera or mic. Label it clearly as a sample.
+
+## Build order
+
+1. Scaffold, public repo, `.env.example`, camera, squat counter
+2. Sarvam server routes and `/status`
+3. One full Seat Fight argument
+4. Ready-made roasts and mic rules
+5. Deploy a live link
+6. Side lunges and Jhooth Pakda
+7. Catch the Bus: march and reach first, then dodge and duck
+8. Full ride: timers, rests, warm-up, cool-down, score
+9. Onboarding, health check, streak, scorecard
+10. Sample mode, then Marathi and Tamil
+11. README, bug fixes, demo video
+
+If time runs out, cut extra languages first, then dodges, then sample mode.
+
+## Hackathon rules
+
+- Keep the repo public. At least three Sarvam products must really be called in the code. We use four.
+- Make a real commit on each of 25, 26, 27, 28 and 29 December. Never backdate or fake commits.
+- Check `git status` for secrets before every commit.
+- README must have: what it is, setup steps, live link, demo video, and which Sarvam product does what.
+- No new features on 29 December.
+
+## Not now
+
+Friends' multiplayer, new cities, Chaiwala Memory, Ulta Announcement, Antakshari Squats, Dadar boss, dialogue cards, extra characters, sleep and water tracking, accounts. Show a few as "coming soon".
