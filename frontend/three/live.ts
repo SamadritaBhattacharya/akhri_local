@@ -1,0 +1,16 @@
+// Values that change every frame. Kept outside React so 60 updates a second cost nothing.
+import type { Spec, Stand } from "@/core/body";
+import { SPECS } from "@/core/body";
+import type { Who } from "@/core/lines";
+
+export const live = {
+  speed: 1, // train speed, 0 = stopped
+  travel: 0, // metres travelled, for anything that scrolls past
+  speaking: null as Who | null,
+  mood: 0, // -1 angry .. 1 happy
+  coach: SPECS.stand as Spec, // what the 3D coach is doing
+  sampleStand: null as Stand | null, // where the 3D sample player stands on screen
+  broke: false,
+  reduced: false,
+};
+export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));
