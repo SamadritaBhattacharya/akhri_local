@@ -1,29 +1,21 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Khand, Modak, Mukta } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const khand = Khand({ variable: "--font-khand", weight: ["600", "700"], subsets: ["latin", "devanagari"] });
+const modak = Modak({ variable: "--font-modak", weight: "400", subsets: ["latin", "devanagari"] });
+const mukta = Mukta({ variable: "--font-mukta", weight: ["400", "600", "700"], subsets: ["latin", "devanagari"] });
 
 export const metadata: Metadata = {
-  title: "Akhri Local",
-  description: "Your daily commute is your workout, and Aunty won't let you skip.",
+  title: "Akhri Local: the last train runs on your sweat",
+  description: "A camera and voice workout game on Mumbai's last local. Reps earn your fare, and Aunty won't let you skip.",
 };
+export const viewport: Viewport = { themeColor: "#10262b", viewportFit: "cover" };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${khand.variable} ${modak.variable} ${mukta.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
