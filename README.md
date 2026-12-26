@@ -19,13 +19,13 @@ People quit their New Year workout because it's boring and nobody holds them to 
 
 You stand in front of your camera and appear inside a Mumbai local. A chalk outline shows the pose to fill. Every clean rep earns rupees, the fare drains every second, and if you run out of money you get thrown off. On the way you argue with Aunty for a seat, and a ticket checker catches you if your story changes.
 
-- **Live link:** not deployed yet
-- **Demo video:** not recorded yet
+- **Live link:** [akhri-local.onrender.com](https://akhri-local.onrender.com). The first load can take about a minute if the free server is asleep
+- **Demo video:** coming soon
 
 ## Try it without a camera
 
-- **Argue with Aunty now**, on the first page: straight into the Seat Fight, then the ticket checker, in about 90 seconds. Use your voice, tap a reply or type your own. Tip: change your answer when he asks again.
-- **Watch a sample ride:** a make-believe player does the whole ride, and the AI characters still reply for real.
+- **[Argue with Aunty now](https://akhri-local.onrender.com/play?try=1)**, on the first page: straight into the Seat Fight, then the ticket checker, in about 90 seconds. Use your voice, tap a reply or type your own. Tip: change your answer when he asks again.
+- **[Watch a sample ride](https://akhri-local.onrender.com/play?sample=1):** a make-believe player does the whole ride, and the AI characters still reply for real.
 
 ## Play
 
@@ -98,7 +98,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. To check your key, open http://localhost:3000/status and press **Test all eight**.
+Open http://localhost:3000. To check your key, open http://localhost:3000/status and press **Test all eight**. It makes one small real call to each product in the table below, except language identification, so it uses a few credits.
 
 ### Or with Docker
 
@@ -137,7 +137,7 @@ One argument uses the first four: the voice becomes text, Prism judges it, 105B 
 - The Sarvam key stays on the backend. The browser never sees it.
 - Mentioning pain stops the exercise and the jokes. Chest pain, fainting or trouble breathing ends the ride and tells you to get urgent help.
 
-**Languages:** the English lines were written by hand. Sarvam 105B wrote ten other languages and corrected their translated screens. Sarvam Translate wrote the other 12: Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo. Bulbul has no voice for those 12, so the closest language's voice reads them, and pain words are also matched in the language itself. Bodo, Maithili, Dogri and Kashmiri can be mistaken for a bigger neighbour, so pick them in the menu for the best result. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. The newest texts are not in Bodo, Dogri, Kashmiri, Maithili, Manipuri, Sanskrit and Santali yet, so those show English there. To add missing text, run `python make_lang.py` in `backend/`.
+**Languages:** the English lines were written by hand. Sarvam 105B wrote ten other languages and corrected their translated screens. Sarvam Translate wrote the other 12: Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo. Bulbul has no voice for those 12, so the closest language's voice reads them, and pain words are also matched in the language itself. Bodo, Maithili, Dogri and Kashmiri can be mistaken for a bigger neighbour, so pick them in the menu for the best result. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. The newest texts are not in Bodo, Dogri, Kashmiri, Maithili, Manipuri, Punjabi, Sanskrit and Santali yet, so those show English there. To add missing text, run `python make_lang.py` in `backend/`. This uses Sarvam credits.
 
 ## Folders
 
