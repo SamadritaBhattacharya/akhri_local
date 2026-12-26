@@ -1,14 +1,17 @@
 // The camera and its tracker. Everything runs in this browser: the video never leaves the device.
 import { smooth, type Body } from "@/core/body";
+import type { World } from "@/core/angles";
 import type { FromWorker, ToWorker } from "./pose.worker";
 
 export class TrackerError extends Error {}
 
 export class PoseTracker {
   /** The newest tracked frame and the player's mask for exactly that frame. */
-  frame: ImageBitmap | null = null; mask: ImageBitmap | null = null; body: Body | null = null; aspect = 4 / 3;
+  frame: ImageBitmap | null = null; mask: ImageBitmap | null = null; body: Body | null = null; world: World | null = null; aspect = 4 / 3;
   /** Once measured, stay with this player even if somebody walks past. */
   locked = false;
+  /** Going down into a plank moves the hips a long way, so then the nearest-to-last rule must not lose the player. */
+  loose = false;
   private video = document.createElement("video"); private worker: Worker | null = null; private stream: MediaStream | null = null;
   private last = -1; private at = 0; private busy = false; private closed = false;
 
@@ -33,6 +36,7 @@ export class PoseTracker {
     this.busy = false; this.frame?.close(); this.mask?.close();
     this.frame = r.frame; this.mask = r.mask; this.aspect = r.frame.width / r.frame.height;
     const now = performance.now(), dt = Math.min(200, now - this.at); this.at = now;
+    this.world = r.world;
     this.body = r.body && smooth(this.body, r.body, 1 - 0.45 ** (dt / 33)); // same feel on fast and slow devices
   }
 
@@ -40,7 +44,7 @@ export class PoseTracker {
   read(now: number): Body | null {
     if (!this.worker || this.busy || this.video.readyState < 2 || this.video.currentTime === this.last) return this.body;
     this.last = this.video.currentTime; this.busy = true;
-    createImageBitmap(this.video).then((frame) => { if (this.closed) frame.close(); else this.send({ type: "frame", frame, now, locked: this.locked }, [frame]); }, () => { this.busy = false; });
+    createImageBitmap(this.video).then((frame) => { if (this.closed) frame.close(); else this.send({ type: "frame", frame, now, locked: this.locked && !this.loose }, [frame]); }, () => { this.busy = false; });
     return this.body;
   }
   close() { this.closed = true; this.stream?.getTracks().forEach((t) => t.stop()); this.worker?.terminate(); this.worker = null; this.frame?.close(); this.mask?.close(); this.frame = this.mask = null; }

@@ -116,3 +116,60 @@ export class Beat {
   }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; try { this.bed?.src.stop(); } catch { /* never started */ } this.bed = null; }
 }
+
+/** The landing page's music: our own little tune, played live, so there is no song to license or download.
+    A harmonium over dhol and claps, in time with wheels on rail joints, like somebody singing by the door of the last train. */
+export class Radio {
+  private timer: ReturnType<typeof setInterval> | null = null; private bus: GainNode | null = null; private next = 0; private i = 0;
+  private static SA = 261.6; // everything is counted from this note
+  private static TUNE = [ // semitones, one per half beat; null lets the last note ring
+    0, null, 4, 5, 7, null, 7, null, 9, 7, 5, 4, 5, null, 4, null, 2, null, 4, 5, 4, null, 2, null, 0, 2, 4, 2, 0, null, null, null,
+    7, null, 9, 11, 12, null, 12, null, 14, 12, 11, 9, 11, null, 9, null, 7, 9, 7, 5, 4, null, 5, null, 4, 2, 0, 2, 0, null, null, null,
+  ];
+  private static BASS = [0, 0, 5, 0, 7, 7, 5, 0, 0, 0, 5, 7, 5, 7, 7, 0];
+
+  private reed(c: BaseAudioContext, f: number, t: number, len: number, vol: number) {
+    const g = c.createGain(), low = c.createBiquadFilter(); low.type = "lowpass"; low.frequency.value = 2100; low.Q.value = 0.7;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + len * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    for (const [k, v] of [[1, 1], [1.004, 0.7], [2.001, 0.35], [0.5, 0.3]]) { const o = c.createOscillator(), a = c.createGain(); o.type = "sawtooth"; o.frequency.value = f * k; a.gain.value = v; o.connect(a); a.connect(low); o.start(t); o.stop(t + len + 0.05); }
+    low.connect(g); g.connect(this.bus!); if (room) { const w = c.createGain(); w.gain.value = 0.35; g.connect(w); w.connect(room); }
+  }
+  private drum(c: BaseAudioContext, t: number, from: number, to: number, len: number, vol: number) {
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(this.bus!); o.start(t); o.stop(t + len + 0.02);
+  }
+  private tick(c: BaseAudioContext, t: number, freq: number, q: number, len: number, vol: number) {
+    if (!noise) return;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(f); f.connect(g); g.connect(this.bus!); s.start(t, Math.random()); s.stop(t + len + 0.02);
+  }
+  /** Everything that sounds on one half beat. */
+  private play(c: BaseAudioContext, t: number, beat: number) {
+    const n = this.i % 64, k = n % 8, tune = Radio.TUNE, note = tune[n], hz = (x: number, down = 1) => (Radio.SA * 2 ** (x / 12)) / down;
+    const lead = Math.floor(this.i / 64) % 3 !== 2; // every third time round the drums play alone
+    if (lead && note !== null) { let len = 1; while (len < 4 && tune[(n + len) % 64] === null) len++; this.reed(c, hz(note), t, beat * len * 0.96, 0.05); }
+    if (k === 0 || k === 4) this.drum(c, t, hz(Radio.BASS[Math.floor(n / 4)], 4) * 1.02, hz(Radio.BASS[Math.floor(n / 4)], 4), beat * 1.7, 0.3);
+    if (k === 0 || k === 3 || k === 6) this.drum(c, t, 130, 48, 0.26, 0.42); // dha
+    if (k === 2 || k === 4 || k === 5 || k === 7) { this.tick(c, t, 2300, 2.5, 0.06, k === 4 ? 0.2 : 0.11); this.drum(c, t, 420, 300, 0.05, 0.07); } // na, tin
+    if (k === 2 || k === 6) this.tick(c, t, 1500, 1.4, 0.08, 0.2); // claps
+    if (k === 0 || k === 1) this.tick(c, t + beat * 0.3, 620, 3, 0.06, 0.13); // wheels
+    this.i++;
+  }
+  start() {
+    const c = audio(); if (!c || !out || this.timer) return;
+    this.bus = c.createGain(); this.bus.gain.setValueAtTime(0.0001, c.currentTime); this.bus.gain.exponentialRampToValueAtTime(0.8, c.currentTime + 0.6); this.bus.connect(out);
+    this.next = c.currentTime + 0.1; const beat = 60 / 104 / 2;
+    this.timer = setInterval(() => { if (this.next < c.currentTime - 1) this.next = c.currentTime + 0.1; while (this.next < c.currentTime + 0.25) { this.play(c, this.next, beat); this.next += beat; } }, 60);
+  }
+  stop() {
+    if (this.timer) clearInterval(this.timer); this.timer = null; const c = ctx, b = this.bus; this.bus = null; if (!c || !b) return;
+    b.gain.setTargetAtTime(0.0001, c.currentTime, 0.12); setTimeout(() => b.disconnect(), 900);
+  }
+  /** Draws the tune into a buffer, to check it without speakers. */
+  static async render(seconds: number): Promise<Float32Array> {
+    const keep = { ctx, out, room, noise }, c = new OfflineAudioContext(1, 44100 * seconds, 44100), r = new Radio(), beat = 60 / 104 / 2; build(c);
+    r.bus = c.createGain(); r.bus.gain.value = 0.8; r.bus.connect(out!); for (let t = 0.05; t < seconds; t += beat) r.play(c, t, beat);
+    ({ ctx, out, room, noise } = keep);
+    return (await c.startRendering()).getChannelData(0);
+  }
+}

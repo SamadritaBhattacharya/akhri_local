@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 import prompts
 import sarvam
-from rules import NEAR, RateLimiter, clean_line, clean_plan, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
+from rules import NEAR, RateLimiter, clean_line, clean_plan, edit_plan, fit_time, lost_numbers, minutes_in, names_new_list, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
 
 ROOT = Path(__file__).parent
 for env_file in (ROOT.parent / ".env.local", ROOT.parent / ".env", ROOT / ".env"):
@@ -211,7 +211,7 @@ async def argue(request: Request, text: str = Form(""), audio: UploadFile | None
         return {"heard": said, "pain": pain}
     verdict, trust = verdict_from(a.get("verdict") or {})
     out = await _funniest(prompts.voice(prompts.AUNTY, lang, gentle), {"player_said": said, "verdict": verdict, "holding_squat": squat, "recent_dialogue": _history(history)})
-    return {"heard": said, "pain": "none", "verdict": verdict, "trust": trust, "reply": await _say(out, "aunty", lang)}
+    return {"heard": said, "pain": "none", "verdict": verdict, "trust": trust, "lang": lang, "reply": await _say(out, "aunty", lang)}
 
 
 @app.post("/api/question")
@@ -241,7 +241,7 @@ async def question(request: Request, text: str = Form(""), audio: UploadFile | N
         prompts.LINE_AND_CLAIM,
     )
     claim = {"topic": clean_line(out.get("topic"), 40), "claim": clean_line(out.get("claim"), 80)}
-    return {"heard": said, "pain": "none", "result": result, "claim": claim if is_claim(claim["claim"]) and is_claim(said) and is_claim(english or said) else None, "reply": await _say(out, "tc", lang)}
+    return {"heard": said, "pain": "none", "result": result, "claim": claim if is_claim(claim["claim"]) and is_claim(said) and is_claim(english or said) else None, "lang": lang, "reply": await _say(out, "tc", lang)}
 
 
 @app.post("/api/shout")
@@ -276,7 +276,7 @@ async def perform(request: Request, text: str = Form(""), audio: UploadFile | No
     grade = (a.get("grade") or {}).get("choice")
     grade = grade if grade in ("great", "okay", "weak") else "okay"
     out = await sarvam.write_json(prompts.voice(prompts.ACT[who] + prompts.ACT_REPLY, lang, gentle), {"job": job, "player_said": said, "station": station[:40], "grade": grade}, "act_line", prompts.LINE)
-    return {"heard": said, "pain": "none", "grade": grade, "reply": await _say(out, who, lang)}
+    return {"heard": said, "pain": "none", "grade": grade, "lang": lang, "reply": await _say(out, who, lang)}
 
 
 @app.post("/api/talk")
@@ -308,8 +308,8 @@ async def talk(request: Request, text: str = Form(""), audio: UploadFile | None 
     action = out.get("action") if out.get("action") in prompts.TALK_LINE["action"]["enum"] else "none"
     if action == "ignore" and not overheard:
         action = "none"
-    if action == "ignore":
-        return {"heard": said, "pain": "none", "action": action}
+    if action in ("ignore", "change"):  # a change is answered by /api/plan, which writes the new list
+        return {"heard": said, "pain": "none", "action": action, "lang": lang}
     return {"heard": said, "pain": "none", "action": action, "lang": lang, "reply": await _say(out, "aunty", lang)}
 
 
@@ -322,26 +322,87 @@ async def roast(request: Request, moment: str = Form("station"), ride: str = For
 
 
 @app.post("/api/plan")
-async def plan(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), url: str = Form(""), lang: str = Form("hinglish")):
-    """The player's own list, said or typed, or a favourite YouTube video, turned into moves the camera can count."""
+async def plan(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), url: str = Form(""), current: str = Form("[]"), speak: bool = Form(False),
+               coach: bool = Form(False), minutes: int = Form(10), gear: str = Form(""), level: str = Form("normal"), lang: str = Form("hinglish")):
+    """The player's own list, a change to it, or a favourite YouTube video, turned into moves the camera can count. With `coach`, their time and equipment become sets."""
     _guard(talk_limit, request)
-    said, lang = await _hear_any(text, audio, lang)
+    if audio is not None:
+        said, lang = await _hear_any(text, audio, lang)
+    else:  # a typed list is mostly numbers and gym words, which the language check takes for almost anything
+        said = text.strip()[:MAX_TEXT]
+        lang = spoken_language(said, _lang(lang))
     vid = video_id(url[:300])
     if url.strip() and not vid:
         raise HTTPException(422, "That is not a YouTube link.")
     title = await sarvam.video_title(vid) if vid else ""
     if vid and not title and not said:
         raise HTTPException(422, "YouTube did not give a title for that video.")
-    if not said and not title:
+    if not said and not title and not coach:
         return {"heard": "", "pain": "none", "items": []}
-    if (pain := pain_level(f"{said} | {await _english(said, lang)}")) != "none":
+    english = await _english(said, lang)
+    if (pain := pain_level(f"{said} | {gear[:100]} | {english}")) != "none":
         return {"heard": said, "pain": pain, "items": []}
-    out = await sarvam.write_json(prompts.voice(prompts.PLAN, lang), {"player_said": said, "video_title": title}, "workout", prompts.PLAN_LINE, max_tokens=1200, temperature=0.4)
-    items = clean_plan(out.get("items"))
+    if coach:
+        return await _coach(said, max(3, min(60, minutes)), gear[:100], level[:10], lang)
+    now = _list(current)
+    if now and await _new_list(said, english, now):
+        now = []
+    if now:
+        numbered = [{"number": n, **i} for n, i in enumerate(now, 1)]
+        out = await sarvam.write_json(prompts.voice(prompts.EDIT, lang), {"player_said": said, "player_said_english": english, "current_list": numbered}, "workout_change", prompts.EDIT_LINE, max_tokens=1200, temperature=0.2)
+        items = edit_plan(now, out)
+    else:
+        for heat in (0.1, 0.4, 0.2):
+            out = await sarvam.write_json(prompts.voice(prompts.PLAN, lang), {"player_said": said, "video_title": title}, "workout", prompts.PLAN_LINE, max_tokens=1200, temperature=heat)
+            items = clean_plan(out.get("items"))
+            if vid or not items or not lost_numbers(said, items, _rounds(out)):
+                break
+    rounds = _rounds(out)
+    done = {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "lang": lang, **({"rounds": rounds} if rounds else {})}
+    if speak and items:
+        return {**done, "reply": await _say(out, "aunty", lang)}
+    return {**done, "line": await _shown(out, lang)}
+
+
+async def _shown(out: dict, lang: str) -> str:
+    """Her line for the screen only."""
     line = clean_line(out.get("text"))
-    if line and lang in sarvam.BORROWED:
-        line = await _into(line, lang) or line
-    return {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "line": line}
+    return await _into(line, lang) or line if line and lang in sarvam.BORROWED else line
+
+
+def _rounds(out: dict) -> int:
+    try:
+        return max(0, min(8, int(out.get("rounds") or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _new_list(said: str, english: str, now: list[dict]) -> bool:
+    """Prism decides between a new workout and a change to this one. 105B gave a different answer each time."""
+    if names_new_list(english or said):
+        return True
+    try:
+        a = await sarvam.decide({"player_said": said, "player_said_english": english, "current_list": [i["asked"] for i in now]}, {"kind": prompts.NEW_LIST_Q})
+    except sarvam.SarvamError as e:
+        log.warning("kept the old list: %s", e)
+        return False
+    return (a.get("kind") or {}).get("choice") == "new_list"
+
+
+def _list(raw: str) -> list[dict]:
+    """The list the player has now, cleaned the same way as a new one, because it comes from the browser."""
+    try:
+        return clean_plan(json.loads(raw[:4000]))
+    except ValueError:
+        return []
+
+
+async def _coach(said: str, minutes: int, gear: str, level: str, lang: str) -> dict:
+    """The code reads the minutes and fits the sets into them; the model only picks the exercises."""
+    minutes = minutes_in(said) or minutes
+    out = await sarvam.write_json(prompts.voice(prompts.COACH, lang), {"player_said": said, "minutes": minutes, "equipment": gear or said or "none", "level": level}, "coach_plan", prompts.COACH_LINE, max_tokens=1800, temperature=0.4)
+    items = clean_plan(out.get("items"), coach=True)
+    return {"heard": said, "pain": "none", "name": clean_line(out.get("name"), 40), "items": fit_time(items, minutes) if items else [], "lang": lang, "coach": {"minutes": minutes, "gear": clean_line(out.get("equipment"), 60)}, "line": await _shown(out, lang)}
 
 
 @app.post("/api/command")
@@ -386,7 +447,7 @@ def _facts(raw: str) -> dict:
         facts = json.loads(raw)
     except ValueError:
         return {}
-    return {str(k)[:30]: v if isinstance(v, (int, float)) else str(v)[:60] for k, v in list(facts.items())[:30]} if isinstance(facts, dict) else {}
+    return {str(k)[:30]: v if isinstance(v, (int, float)) else str(v)[:60] for k, v in list(facts.items())[:36]} if isinstance(facts, dict) else {}
 
 
 def _history(raw: str) -> list[dict]:

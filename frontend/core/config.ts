@@ -1,13 +1,15 @@
 // Every number worth tuning lives here.
 export type Level = "easy" | "normal" | "beast";
-export type MoveId = "march" | "reach" | "squat" | "lunge" | "punch";
+export type MoveId = "march" | "reach" | "squat" | "lunge" | "punch" | "jump";
+/** Held for as long as the player's own plan says. */
+export type HoldId = "sit" | "plank";
 export type PoseId = "handles" | "door" | "pakad" | "patli" | "namaste";
 
 // Fares are balanced so that moving about half the time only just gets a Fast local player home.
 export const LEVELS: Record<Level, { label: string; blurb: string; reps: Record<MoveId, number>; holdS: number; fare: number }> = {
-  easy: { label: "Slow local", blurb: "Half squats count. Fare is cheap.", reps: { march: 20, reach: 8, squat: 6, lunge: 10, punch: 12 }, holdS: 10, fare: 1.2 },
-  normal: { label: "Fast local", blurb: "Full reps only. The real commute.", reps: { march: 30, reach: 10, squat: 10, lunge: 16, punch: 20 }, holdS: 15, fare: 2.4 },
-  beast: { label: "Virar fast", blurb: "Nobody gets a seat. Nobody rests.", reps: { march: 50, reach: 15, squat: 15, lunge: 24, punch: 30 }, holdS: 30, fare: 3 },
+  easy: { label: "Slow local", blurb: "Half squats count. Fare is cheap.", reps: { march: 20, reach: 8, squat: 6, lunge: 10, punch: 12, jump: 5 }, holdS: 10, fare: 1.2 },
+  normal: { label: "Fast local", blurb: "Full reps only. The real commute.", reps: { march: 30, reach: 10, squat: 10, lunge: 16, punch: 20, jump: 8 }, holdS: 15, fare: 2.4 },
+  beast: { label: "Virar fast", blurb: "Nobody gets a seat. Nobody rests.", reps: { march: 50, reach: 15, squat: 15, lunge: 24, punch: 30, jump: 12 }, holdS: 30, fare: 3 },
 };
 
 export const MOVES: Record<MoveId, { name: string; hint: string; pay: number; push: number }> = {
@@ -16,6 +18,7 @@ export const MOVES: Record<MoveId, { name: string; hint: string; pay: number; pu
   squat: { name: "Seat squat", hint: "Sit back until your hips drop, then stand tall", pay: 6, push: 0.24 },
   lunge: { name: "Gap lunge", hint: "Step wide, bend one knee, come back to centre", pay: 5, push: 0.22 },
   punch: { name: "Crowd punch", hint: "Straighten one arm to the side at shoulder height, then pull it in", pay: 2.4, push: 0.1 },
+  jump: { name: "Free jump", hint: "A small hop with soft knees. A march step counts too", pay: 3, push: 0.14 },
 };
 
 export const POSES: Record<PoseId, { name: string; hint: string }> = {
@@ -24,6 +27,18 @@ export const POSES: Record<PoseId, { name: string; hint: string }> = {
   pakad: { name: "Hero entry", hint: "One arm up, the other on your hip" },
   patli: { name: "Patli gali", hint: "Arms up, hands joined, stand narrow" },
   namaste: { name: "Seat pe namaste", hint: "Half squat with palms together at your chest" },
+};
+
+export const HOLDS: Record<HoldId, { name: string; hint: string }> = {
+  sit: { name: "Seat hold", hint: "Sit back like on a chair and stay there" },
+  plank: { name: "Plank", hint: "Turn side-on to the camera, one straight line from shoulders to feet" },
+};
+
+/** One safety tip for each exercise, for the coach's rests. Drafts: these need a trainer's review. */
+export const TIPS: Record<MoveId | HoldId | PoseId, string> = {
+  march: "Tip: stand tall, land softly", reach: "Tip: keep your ribs down, don't lean back", squat: "Tip: heels down, knees over your toes", lunge: "Tip: the bent knee follows your toes",
+  punch: "Tip: shoulders down, never snap the elbow", jump: "Tip: land softly with bent knees", sit: "Tip: chest up, keep breathing", plank: "Tip: hands under shoulders, hips in line, keep breathing",
+  handles: "Tip: shoulders down, keep breathing", door: "Tip: shoulders down, keep breathing", pakad: "Tip: stand tall, keep breathing", patli: "Tip: stand tall, keep breathing", namaste: "Tip: chest up, keep breathing",
 };
 
 export const STATIONS = [
@@ -55,6 +70,8 @@ export const RIDE = {
   poseHoldS: 2,
   poseLimitS: 12,
   posePay: 20,
+  holdPay: 2, // for each second held
+  planRestS: 8, // time to get ready for the next exercise on the player's own list
   rush: { everyS: 26, limitS: 8, pay: 35, fine: 10 },
   argueBonus: 50,
   shoutPay: 15,

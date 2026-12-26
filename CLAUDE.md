@@ -73,6 +73,7 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Use one small state machine per move, as pure functions that take landmarks and return events. This makes them testable without a camera.
 - Measure relative to the player's own standing position, not fixed pixel values.
 - The outline must fit the player, never a fixed spot. `frontend/core/fit.ts` slides it onto them at camera setup, measures only when they stand still, follows their feet during the ride, and measures again when they stand tall and still. A held squat must never become the new standing size.
+- Angles in degrees come from the 3D points (`frontend/core/angles.ts`). They are for show, warnings and the scorecard, and never decide a rep.
 - Smooth the landmarks and use separate "down" and "up" thresholds so jitter does not double count.
 - Squat: hips drop past the threshold, then full stand. Half squats count only on Easy.
 - March: knee near hip height, lower on Easy.
@@ -167,6 +168,7 @@ At most two exchanges per argument, so it never becomes a long wait.
 - One voice at a time. Aunty has priority and the commentator fills gaps. Never queue more than one line.
 - Roast effort only. Never mention body, weight, looks, religion, caste, region or gender stereotypes. Put this in every character prompt.
 - Posture: when the player gets a pose or rep wrong, Aunty says one line with a tease and the exact fix, then praises them when they correct it (`frontend/core/posture.ts`, lines `fix_*`). Wait 1.5 s before speaking, never repeat the same complaint within 14 s, and never take money for it.
+- Risky form (back folding, knees in, dropping fast, plank sagging) warns at once with a "Careful" banner and a crush or partner joke. Every third warning shortens the set. Never promise that it prevents injury.
 - The ticket checker also comes when most recent reps are bad: five clean reps, or a small fine and shorter sets. Never in gentle mode.
 - Facts and jokes need separate prompts: with joke rules in the talk prompt, Aunty got sums wrong.
 - Gentle Aunty setting: encouragement only. Every `fix_*` line needs a gentle version ending in `_g`.
@@ -174,7 +176,7 @@ At most two exchanges per argument, so it never becomes a long wait.
 
 ## Languages
 
-Hinglish by default, plus English and all 22 official Indian languages. The spoken language is detected on every clip (`spoken_language` in `backend/rules.py`); the menu sets the screen and breaks ties.
+Hinglish by default, an Auto choice that follows the spoken language, plus English and all 22 official Indian languages. The spoken language is detected on every clip (`spoken_language` in `backend/rules.py`); the menu sets the screen and breaks ties.
 
 - 12 languages have no Bulbul voice and no Mayura (`BORROWED` in `backend/sarvam.py`). The closest voice reads them. 105B drifts into Hindi when it jokes in them, so it writes English and Sarvam Translate does the rest.
 - Someone who picked a small language and is heard as its bigger neighbour (`NEAR`) is heard again in the language they picked.
@@ -191,7 +193,8 @@ Hinglish by default, plus English and all 22 official Indian languages. The spok
 - Swaps: knees = seated punches instead of squats and lunges; back = gentle standing march instead of holds; shoulders = march instead of reaches. These are drafts and need a trainer's review.
 - Next ride: 2 more reps after a clean ride, 2 fewer after a struggle. Never add reps after a pain report.
 - Habit loop: points, titles, dare of the day, streak that counts rest days, time to beat, last 14 days, scorecard (clean reps, arguments won, best excuse). All in `frontend/core/save.ts`.
-- Own workout: `/api/plan` maps a spoken or typed list, or a YouTube title, to the moves the camera can count. Say clearly that the video is not watched.
+- Own workout: `/api/plan` maps a spoken or typed list, or a YouTube title, to the moves the camera can count. Say clearly that the video is not watched. The ride follows the list exactly, in order, and ends with it. Spoken changes: the model names the change, `edit_plan` in `backend/rules.py` applies it. The same route coaches set by set from minutes and equipment.
+- Sore area "Something else" is matched on the device (`frontend/core/sore.ts`) and never sent anywhere.
 
 ## Safety
 

@@ -88,6 +88,7 @@ export type Spec = {
   armL: [number, number]; armR: [number, number]; // upper arm and forearm angles in degrees: 0 down, 90 outwards, 180 up
   feet?: [number, number]; // extra foot spread, as a share of leg length
   liftL?: number; liftR?: number; // knee lift 0..1
+  rise?: number; // the whole body off the floor, as a share of leg length
 };
 
 const REST: [number, number] = [12, 6];
@@ -107,13 +108,15 @@ export const SPECS: Record<PoseId | "stand" | `${MoveId}A` | `${MoveId}B`, Spec>
   lungeA: { drop: 0.2, shift: -0.34, armL: [30, -120], armR: [30, -120], feet: [0.42, 0.42] },
   lungeB: { drop: 0.2, shift: 0.34, armL: [30, -120], armR: [30, -120], feet: [0.42, 0.42] },
   punchA: { armL: [90, 90], armR: [35, 150] },
+  jumpA: { armL: [30, 40], armR: [30, 40], drop: 0.1 },
+  jumpB: { armL: [40, 70], armR: [40, 70], rise: 0.22 },
   punchB: { armL: [35, 150], armR: [90, 90] },
 };
 
 export function mix(a: Spec, b: Spec, t: number): Spec {
   const n = (x = 0, y = 0) => x + (y - x) * t;
   const pair = (x: [number, number] = [0, 0], y: [number, number] = [0, 0]): [number, number] => [n(x[0], y[0]), n(x[1], y[1])];
-  return { drop: n(a.drop, b.drop), shift: n(a.shift, b.shift), armL: pair(a.armL, b.armL), armR: pair(a.armR, b.armR), feet: pair(a.feet, b.feet), liftL: n(a.liftL, b.liftL), liftR: n(a.liftR, b.liftR) };
+  return { drop: n(a.drop, b.drop), shift: n(a.shift, b.shift), armL: pair(a.armL, b.armL), armR: pair(a.armR, b.armR), feet: pair(a.feet, b.feet), liftL: n(a.liftL, b.liftL), liftR: n(a.liftR, b.liftR), rise: n(a.rise, b.rise) };
 }
 
 /** Knee position for a leg seen from the front: the leg looks shorter as it bends, so the knee moves outwards. */
@@ -125,7 +128,7 @@ function kneeAt(hip: XY, ank: XY, leg: number, side: number): XY {
 
 /** Where the player's joints should be for a pose, built from their own measurements. */
 export function buildShape(spec: Spec, s: Stand): Shape {
-  const hip = { x: s.cx + (spec.shift ?? 0) * s.leg, y: s.hipY + (spec.drop ?? 0) * s.leg };
+  const hip = { x: s.cx + (spec.shift ?? 0) * s.leg, y: s.hipY + ((spec.drop ?? 0) - (spec.rise ?? 0)) * s.leg };
   const lean = (spec.shift ?? 0) * s.leg * 0.12;
   const sho = { x: hip.x - lean, y: hip.y - s.torso };
   const [fl, fr] = spec.feet ?? [0, 0];
@@ -135,7 +138,7 @@ export function buildShape(spec: Spec, s: Stand): Shape {
     const seg = (from: XY, deg: number, len: number): XY => ({ x: from.x + sign * Math.sin((deg * Math.PI) / 180) * len, y: from.y + Math.cos((deg * Math.PI) / 180) * len });
     const E = seg(S, arm[0], s.arm * 0.52);
     const W = seg(E, arm[1], s.arm * 0.48);
-    const planted = { x: s.cx + sign * (s.stance + foot * s.leg), y: s.footY };
+    const planted = { x: s.cx + sign * (s.stance + foot * s.leg), y: s.footY - (spec.rise ?? 0) * s.leg };
     const straight = kneeAt(H, planted, s.leg, sign);
     const up = { x: H.x + sign * s.leg * 0.04, y: H.y + s.leg * 0.12 };
     const K = { x: straight.x + (up.x - straight.x) * lift, y: straight.y + (up.y - straight.y) * lift };

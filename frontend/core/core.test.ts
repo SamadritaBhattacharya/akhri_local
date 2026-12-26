@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, toBody, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
-import { LEGS, buy, makeTask, newGame, pointsOf, resolveStory, startScene, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
+import { LEGS, buy, changePlan, progressOf, roundsOf, type Plan, type Sore, makeTask, newGame, pointsOf, resolveStory, startScene, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
 import { facts } from "../game/facts";
 import { pdfFromJpeg } from "../game/pdf";
 import { Fitter } from "./fit";
-import { count, newCounter } from "./moves";
-import { FIX_LINES, Posture } from "./posture";
+import { count, hipDrop, holding, newCounter, plank } from "./moves";
+import { Angles, angleAt, lift, measureAngles, straighten, type P3 } from "./angles";
+import { FIX_LINES, Posture, RISK } from "./posture";
 import { lineText, setWords, t } from "./i18n";
 import { VAD, VAD_OPEN, Vad } from "./vad";
 import { PROGRESS, afterRide, challengeDone, challengeOf, rankOf, streakNow } from "./save";
@@ -15,7 +16,7 @@ import { ENGLISH, LANGS, borrowedVoice } from "./i18n";
 import { tidy } from "../game/devices";
 
 const at = (spec: Spec) => shapeToBody(buildShape(spec, S));
-const PERIODS: Record<MoveId, [number, number]> = { march: [1100, 2], reach: [2200, 1], squat: [2600, 1], lunge: [4400, 2], punch: [1900, 2] };
+const PERIODS: Record<MoveId, [number, number]> = { march: [1100, 2], reach: [2200, 1], squat: [2600, 1], lunge: [4400, 2], punch: [1900, 2], jump: [1300, 1] };
 
 function reps(move: MoveId, cycles: number, level: Level, jitter = 0, scale = 1) {
   const c = newCounter(); let ok = 0, bad = 0, seed = 7; let prev: Body | null = null;
@@ -238,7 +239,7 @@ describe("Aunty corrects the posture", () => {
     const g = newGame("normal"); g.phase = "ride"; g.task = { kind: "reps", move, target: 10, done: 0 };
     expect(see(g, new Posture(), (t) => at(moveSpec(move, t)), 12000)).toEqual([]);
   });
-  it("has a line for everything she can say", () => { expect(FIX_LINES).toHaveLength(34); });
+  it("has a line for everything she can say", () => { expect(FIX_LINES).toHaveLength(44); });
 });
 
 describe("listening", () => {
@@ -309,14 +310,101 @@ describe("the ticket checker looks at sloppy reps", () => {
 });
 
 describe("the player's own workout", () => {
-  const plan = { name: "Mine", items: [{ asked: "burpees", use: "march" as const, reps: 24 }, { asked: "chair sit", use: "squat" as const, reps: 9 }, { asked: "tree pose", use: "patli" as const, reps: 1 }] };
-  it("is followed in order, over and over, with the player's own names", () => {
-    const g = newGame("normal", [], 6, plan), seen = [];
-    for (g.planNo = 0; g.planNo < 4; g.planNo++) seen.push(makeTask(g));
-    expect(seen[0]).toMatchObject({ kind: "reps", move: "march", target: 24, asked: "burpees" }); expect(seen[1]).toMatchObject({ move: "squat", target: 9 });
-    expect(seen[2]).toMatchObject({ kind: "pose", pose: "patli" }); expect(seen[3]).toMatchObject({ asked: "burpees" });
+  // Word for word what a player asked for: 4 platform march, 20 sec seat squat, 10 sec plank, 3 free jumps and 4 squats.
+  const mine: Plan = { name: "Mine", rounds: 1, items: [{ asked: "platform march", use: "march", reps: 4 }, { asked: "seat squat", use: "sit", reps: 1, seconds: 20 }, { asked: "plank", use: "plank", reps: 1, seconds: 10 }, { asked: "free jumps", use: "jump", reps: 3 }, { asked: "squat", use: "squat", reps: 4 }] };
+  const planked = (): Body => { const b = at(SPECS.stand); const put = (j: "Sho" | "Hip" | "Kne" | "Ank", x: number, y: number) => { for (const k of ["l", "r"] as const) b[`${k}${j}`] = { x, y, v: 1 }; }; put("Sho", 0.4, 0.7); put("Hip", 0.65, 0.74); put("Kne", 0.85, 0.77); put("Ank", 1.05, 0.8); return b; };
+  /** Somebody who does whatever the screen asks, and a note of every task they were given. */
+  const follow = (g: Game, onStep: (g: Game) => void = () => {}) => {
+    const asked: string[] = []; let last: unknown = null, t = 0;
+    while (g.phase !== "won" && g.phase !== "lost" && t < 1_800_000) {
+      if (g.phase === "ride" && g.task !== last) { last = g.task; const k = g.task; asked.push(`${k.kind === "reps" ? `${k.target} ${k.move}` : k.kind === "hold" ? `${k.needMs / 1000}s ${k.hold}` : k.pose}${k.own ? "" : " extra"}`); }
+      step(g, 33, g.phase === "ride" && g.task.kind === "hold" && g.task.hold === "plank" ? planked() : sampleBody(g, t), S); t += 33;
+      if (g.phase === "argue") resolveStory(g, { won: true, extra: 0, move: "squat" });
+      if (g.phase === "question") resolveStory(g, { won: true, extra: 0, move: "lunge" });
+      onStep(g);
+    }
+    return { asked, t };
+  };
+  it("asks for exactly that list, in that order, and nothing else", () => {
+    const g = newGame("normal", [], 6, mine), { asked } = follow(g);
+    expect(asked).toEqual(["4 march", "20s sit", "10s plank", "3 jump", "4 squat"]); expect(g.phase).toBe("won");
+    expect(g.stats.did).toEqual({ march: 4, sit: 20, plank: 10, jump: 3, squat: 4 });
   });
-  it("still swaps moves for sore knees", () => { const g = newGame("normal", ["knees"], 0, plan); g.planNo = 1; expect(makeTask(g)).toMatchObject({ move: "punch" }); });
+  it("repeats a short list for a full ride, past every station and both arguments", () => {
+    const g = newGame("normal", [], 0, { ...mine, rounds: undefined }), seen = new Set<string>(), legs = new Set<number>(); const { asked } = follow(g, (x) => { seen.add(x.phase); legs.add(x.leg); });
+    expect(roundsOf({ ...mine, rounds: undefined })).toBe(2); expect(asked.slice(0, 5)).toEqual(asked.slice(5)); expect(asked).toHaveLength(10); expect(legs.size).toBe(5); expect(seen).toContain("rest");
+  });
+  it("changes in the middle of a ride, without asking again for what is done", () => {
+    const g = newGame("normal", [], 0, mine); let changed = false;
+    const { asked } = follow(g, (x) => { if (!changed && x.stepNo === 1) { changed = true; changePlan(x, { ...mine, items: [mine.items[0], { asked: "punches", use: "punch", reps: 6 }, mine.items[4]] }); } });
+    expect(asked).toEqual(["4 march", "6 punch", "4 squat"]); expect(g.phase).toBe("won");
+  });
+  it("takes a list in the middle of a normal ride too", () => {
+    const g = newGame("normal"); g.phase = "ride"; g.leg = 2; g.storyDone = true; g.distance = 30; g.task = makeTask(g); const was = progressOf(g);
+    changePlan(g, mine); expect(g.task).toMatchObject({ own: true, move: "march", target: 4 }); expect(progressOf(g)).toBeCloseTo(was); follow(g); expect(g.phase).toBe("won"); expect(g.stats.did).toMatchObject({ plank: 10, jump: 3 });
+  });
+  it("still protects sore areas", () => {
+    const tasks = (sore: Sore[]) => { const g = newGame("normal", sore, 0, mine); return g.steps.map((_, i) => { g.stepNo = i; const k = makeTask(g); return k.kind === "reps" ? k.move : k.kind === "hold" ? k.hold : k.pose; }); };
+    expect(tasks(["knees"])).toEqual(["march", "punch", "plank", "march", "punch"]); expect(tasks(["back"])).toEqual(["march", "sit", "march", "march", "squat"]); expect(new Set(tasks(["knees", "back", "shoulders"]))).toEqual(new Set(["march"]));
+  });
+  it("lays a coach's sets out with their rests", () => {
+    const g = newGame("normal", [], 0, { name: "Coach", coach: { minutes: 10, gear: "dumbbells" }, items: [{ asked: "dumbbell squat", use: "squat", reps: 5, sets: 3, rest: 20 }, { asked: "press", use: "reach", reps: 5, sets: 2, rest: 15 }] });
+    expect(g.steps.map((s) => `${s.use} ${s.set}/${s.of}`)).toEqual(["squat 1/3", "squat 2/3", "squat 3/3", "reach 1/2", "reach 2/2"]);
+    const rests: number[] = []; let was = ""; follow(g, (x) => { if (x.phase === "rest" && was !== "rest") rests.push(x.restMs); was = x.phase; }); expect(rests.length).toBeGreaterThan(0); expect(rests.every((r) => r === 20000 || r === 15000)).toBe(true); expect(g.phase).toBe("won");
+  });
+  it("counts a plank only when it is flat and straight", () => {
+    expect(holding("plank", planked(), S, "normal")).toBe(true); expect(holding("plank", at(SPECS.stand), S, "normal")).toBe(false);
+    const b = planked(); b.lHip.y = b.rHip.y = 0.86; expect(holding("plank", b, S, "normal")).toBe(false); expect(plank(b)!.sag).toBe(true);
+  });
+});
+
+describe("few frames a second", () => {
+  const run = (drops: number[]) => { const c = newCounter(); return drops.map((d) => count("squat", c, at(mix(SPECS.stand, SPECS.squatB, d)), S, "normal")).filter((e) => e === "rep_ok").length; };
+  const deep = hipDrop(at(SPECS.squatB), S), to = (...d: number[]) => d.map((x) => x / deep);
+  it("counts a squat when the frame of standing tall was missed", () => { expect(run(to(0, 0.2, 0.35, 0.2, 0.09, 0.25, 0.35, 0.2, 0.08, 0.3, 0.35, 0.1, 0))).toBe(3); });
+  it("does not count little bounces at the bottom, or half squats", () => { expect(run(to(0, 0.35, 0.2, 0.35, 0.18, 0.35, 0.2, 0.35, 0))).toBe(1); expect(run(to(0, 0.18, 0.08, 0.18, 0.08, 0.18, 0))).toBe(0); });
+});
+
+describe("joint angles", () => {
+  const p = (x: number, y: number, z = 0): P3 => ({ x, y, z, v: 1 });
+  it("measures in three dimensions, so a knee bent towards the camera still reads right", () => {
+    expect(angleAt(p(0, 0), p(0, 1), p(0, 2))).toBeCloseTo(180); expect(angleAt(p(0, 0), p(0, 1), p(1, 1))).toBeCloseTo(90);
+    expect(angleAt(p(0, 1, 0), p(0, 1, -1), p(0, 2, -1))).toBeCloseTo(90); // thigh level, pointing at the camera: flat on the picture this looks straight
+  });
+  it("corrects straight legs fully and a deep bend not at all", () => { expect(straighten(165, 165)).toBe(180); expect(straighten(85, 165)).toBe(85); expect(straighten(120, 165)).toBeCloseTo(126); });
+  it("gives no number for a joint it cannot see", () => { const w = lift(at(SPECS.stand), S); w.lAnk.v = 0.2; expect(measureAngles(w)).not.toHaveProperty("lKne"); expect(measureAngles(w).rKne).toBeGreaterThan(165); });
+  it("reads each rep's deepest point, corrected for how the player stands", () => {
+    const a = new Angles(), task = { kind: "reps", move: "squat", target: 10, done: 0 } as const, crooked = (b: Body) => { const w = lift(b, S); w.lKne.z -= 0.02; w.rKne.z -= 0.02; return w; };
+    for (let i = 0; i < 90; i++) a.update(crooked(at(SPECS.stand)), 33, task, true);
+    expect(a.now.lKne).toBeGreaterThan(178); a.rep();
+    for (let t = 0; t < 2600; t += 33) a.update(crooked(at(moveSpec("squat", t))), 33, task, false);
+    const deep = a.rep()!; expect(deep).toBeGreaterThan(65); expect(deep).toBeLessThan(100); expect(a.rep()).toBeNull();
+    for (let t = 0; t < 2600; t += 33) a.update(crooked(at(mix(SPECS.stand, moveSpec("squat", t), 0.5))), 33, task, false);
+    expect(a.rep()!).toBeGreaterThan(deep + 15);
+  });
+});
+
+describe("form that can hurt", () => {
+  const squatting = () => { const g = newGame("normal"); g.phase = "ride"; g.task = { kind: "reps", move: "squat", target: 30, done: 0 }; return g; };
+  const watch = (g: Game, body: (t: number) => Body, ms: number, deg = {}, gentle = false) => { const q = new Posture(), out: string[] = []; for (let t = 0; t < ms; t += 33) { const l = q.watch(g, body(t), S, 33, true, gentle, deg); if (l) out.push(l); } return { out, q }; };
+  it("warns at once about a back that folds forward, kindly in gentle mode", () => {
+    expect(watch(squatting(), () => at(SPECS.squatB), 1000, { lean: 62 }).out).toEqual(["fix_lean_1"]); expect(watch(squatting(), () => at(SPECS.squatB), 1000, { lean: 62 }, true).out).toEqual(["fix_lean_g"]);
+    expect(watch(squatting(), () => at(SPECS.squatB), 1000, { lean: 35 }).out).toEqual([]);
+  });
+  it("warns about knees that fall in while the squat is still low", () => {
+    const b = at(SPECS.squatB), m = (b.lAnk.x + b.rAnk.x) / 2; b.lKne.x = m - 0.01; b.rKne.x = m + 0.01; const { out, q } = watch(squatting(), () => b, 600); expect(out).toEqual(["fix_knees_1"]); expect(RISK[q.risk!]).toContain("knees");
+  });
+  it("warns about dropping too fast, but only when it happens twice, and never for a slow squat", () => {
+    const drop = (every: number, down: number) => (t: number) => at(mix(SPECS.stand, SPECS.squatB, Math.min(1, (t % every) / down) * (t % every < every / 2 ? 1 : 0)));
+    expect(watch(squatting(), drop(2000, 120), 1500).out).toEqual([]); expect(watch(squatting(), drop(2000, 120), 3500).out).toEqual(["fix_fast_1"]); expect(watch(squatting(), drop(3000, 900), 12000).out).toEqual([]);
+  });
+  it("says nothing about speed when the camera is too slow to tell", () => {
+    let seen: Body | null = null; const slow = (t: number) => (t % 264 < 33 || !seen ? (seen = at(mix(SPECS.stand, SPECS.squatB, (1 - Math.cos((t / 2600) * 2 * Math.PI)) / 2))) : seen);
+    expect(watch(squatting(), slow, 20000).out).toEqual([]);
+  });
+  it("stops and makes the set easier after the third warning", () => {
+    const { out } = watch(squatting(), () => at(SPECS.squatB), 45000, { lean: 62 }); expect(out.slice(0, 3)).toEqual(["fix_lean_1", "fix_lean_2", "fix_ease"]);
+  });
 });
 
 describe("breaks, scenes and voice", () => {

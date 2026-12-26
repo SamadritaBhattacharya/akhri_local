@@ -49,6 +49,19 @@ BY_HAND = {
     "gu-IN": {"fix_up_g": "હાથ થોડા વધુ ઉપર. થઈ જશે.", "fix_side_1": "દરવાજો રોકો છો કે હવા? હાથ બાજુમાં, ખભા સુધી!", "fix_tilt_2": "બારીની બહાર ડોકિયું કરવાની મનાઈ છે! વચ્ચે, સીધા ઊભા રહો."},
     "pa-IN": {"fix_tall_1": "ਸੀਟ ਮਿਲੀ ਨਹੀਂ, ਤੇ ਬੈਠਣਾ ਸ਼ੁਰੂ? ਸਿੱਧੇ ਖੜ੍ਹੇ ਹੋ ਜਾਓ!"},
 }
+# Added on 26 December: Punjabi written by hand, one Kannada fix, and tips that came back wrong ("behind the toes", "never bend the elbow") and so stay in English.
+for _lang, _more in {
+    "pa-IN": {"fix_lean_1": "ਛਾਤੀ ਉੱਪਰ, ਪਿੱਠ ਸਿੱਧੀ! ਇਹੋ ਜਿਹੀ ਫਾਰਮ ਨੂੰ ਤਾਂ ਪਾਰਟਨਰ ਵੀ 'ਸੀਨ' 'ਤੇ ਛੱਡ ਦੇਵੇ।", "fix_lean_2": "ਪਿੱਠ ਸਿੱਧੀ ਰੱਖੋ! ਕਰੱਸ਼ ਵੇਖ ਰਿਹਾ ਹੈ, ਤੇ ਤੁਸੀਂ ਜ਼ਮੀਨ ਵੇਖ ਰਹੇ ਹੋ।", "fix_lean_g": "ਛਾਤੀ ਥੋੜ੍ਹੀ ਉੱਪਰ, ਪਿੱਠ ਸਿੱਧੀ। ਆਰਾਮ ਨਾਲ।", "fix_fast_1": "ਹੌਲੀ ਹੇਠਾਂ ਜਾਓ, ਤਿੰਨ ਤੱਕ ਗਿਣੋ! ਇੰਨੀ ਛੇਤੀ ਤਾਂ ਕਰੱਸ਼ ਦਾ ਜਵਾਬ ਵੀ ਨਹੀਂ ਆਉਂਦਾ।", "fix_fast_2": "ਹੌਲੀ ਹੇਠਾਂ, ਗੋਡੇ ਬਚਾਓ! ਕਾਹਲੀ ਵਿੱਚ ਤਾਂ ਪਹਿਲੀ ਡੇਟ ਵੀ ਵਿਗੜ ਜਾਂਦੀ ਹੈ।", "fix_fast_g": "ਹੌਲੀ ਹੇਠਾਂ ਜਾਓ, ਤਿੰਨ ਤੱਕ ਗਿਣ ਕੇ। ਕੋਈ ਕਾਹਲੀ ਨਹੀਂ।", "fix_sag_1": "ਹਿੱਪ ਉੱਪਰ, ਇੱਕ ਸਿੱਧੀ ਲਾਈਨ! ਇੰਨਾ ਝੁਕੋਗੇ ਤਾਂ ਪਾਰਟਨਰ ਵੀ ਸਪੋਰਟ ਨਹੀਂ ਦੇਵੇਗਾ।", "fix_sag_2": "ਹਿੱਪ ਚੁੱਕੋ! ਇਹ ਪਲੈਂਕ ਹੈ, ਸਸਤਾ ਝੂਲਾ ਨਹੀਂ।", "fix_sag_g": "ਹਿੱਪ ਥੋੜ੍ਹੇ ਉੱਪਰ। ਮੋਢਿਆਂ ਤੋਂ ਪੈਰਾਂ ਤੱਕ ਇੱਕ ਲਾਈਨ।", "fix_ease": "ਰੁਕੋ। ਦੋ ਲੰਬੇ ਸਾਹ ਲਓ। ਮੈਂ ਸੈੱਟ ਛੋਟਾ ਕਰ ਦਿੱਤਾ, ਹੁਣ ਹੌਲੀ ਤੇ ਸਹੀ ਕਰੋ।", "coach_rest": "ਬਹੁਤ ਵਧੀਆ। ਹੁਣ ਸਾਹ ਲਓ, ਅਗਲਾ ਸੈੱਟ ਆ ਰਿਹਾ ਹੈ।", "coach_rest2": "ਸੈੱਟ ਪੂਰਾ! ਹੱਥ ਪੈਰ ਢਿੱਲੇ ਛੱਡੋ।", "coach_go": "ਚਲੋ, ਅਗਲਾ ਸੈੱਟ। ਹੌਲੀ ਤੇ ਪੂਰਾ!", "coach_last": "ਇਹ ਆਖ਼ਰੀ ਸੈੱਟ ਹੈ। ਫਾਰਮ ਸਹੀ ਰੱਖਣਾ!", "hold_half": "ਅੱਧਾ ਹੋ ਗਿਆ! ਸਾਹ ਲੈਂਦੇ ਰਹੋ।", "plank_ready": "ਹੁਣ ਪਲੈਂਕ! ਕੈਮਰੇ ਵੱਲ ਪਾਸਾ ਕਰੋ, ਹੱਥ ਮੋਢਿਆਂ ਦੇ ਹੇਠਾਂ।"},
+    "kn-IN": {"Careful: push your knees out, over your toes": "ಎಚ್ಚರಿಕೆ: ಮೊಣಕಾಲುಗಳನ್ನು ಹೊರಕ್ಕೆ ತಳ್ಳಿ, ಕಾಲ್ಬೆರಳುಗಳ ನೇರಕ್ಕೆ ಇರಲಿ"},
+    "ur-IN": {k: k for k in ["Tip: the bent knee follows your toes"]},
+    "as-IN": {k: k for k in ["Tip: the bent knee follows your toes", "Tip: shoulders down, never snap the elbow"]},
+    "od-IN": {k: k for k in ["Tip: the bent knee follows your toes"]},
+    "ne-IN": {k: k for k in ["Tip: the bent knee follows your toes", "Tip: shoulders down, never snap the elbow"]},
+    "kok-IN": {k: k for k in ["Tip: the bent knee follows your toes", "Tip: shoulders down, never snap the elbow"]},
+    "te-IN": {k: k for k in ["Tip: shoulders down, never snap the elbow"]},
+    "sd-IN": {k: k for k in ["Tip: the bent knee follows your toes", "Tip: land softly with bent knees", "Tip: stand tall, keep breathing", "Tip: stand tall, land softly", "Careful: lift your hips into one straight line"]},
+}.items():
+    BY_HAND.setdefault(_lang, {}).update(_more)
 WRITER = (
     "You localise a funny workout game set on a Mumbai train into everyday spoken {lang}, in its own script. For each `items` entry write the same message natively under the same key. "
     "Keep any exercise instruction exact: the same body part, direction and action. Keep the tease about effort only; never mention body, weight, looks, religion, caste, region or gender. "
@@ -64,6 +77,8 @@ EDITOR = (
 # A cue that names the wrong body part could hurt someone, so each one is translated back and checked.
 CUES = {
     "fix_up": r"hand|arm", "fix_side": r"hand|arm", "fix_shape": r"hand|arm", "fix_still": r"hand|arm", "fix_low": r"hip|butt|waist|back|down|low|sit", "fix_tall": r"stand|straight|up",
+    "fix_lean": r"back|chest|spine|straight", "fix_fast": r"slow|gentl|eas", "fix_sag": r"hip|waist|back|butt", "Careful: push": r"knee", "Tip: heels": r"knee", "Tip: the bent": r"knee", "Tip: hands": r"hand", "Tip: land": r"knee", "Careful: chest": r"back|chest", "Careful: go down": r"slow", "Careful: lift": r"hip|waist|butt",
+    "Turn side-on": r"side", "A small hop": r"knee", "Sit back like": r"sit|chair",
     "fix_tilt": r"shoulder|straight|middle|cent", "fix_knees": r"knee", "fix_march": r"knee", "fix_lunge": r"knee|foot|feet|leg|side|bend|lean", "fix_punch": r"hand|arm",
     "Knees up": r"knee", "Reach both": r"hand|arm", "Sit back": r"hip|waist|butt|sit", "Step wide": r"knee", "Straighten one arm": r"arm|hand", "Both arms": r"arm|hand", "Arms": r"arm|hand", "One arm": r"arm|hand", "Half squat": r"palm|hand",
 }
@@ -94,10 +109,10 @@ def screen_text() -> tuple[set[str], set[str], set[str]]:
         plain |= {m for line in src.splitlines() if "setStatus(" in line or "setError(" in line for m in re.findall(string, line) if " " in m and ");" not in m}
         formal |= set(re.findall(r"\bformal\(" + string, src)) | set(re.findall(r"<Both text=" + string, src))
         formal |= {m for g in re.findall(r"<Both text=\{(.+?)\} />", src) for m in re.findall(string, g)}
-    formal |= {"My knees", "My back", "My shoulders"}
-    plain |= {"of {n}", "Aunty", "Conductor", "Ticket checker", "Announcement", "Hold the squat", "Loading the pose tracker", "Opening the doors", "You are the announcer", "Sell samosas", "Praise Aunty", "Your best excuse", "Hero's entry"}
+    formal |= {"My knees", "My back", "My shoulders"} | set(re.findall(r'"(Careful: [^"]+)"', (FRONT / "core" / "posture.ts").read_text(encoding="utf-8"))) | set(re.findall(r'"(Tip: [^"]+)"', (FRONT / "core" / "config.ts").read_text(encoding="utf-8")))
+    plain |= {"Knee", "Hip", "Arm", "Elbow", "Full rep: {n}° or less", "Full rep: {n}° or more", "Dumbbells", "Resistance band", "Water bottles", "Backpack", "of {n}", "Aunty", "Conductor", "Ticket checker", "Announcement", "Hold the squat", "Loading the pose tracker", "Opening the doors", "You are the announcer", "Sell samosas", "Praise Aunty", "Your best excuse", "Hero's entry"}
     cfg = (FRONT / "core" / "config.ts").read_text(encoding="utf-8")
-    plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
+    plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|jump|sit|plank|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
     hints |= set(re.findall(r"hint: " + string, cfg)) | {"Stay low for bonus money. Stand up any time."}
     return {x for x in plain - formal - hints if re.search("[a-z]", x, re.I)}, formal, hints
 

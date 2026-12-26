@@ -65,10 +65,26 @@ AI never counts reps. MediaPipe finds the joints in the browser, and a small sta
 - Everything is measured against your own standing position. The outline follows you and measures again when you move closer or further back and stand still.
 - "Down" and "up" have separate limits, so a shaky camera does not count twice.
 - Half squats earn nothing on Fast local and Virar fast.
+- A slow phone may see only three frames a second and miss the moment you stand tall. So for squats, coming most of the way up and going down again also counts as a rep.
 - If your knees are hidden, nothing counts and the game says so.
 - Feet use the ankle, heel and toe. If the camera cuts them off, the game asks for them, then plays from your knees.
 - The points it is tracking are drawn on you. Red means it is not sure.
 - If two people are in the picture, the game picks the central one with visible legs and stays with them.
+
+### Angles in degrees
+
+`frontend/core/angles.ts` works out joint angles from MediaPipe's 3D points. Straight legs often read about 165°, so the first standing moments set a correction, which fades out by 90°. Angles are shown and saved, but they never decide whether a rep counts.
+
+| Exercise | Joint | Full rep |
+|---|---|---|
+| Squat | Knee | 110° or less |
+| Seat hold | Knee | 115° or less |
+| Side lunge | Knee | 135° or less |
+| March | Hip | 120° or less |
+| Reach | Arm | 150° or more |
+| Punch | Elbow | 150° or more |
+
+Checked on 68 frames of a real side-on squat (Wikimedia Commons, "Bodyweight Squats.gif"), where the flat picture shows the true knee angle: about 3° off on average between 70° and 130°, 5° over the whole squat, and up to 18° at the worst frame.
 
 ### One pose, four uses
 
@@ -92,6 +108,10 @@ She spots eleven mistakes, teases you once and says how to fix it. For example: 
 - A mistake must last 1.5 seconds, so she leaves you alone while you move into a pose. She does not repeat the same complaint within 14 seconds.
 - It is advice only and never costs money. Gentle Aunty has kind versions.
 
+### Warnings that can prevent an injury
+
+Four mistakes are treated as risky: a back that leans more than 50°, knees falling in, dropping into a squat in under 0.15 s twice, and hips sagging in a plank. They show a "Careful" banner at once and Aunty says the fix with a joke about your crush or partner. Every third warning makes the set two reps shorter. The limits are drafts and need a trainer's review.
+
 ### Seat Fight
 
 You hold a squat and argue. Saaras hears you, Prism judges the excuse, Sarvam 105B writes the reply and Bulbul speaks it. The Trust Meter shows Prism's probabilities. There are at most two exchanges. Each verdict is stamped across the screen, so anyone watching sees that words changed the workout: a good reason wins the seat, a bad one adds two squats, and winning forgives them.
@@ -114,7 +134,7 @@ When six of the last eight reps were bad, or the player keeps stopping, the tick
 
 The mic listens during the workout while its light is on. A clip is sent only after about 0.3 s of clear speech, so stomping and breathing are dropped, and at most eight are sent a minute. It is off while any character speaks.
 
-`/api/talk` finds out which language was spoken, checks for pain, then lets 105B answer with the live ride numbers and choose one action: chai, water, express, easier, harder, pause, stop, or nothing. Talk meant for somebody else is ignored. The code decides what an action does; the model only names it.
+`/api/talk` finds out which language was spoken, checks for pain, then lets 105B answer with the live ride numbers and choose one action: change the list, chai, water, express, easier, harder, pause, stop, or nothing. Talk meant for somebody else is ignored. The code decides what an action does; the model only names it.
 
 At each station, and on the scorecard, she also says one new line about how the ride is really going.
 
@@ -134,7 +154,13 @@ The ride and the fare wait during a voice task, but not while the player just ta
 
 ## Your own workout
 
-`/api/plan` takes words, a voice clip or a YouTube link. For a link, only the video id is used, to ask YouTube for the title. 105B maps each exercise to one of the five moves or five poses, and `clean_plan` in [rules.py](../backend/rules.py) keeps the amounts safe. The list replaces the normal deck and repeats until home. Sore areas are still swapped.
+`/api/plan` takes words, a voice clip or a YouTube link. For a link, only the video id is used, to ask YouTube for the title. 105B maps each exercise to one of six moves, two holds (seat hold and plank) or five poses, and `clean_plan` in [rules.py](../backend/rules.py) keeps the player's own numbers within safe limits.
+
+- The list replaces the normal deck, in order. The train moves with it, and the ride ends when it is done. There are no surprise poses and no inspections. Seat Fight and Jhooth Pakda still play.
+- To change it by voice, 105B only says what to change. The code changes the list, because the model sometimes lost an item or a number.
+- With a time and equipment, `/api/plan` works as a coach: sets, rests and rounds that fit the minutes. The form tips are fixed text, never written by the model.
+- Fare stops during rests and holds. Jumps are never required: a march step counts too.
+- Sore areas are still swapped. A sore area the player types is matched to knees, back or shoulders on the device. If it isn't known, only marching is left. Serious words lock the start until a doctor has said yes.
 
 ## Points and records
 
@@ -150,6 +176,7 @@ Clean rep 10, argument 50, pose 20, voice task 20, inspection passed 30, dare of
 | Reading text | Mukta | Clear in Hindi and English |
 | Numbers | Split-flap digits | Old station boards, readable from far away |
 | 3D | Smooth clay shapes, all made in code | Friendly, and nothing to download |
+| Landing music | Our own tune, made in the browser, off until you switch it on | No licence needed, and nobody likes a page that starts singing |
 | Sound | Made in the browser: dhol, rails, passengers, horn, station bell, chai, coins, applause | Nothing to download. The beat speeds up with the train, and everything goes silent while the mic is open |
 
 The landing page is one camera move: outside the train, to Aunty at the door, then inside. The train, horn, moves and Aunty all respond to the visitor. People who ask their device for less motion get a calmer version.
@@ -175,4 +202,4 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 
 ## Not tested yet
 
-The camera path was tested by filming the 3D character and playing the film back as a webcam. Calibration and march counting passed live, and squats were counted from the same kind of film. The always-on mic was tested with computer-made Bengali and Hindi speech. The 12 smaller languages were tested the same way, with a borrowed voice asking a question in each. The mic and speaker menus were tested with Chrome's pretend devices. It still needs native speakers, real headphones, a real person, a real microphone and a real phone.
+The camera path was tested by filming the 3D character and playing the film back as a webcam. Calibration and march counting passed live. Film of a real person was also played as a webcam: every squat done while the ride was running was counted, even at about four frames a second. Planks and jumps have not been tried with a real body. The always-on mic was tested with computer-made Bengali and Hindi speech. The 12 smaller languages were tested the same way, with a borrowed voice asking a question in each. The mic and speaker menus were tested with Chrome's pretend devices. It still needs native speakers, real headphones, a real person, a real microphone and a real phone.

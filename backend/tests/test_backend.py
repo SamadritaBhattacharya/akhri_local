@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import main  # noqa: E402
 import sarvam  # noqa: E402
-from rules import RateLimiter, clean_plan, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id  # noqa: E402
+from rules import RateLimiter, clean_plan, command_from, fit_time, is_claim, is_contradiction, edit_plan, lost_numbers, minutes_in, names_new_list, pain_level, plan_seconds, said_it, spoken_language, verdict_from, video_id  # noqa: E402
 
 
 @pytest.fixture
@@ -234,7 +234,50 @@ def test_only_a_video_id_leaves_a_link():
 
 def test_plan_keeps_only_countable_moves_in_safe_amounts():
     got = clean_plan([{"asked": "squats", "use": "squat", "reps": 500}, {"asked": "swim", "use": "swim", "reps": 9}, "x", {"asked": "tree", "use": "patli", "reps": "?"}, {"use": "march", "reps": 1}])
-    assert [(i["use"], i["reps"]) for i in got] == [("squat", 20), ("patli", 1), ("march", 10)] and clean_plan("nope") == []
+    assert [(i["use"], i["reps"]) for i in got] == [("squat", 40), ("patli", 1), ("march", 1)] and clean_plan("nope") == []
+
+
+def test_plan_keeps_the_players_own_numbers():
+    got = clean_plan([{"use": "march", "reps": 4}, {"use": "sit", "reps": 0, "seconds": 20}, {"use": "plank", "seconds": 10}, {"use": "jump", "reps": 3}, {"use": "squat", "reps": 4}, {"use": "march", "reps": 0, "seconds": 30}, {"use": "plank", "seconds": 9999}])
+    assert [(i["use"], i.get("seconds") or i["reps"]) for i in got] == [("march", 4), ("sit", 20), ("plank", 10), ("jump", 3), ("squat", 4), ("march", 30), ("plank", 120)]
+
+
+@pytest.mark.parametrize("minutes", [5, 10, 15, 20, 30])
+def test_coach_fits_the_time_they_have(minutes):
+    items = clean_plan([{"use": "squat", "reps": 10, "sets": 3, "rest": 30}, {"use": "reach", "reps": 10, "sets": 3, "rest": 30}, {"use": "punch", "reps": 20, "sets": 3, "rest": 25}, {"use": "sit", "seconds": 20, "sets": 2, "rest": 30}], coach=True)
+    total = (plan_seconds(fit_time(items, minutes)) + 210) / 60
+    assert abs(total - minutes) <= max(1.5, minutes * 0.2)
+
+
+def test_coach_route_and_changing_a_list(client, monkeypatch):
+    fake(monkeypatch, {"equipment": "dumbbells", "name": "Coolie", "items": [{"asked": "goblet squat", "use": "squat", "reps": 8, "seconds": 0, "sets": 3, "rest": 30}], "remove": [{"number": 3, "use": "plank"}], "change": [{"number": 1, "use": "squat", "reps": 10, "seconds": 0}], "text": "Chalo", "speech": "चलो"})
+    r = client.post("/api/plan", data={"coach": "true", "minutes": "10", "text": "12 minute hai"}).json()
+    assert r["coach"] == {"minutes": 12, "gear": "dumbbells"} and r["items"][0]["rest"] == 30 and r["items"][0]["sets"] >= 2
+    now = json.dumps([{"asked": "squat", "use": "squat", "reps": 4}, {"asked": "seat", "use": "sit", "seconds": 20}, {"asked": "plank", "use": "plank", "seconds": 10}])
+    r = client.post("/api/plan", data={"text": "plank hata do, 10 squats", "speak": "true", "current": now}).json()
+    assert [(i["use"], i.get("seconds") or i["reps"]) for i in r["items"]] == [("squat", 10), ("sit", 20)] and r["reply"]["text"] == "Chalo" and r["lang"] == "hinglish"
+    assert client.post("/api/plan", data={"text": "plank", "current": "not json"}).status_code == 200
+
+
+def test_changes_to_a_list_are_made_by_the_code():
+    now = clean_plan([{"asked": "march", "use": "march", "reps": 4}, {"asked": "plank", "use": "plank", "seconds": 10}])
+    assert edit_plan(now, {"remove": [{"number": 1, "use": "plank"}, {"number": 9, "use": "lunge"}, "x"], "change": [{"number": 1, "use": "march", "reps": 0, "seconds": 0}], "add": [{"use": "jump", "reps": 3}]}) == [now[0], {"asked": "", "use": "jump", "reps": 3}]
+    assert edit_plan(now, {"change": [{"number": 2, "use": "plank", "reps": 0, "seconds": 25}]})[1]["seconds"] == 25
+    assert edit_plan(now, {"change": [{"number": 2, "use": "plank", "reps": 5, "seconds": 0}]}) == now
+
+
+def test_a_new_list_is_told_from_a_change():
+    assert all(map(names_new_list, ("only 5 squats now", "mujhe 10 squats aur 5 jumps karne hai", "4 platform march, 20sec seat squat, 10sec plank")))
+    assert not any(map(names_new_list, ("remove the plank", "make it 10 squats and 5 jumps", "plank 30 second aur squat 10 kar do", "5 punches bhi add karo", "10 seconds instead of 20", "sirf plank hata do")))
+
+
+def test_a_number_that_got_lost_is_noticed():
+    items = clean_plan([{"use": "lunge", "reps": 10}, {"use": "march", "reps": 10}])
+    assert lost_numbers("10 lunges and 20 marches", items, 0) and not lost_numbers("10 lunges, 10 marches, 3 rounds", items, 3)
+
+
+def test_time_is_read_from_what_was_said():
+    assert [minutes_in(x) for x in ("mere paas 15 minute hai", "20 min, dumbbells", "मेरे पास १० मिनट हैं", "aadha ghanta", "two dumbbells", "999 min")] == [15, 20, 10, 30, None, 60]
 
 
 def test_plan_route(client, monkeypatch):

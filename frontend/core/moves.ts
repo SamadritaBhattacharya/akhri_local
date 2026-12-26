@@ -1,17 +1,20 @@
 // Rep counters. One small state machine per move: landmarks in, events out. No camera needed to test them.
 import { type Body, type Stand, mid, visible } from "./body";
-import type { Level, MoveId } from "./config";
+import type { HoldId, Level, MoveId } from "./config";
 
 export type RepEvent = "rep_ok" | "rep_bad" | null;
-export type Counter = { phase: "ready" | "out"; peak: number; hit: boolean; side: "l" | "r" | null };
+export type Counter = { phase: "ready" | "out"; peak: number; hit: boolean; side: "l" | "r" | null; low?: number };
 export const newCounter = (): Counter => ({ phase: "ready", peak: 0, hit: false, side: null });
 
-/** `amount` is how far into the move the player is: 0 at rest, 1 at a full rep. */
-function cycle(c: Counter, amount: number, start: number, end: number, bar: number): RepEvent {
+/** `amount` is how far into the move the player is: 0 at rest, 1 at a full rep.
+ * A slow phone sees few frames and can miss the moment of standing tall. So coming up past `turn` (about a quarter of a deep squat) and going down again also ends a full rep. */
+function cycle(c: Counter, amount: number, start: number, end: number, bar: number, turn = 0): RepEvent {
   if (c.phase === "ready") {
-    if (amount > start) { c.phase = "out"; c.peak = amount; }
+    if (amount > start) { c.phase = "out"; c.peak = c.low = amount; }
     return null;
   }
+  if (c.peak >= bar && (c.low ?? 1) < Math.max(turn, turn * 2 * c.peak) && amount > c.low! + 0.05) { c.peak = c.low = amount; c.hit = amount >= bar; return "rep_ok"; }
+  c.low = amount >= c.peak ? amount : Math.min(c.low ?? amount, amount);
   c.peak = Math.max(c.peak, amount);
   c.hit = c.peak >= bar;
   if (amount >= end) return null;
@@ -26,11 +29,26 @@ export function hipDrop(b: Body, s: Stand): number {
 
 export const SQUAT_BAR: Record<Level, number> = { easy: 0.13, normal: 0.25, beast: 0.29 };
 
+/** A plank seen from the side. `line` is the angle at the hip: 180 is one straight line. */
+export function plank(b: Body): { flat: boolean; line: number; sag: boolean } | null {
+  const sure = (k: "l" | "r") => Math.min(b[`${k}Sho`].v, b[`${k}Hip`].v, b[`${k}Kne`].v), k = sure("l") >= sure("r") ? "l" : "r";
+  if (sure(k) < 0.4) return null;
+  const s = b[`${k}Sho`], h = b[`${k}Hip`], n = b[`${k}Kne`], dx = n.x - s.x, dy = n.y - s.y;
+  const a = Math.atan2(s.y - h.y, s.x - h.x) - Math.atan2(n.y - h.y, n.x - h.x), line = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * (180 / Math.PI);
+  return { flat: Math.abs(dy) < Math.abs(dx) * 0.6, line, sag: Math.abs(dx) > 0.01 && h.y > s.y + (dy * (h.x - s.x)) / dx };
+}
+export const PLANK_LINE = 155;
+export function holding(hold: HoldId, b: Body, s: Stand, level: Level): boolean {
+  if (hold === "sit") return visible(b) && hipDrop(b, s) > SQUAT_BAR[level] * 0.85; // a little rise near the end is fine
+  const p = plank(b);
+  return !!p && p.flat && p.line >= PLANK_LINE;
+}
+
 export function count(move: MoveId, c: Counter, b: Body, s: Stand, level: Level): RepEvent {
   switch (move) {
     case "squat": {
       if (!visible(b)) return null;
-      return cycle(c, hipDrop(b, s), 0.1, 0.06, SQUAT_BAR[level]);
+      return cycle(c, hipDrop(b, s), 0.1, 0.06, SQUAT_BAR[level], 0.13);
     }
     case "march": {
       if (!visible(b, ["lHip", "rHip", "lKne", "rKne"])) return null;
@@ -40,6 +58,12 @@ export function count(move: MoveId, c: Counter, b: Body, s: Stand, level: Level)
       if (c.phase === "ready") { if (Math.max(l, r) > 0.28) { c.phase = "out"; c.side = l > r ? "l" : "r"; c.peak = Math.max(l, r); } return null; }
       const now = c.side === "l" ? l : r;
       return cycle(c, now, 0.28, 0.18, level === "easy" ? 0.32 : 0.45);
+    }
+    case "jump": {
+      if (!visible(b)) return null;
+      // Hips and shoulders leave their standing height together. Jumping is never required, so a march step fills the same rep.
+      const rise = Math.min(s.hipY - mid(b.lHip, b.rHip).y, s.shoY - mid(b.lSho, b.rSho).y) / s.leg, knee = (s.kneeY - Math.min(b.lKne.y, b.rKne.y)) / Math.max(0.05, s.kneeY - s.hipY);
+      return cycle(c, Math.max(rise / 0.08, knee / 0.4), 0.6, 0.35, 1);
     }
     case "reach": {
       if (!visible(b, ["lSho", "rSho"]) || b.lWri.v < 0.3 || b.rWri.v < 0.3) return null;

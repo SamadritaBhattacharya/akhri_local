@@ -29,7 +29,7 @@ You stand in front of your camera and appear inside a Mumbai local. A chalk outl
 
 ## Play
 
-1. Pick a speed, tell it what is sore, and answer the health check.
+1. Pick a speed, tell it what is sore (or type it under **Something else**), and answer the health check.
 2. Stand about two metres back until your whole body fits.
 3. Fill the outline. Reps push the train and pay the fare.
 4. Pay the conductor ₹60 to go faster, or buy a ₹40 chai to rest. Water is free. At a station you can also buy by raising one hand.
@@ -46,7 +46,7 @@ You stand in front of your camera and appear inside a Mumbai local. A chalk outl
 
 Reps never stop for a chat. The ride waits only for the arguments, the voice tasks and the Talk button. If the mic can't hear you, tap a reply instead. 
 
-The screens come in Hinglish, English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo.
+Choose **Auto** and the screens switch to the language you speak, after two answers in a row in it. Or pick one yourself: the screens come in Hinglish, English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Odia, Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo.
 
 ### Mic and speaker
 
@@ -56,11 +56,22 @@ At the end, **Share PDF** sends your scorecard as a PDF, or saves it if your dev
 
 ### Your own workout
 
-Type or say your exercises, or paste a YouTube workout link, and Sarvam 105B turns them into a ride. The camera can count five moves and five poses, so burpees become marching and a plank becomes a held half squat; the game shows you every swap. For a video we read only its title. Nobody watches it.
+Type or say a list, such as "4 platform march, 20 sec seat squat, 10 sec plank, 3 free jumps and 4 squats". The ride then asks for exactly those, in that order, with those numbers, and ends when the list is done. Aunty still argues with you on the way.
+
+- **Change it while riding.** Say "plank hata do" or "make it 10 squats" and the rest of the ride changes.
+- **Let Aunty coach you.** Say your time and equipment, such as "15 minutes, one resistance band", and she builds sets with rests and leads you through them.
+- The camera can count six moves, two holds and five poses, so burpees become marching. The game shows you every swap before you start. If something is sore, it picks the gentler move.
+- You can also paste a YouTube workout link. We read only its title. Nobody watches the video.
+
+### Your form, in degrees
+
+The game measures your knee, hip, arm and elbow angles and draws the number next to the joint. It keeps the deepest angle of each rep and puts your average on the scorecard. On film of a real person squatting side-on, it was within about 3° between 70° and 130°. One camera has to guess depth, so treat it as a good guide, not a medical measurement.
+
+If your back folds, your knees fall in, you drop too fast or your hips sag in a plank, you see a warning at once and Aunty tells you the fix: "Chest upar, peeth seedhi! Aisi form ko toh partner bhi 'seen' pe chhod dega." After three warnings she makes the set shorter. This can lower the risk. It can't promise you won't get hurt.
 
 ### Coming back tomorrow
 
-You get points, titles, a day streak that allows two rest days, personal bests, the last 14 days, and a new dare every day. If most of your reps are sloppy for a while, the ticket checker comes and wants five clean ones. All of this is saved in your browser, without an account.
+The setup page shows what you did today: rides, minutes and reps. You get points, titles, a day streak that allows two rest days, personal bests, the last 14 days, and a new dare every day. If most of your reps are sloppy for a while, the ticket checker comes and wants five clean ones. All of this is saved in your browser, without an account.
 
 ## Run it on your computer
 
@@ -122,11 +133,11 @@ One argument uses the first four: the voice becomes text, Prism judges it, 105B 
 - To answer you, Aunty gets your ride numbers, such as reps, money and streak. She never gets your health answers.
 - A YouTube link is used only to ask YouTube for the title.
 - A ticket photo is sent only if you add one. We read two station names from it and do not keep it.
-- Health answers stay in your browser.
+- Health answers stay in your browser. So does anything you type about a sore area.
 - The Sarvam key stays on the backend. The browser never sees it.
 - Mentioning pain stops the exercise and the jokes. Chest pain, fainting or trouble breathing ends the ride and tells you to get urgent help.
 
-**Languages:** the English lines were written by hand. Sarvam 105B wrote ten other languages and corrected their translated screens. Sarvam Translate wrote the other 12: Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo. Bulbul has no voice for those 12, so the closest language's voice reads them, and pain words are also matched in the language itself. Bodo, Maithili, Dogri and Kashmiri can be mistaken for a bigger neighbour, so pick them in the menu for the best result. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. To add missing text, run `python make_lang.py` in `backend/`.
+**Languages:** the English lines were written by hand. Sarvam 105B wrote ten other languages and corrected their translated screens. Sarvam Translate wrote the other 12: Assamese, Urdu, Nepali, Konkani, Maithili, Dogri, Sindhi, Kashmiri, Sanskrit, Santali, Manipuri and Bodo. Bulbul has no voice for those 12, so the closest language's voice reads them, and pain words are also matched in the language itself. Bodo, Maithili, Dogri and Kashmiri can be mistaken for a bigger neighbour, so pick them in the menu for the best result. Each exercise line was translated back to check that it names the right body part. Native speakers have not reviewed them yet, so safety text also shows the English. The newest texts are not in Bodo, Dogri, Kashmiri, Maithili, Manipuri, Sanskrit and Santali yet, so those show English there. To add missing text, run `python make_lang.py` in `backend/`.
 
 ## Folders
 

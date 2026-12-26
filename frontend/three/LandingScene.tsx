@@ -87,7 +87,7 @@ export default function LandingScene({ active, onAunty }: { active: boolean; onA
         <Lightformer intensity={0.9} color="#6fd1c6" position={[5, 2, 2]} scale={[5, 5, 1]} />
         <Lightformer intensity={0.7} color="#ee6c4d" position={[0, 1, -6]} scale={[9, 2, 1]} />
       </Environment>
-      <group ref={out}><Exterior dest="बोरिवली BORIVALI 00:58" onAunty={onAunty} /></group>
+      <group ref={out}><Exterior dest="आख़री लोकल  AKHRI LOCAL" onAunty={onAunty} /></group>
       <group ref={inn} visible={false}>
         <Compartment next="अगला स्टेशन  DADAR" />
         <CompartmentLights />

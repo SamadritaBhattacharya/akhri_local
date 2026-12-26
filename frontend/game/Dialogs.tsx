@@ -9,7 +9,7 @@ import { SplitFlap } from "@/components/SplitFlap";
 import { english, roast } from "./api";
 import { facts } from "./facts";
 import { scorecardPdf } from "./pdf";
-import { time } from "./Records";
+import { Today, time } from "./Records";
 import { hush, sayReply } from "./voice";
 
 function Modal({ title, children }: { title: string; children: React.ReactNode }) {
@@ -51,6 +51,8 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
   const big = won ? "घर आ गया!" : lost ? "उतरो!" : "फिर मिलेंगे!";
   const title = won ? t("Home! Ride time: {time}", { time: time(s.rideMs) }) : lost ? t("Out of money near {name}", { name: where }) : t("You got off near {name}", { name: where });
   const stats: [string, string][] = [[`${points}`, t("points")], [`₹${Math.round(s.earned)}`, t("earned")], [`₹${Math.round(s.spent)}`, t("spent on comfort")], [`${s.argumentsWon}`, t("arguments won")], [`${s.voiceWins}`, t("voice tasks won")], [`${s.poses}`, t("outlines filled")], [`${g.bestCombo}`, t("best combo")], ...(sample ? [] : [[`${progress.streak}`, t("day streak")] as [string, string]])];
+  const squat = s.deg.squat;
+  if (squat) stats.push([`${Math.round(squat.sum / squat.n)}°`, t("average knee angle")], [`${squat.best}°`, t("deepest squat")]);
   const said = s.bestExcuse;
 
   // Aunty's last word, written from this ride's real numbers.
@@ -96,8 +98,10 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
         <div className="ticket mt-8 grid gap-8 p-7 md:grid-cols-[1.1fr_1fr] md:p-10">
           <div><SplitFlap value={s.cleanReps} pad={3} label={t("clean reps")} className="text-8xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">{t("clean reps")}</p></div>
           <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
+          {squat && <p className="text-lg md:col-span-2">{t("180° is standing straight and 90° is a chair-deep squat. One camera can only estimate this, so expect it to be a few degrees off.")}</p>}
           {said && <p className="border-t-3 border-dashed border-ink pt-6 text-2xl font-bold md:col-span-2"><span className="khand block text-xl text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-2 block text-xl font-normal">{meaning}</span>}</p>}
         </div>
+        {!sample && <Today p={progress} />}
         <div className="mt-9 flex flex-wrap gap-4"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button><button className="btn btn-paper" disabled={!pdf} onClick={() => void share()}>{t("Share PDF")}</button><button className="btn btn-paper" disabled={!pdf} onClick={download}>{t("Download PDF")}</button></div>
         <p role="status" className="mt-4 min-h-8 text-xl">{note}</p>
       </div>

@@ -54,6 +54,20 @@ export class Stage {
     c.restore();
   }
 
+  /** Degrees beside the joints that matter now. Green is a full rep, yellow is on the way, red is form that can hurt. */
+  angles(b: Body, aspect: number, list: { joint: Joint; deg: number; ok: boolean }[], risky: boolean) {
+    const c = this.el.getContext("2d")!, { k, x } = this.map(aspect), size = Math.max(18, k * 0.036), mid = (b.lHip.x + b.rHip.x) / 2;
+    c.save(); c.font = `700 ${size}px ${getComputedStyle(this.el).fontFamily}`; c.textAlign = "center"; c.textBaseline = "middle";
+    for (const { joint, deg, ok } of list) {
+      const px = x + b[joint].x * k, py = b[joint].y * k, out = b[joint].x < mid ? -1 : 1, text = `${deg}°`, w = c.measureText(text).width + size * 0.8, h = size * 1.35, cx = Math.max(w / 2 + 4, Math.min(this.el.width - w / 2 - 4, px + out * (w / 2 + k * 0.035)));
+      c.fillStyle = risky ? "#c5301f" : ok ? GREEN : YELLOW; c.strokeStyle = "#10262b"; c.lineWidth = Math.max(2, k * 0.004);
+      c.beginPath(); c.roundRect(cx - w / 2, py - h / 2, w, h, h / 2); c.fill(); c.stroke();
+      c.fillStyle = risky ? "#fff" : "#10262b"; c.fillText(text, cx, py + size * 0.06);
+      c.beginPath(); c.arc(px, py, Math.max(5, k * 0.012), 0, 7); c.lineWidth = Math.max(3, k * 0.006); c.strokeStyle = risky ? "#ff6b57" : ok ? GREEN : YELLOW; c.stroke();
+    }
+    c.restore();
+  }
+
   outline(s: Shape, aspect: number, opts: { ok: Record<string, boolean>; fill: number; dim?: boolean }) {
     const c = this.el.getContext("2d")!, { k, x } = this.map(aspect), L = this.line;
     if (L.width !== this.el.width || L.height !== this.el.height) { L.width = this.el.width; L.height = this.el.height; }

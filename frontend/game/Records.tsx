@@ -1,10 +1,24 @@
 "use client";
 // The season pass: streak, points, title, today's dare and the last two weeks. All of it lives in this browser.
-import { POINTS } from "@/core/config";
+import { HOLDS, MOVES, POINTS, POSES } from "@/core/config";
 import { lang, t } from "@/core/i18n";
-import { challengeOf, rankOf, streakNow, today, type Progress } from "@/core/save";
+import { challengeOf, rankOf, streakNow, today, todayOf, type Progress } from "@/core/save";
 
 export const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+const names: Record<string, { name: string }> = { ...MOVES, ...HOLDS, ...POSES };
+/** What has been done since midnight, in one glance. */
+export function Today({ p }: { p: Progress }) {
+  const d = todayOf(p), list = Object.entries(d.did).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  if (!d.rides) return null;
+  return (
+    <section aria-labelledby="today" className="mt-6 rounded-2xl border-3 border-ink bg-signal p-5 text-ink md:p-6">
+      <h2 id="today" className="khand text-3xl font-bold">{t("Today so far")}</h2>
+      <dl className="khand mt-2 flex flex-wrap gap-x-10 gap-y-3 text-lg font-bold [&_dd]:text-5xl [&_dd]:tabular-nums"><div><dd>{time(d.ms)}</dd><dt>{t("minutes moving")}</dt></div><div><dd>{d.rides}</dd><dt>{t("workouts")}</dt></div><div><dd>{d.reps}</dd><dt>{t("clean reps")}</dt></div></dl>
+      {list.length > 0 && <ul className="mt-4 flex flex-wrap gap-2 text-lg font-bold">{list.map(([k, n]) => <li key={k} className="rounded-md bg-paper px-3 py-1"><span className="tabular-nums">{k in MOVES ? n : t("{n} s", { n })}</span> {t(names[k]?.name ?? k)}</li>)}</ul>}
+    </section>
+  );
+}
 
 export function Records({ p }: { p: Progress }) {
   const rank = rankOf(p.points), dare = challengeOf(), done = p.challengeDay === today(), now = new Date();

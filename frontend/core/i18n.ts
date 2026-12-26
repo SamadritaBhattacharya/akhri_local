@@ -15,6 +15,11 @@ export const ENGLISH: Partial<Record<Lang, string>> = {
 };
 /** Bulbul has no voice of its own for these, so the closest language reads them. */
 export const borrowedVoice = (l: Lang) => LANGS.findIndex(([x]) => x === l) >= 12;
+/** "Auto" starts from what the browser is set to. English stays Hinglish, because most Indian browsers are in English anyway. */
+export function browserLang(list: readonly string[] = typeof navigator === "undefined" ? [] : navigator.languages): Lang {
+  for (const x of list) { const code = x.toLowerCase().split("-")[0].replace(/^or$/, "od"); if (code === "en") continue; const hit = LANGS.find(([l]) => l.split("-")[0] === code); if (hit) return hit[0]; }
+  return "hinglish";
+}
 type Words = { lines: Partial<Record<LineId, string>>; ui: Record<string, string> };
 
 const EMPTY: Words = { lines: {}, ui: {} };

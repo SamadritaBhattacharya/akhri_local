@@ -1,5 +1,5 @@
 import { lang } from "@/core/i18n";
-import type { PlanItem } from "@/core/engine";
+import type { Plan, PlanItem } from "@/core/engine";
 import type { LineId } from "@/core/lines";
 import type { Facts } from "./facts";
 
@@ -12,20 +12,24 @@ export type Said = Blob | string;
 export type ShoutResult = { heard: string; pain: Pain; score: number; ok: boolean };
 export type ActResult = { heard: string; pain: Pain; grade?: "great" | "okay" | "weak"; reply?: Reply };
 export type Act = "announce" | "hawker" | "flatter" | "excuse" | "dialogue";
-export type Action = "chai" | "water" | "express" | "easier" | "harder" | "pause" | "stop" | "ignore" | "none";
+export type Action = "chai" | "water" | "express" | "easier" | "harder" | "pause" | "stop" | "change" | "ignore" | "none";
 export type CommandResult = { heard: string; pain: Pain; action: Action };
 export type TalkResult = CommandResult & { reply?: Reply; lang?: string };
-export type PlanResult = { heard: string; pain: Pain; video?: string; name?: string; items: PlanItem[]; line?: string };
+export type PlanResult = { heard: string; pain: Pain; video?: string; name?: string; items: PlanItem[]; rounds?: number; coach?: { minutes: number; gear: string }; line?: string; reply?: Reply };
 export type Turn = { who: string; said: string };
 export type Ticket = { from: string; to: string };
 
+/** Told which language was spoken, for people who chose "Auto". */
+export const heard = { language: null as ((lang: string) => void) | null };
 async function send<T>(path: string, said: Said, fields: Record<string, string>): Promise<T> {
   const f = new FormData(); f.set("lang", lang());
   if (typeof said === "string") f.set("text", said); else f.set("audio", said, "reply");
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
   const r = await fetch(path, { method: "POST", body: f, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`${path} ${r.status}`);
-  return r.json() as Promise<T>;
+  const out = await r.json() as T & { lang?: string };
+  if (out.lang) heard.language?.(out.lang);
+  return out;
 }
 export const argue = (said: Said, history: { who: string; said: string }[], gentle: boolean, squat: boolean) => send<ArgueResult>("/api/argue", said, { history: JSON.stringify(history), gentle: String(gentle), squat: String(squat) });
 export const question = (said: Said, claims: Claim[], asked: string, last: boolean) => send<QuestionResult>("/api/question", said, { claims: JSON.stringify(claims), asked, last: String(last) });
@@ -35,6 +39,10 @@ export const perform = (said: Said, act: Act, station: string, gentle: boolean) 
 export const talk = (said: Said, ride: Facts, history: Turn[], overheard: boolean, gentle: boolean) => send<TalkResult>("/api/talk", said, { ride: JSON.stringify(ride), history: JSON.stringify(history), overheard: String(overheard), gentle: String(gentle) });
 export const roast = (moment: "station" | "end", ride: Facts, history: Turn[], gentle: boolean) => send<{ reply: Reply }>("/api/roast", "", { moment, ride: JSON.stringify(ride), history: JSON.stringify(history), gentle: String(gentle) });
 export const makePlan = (said: Said, url: string) => send<PlanResult>("/api/plan", said, { url });
+/** "Plank hata do, 10 squats karo": a new list from the old one and what was just said. The answer is spoken. */
+export const editPlan = (said: Said, now: Plan | null) => send<PlanResult>("/api/plan", said, { speak: "true", current: JSON.stringify(now?.items.map(({ asked, use, reps, seconds, sets, rest }) => ({ asked, use, reps, seconds, sets, rest })) ?? []) });
+/** Time and equipment in, a workout in sets out. */
+export const coachMe = (said: Said, minutes: number, gear: string, level: string) => send<PlanResult>("/api/plan", said, { coach: "true", minutes: String(minutes), gear, level });
 export const command = (said: Said) => send<CommandResult>("/api/command", said, {});
 export const english = (text: string) => send<{ text: string }>("/api/english", text, {});
 

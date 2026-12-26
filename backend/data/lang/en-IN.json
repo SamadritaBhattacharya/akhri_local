@@ -61,6 +61,16 @@
   "fix_punch_1": "Are you chasing mosquitoes? Arm fully straight, at shoulder height!",
   "fix_punch_2": "That won't move a crowd, beta. Open your arm fully out to the side!",
   "fix_punch_g": "Straighten your arm fully out to the side, beta.",
+  "fix_lean_1": "Chest up, back straight! Even your partner would leave that form on 'seen'.",
+  "fix_lean_2": "Keep your back straight! Your crush is watching, and you're staring at the floor.",
+  "fix_lean_g": "Chest up a little, back straight. Take it easy.",
+  "fix_fast_1": "Go down slowly, count to three! Even your crush doesn't reply that fast.",
+  "fix_fast_2": "Down slowly, save your knees! Rushing ruins first dates too.",
+  "fix_fast_g": "Go down slowly, counting to three. There's no hurry.",
+  "fix_sag_1": "Hips up, one straight line! Sag like that and even your partner won't support you.",
+  "fix_sag_2": "Lift your hips! This is a plank, not a cheap hammock.",
+  "fix_sag_g": "Hips up a little. One line from your shoulders to your feet.",
+  "fix_ease": "Stop. Take two long breaths. I've made the set shorter, now do it slowly and properly.",
   "fix_done": "Yes, that's right! See? Aunty is always right.",
   "ask_train": "This train moves only when I hear you! Shout!",
   "shout_train": "Today I'm catching that train!",
@@ -116,7 +126,13 @@
   "opt_d1": "This is not a seat, it is my dream. And dreams are not for sale!",
   "opt_d2": "I have arrived.",
   "opt_c6": "Aunty, how much progress have I made?",
-  "opt_c7": "Can I get some water?"
+  "opt_c7": "Can I get some water?",
+  "coach_rest": "Very good. Now breathe, the next set is coming.",
+  "coach_rest2": "Set done! Let your arms and legs go loose.",
+  "coach_go": "Come on, next set. Slow and full!",
+  "coach_last": "This is the last set. Keep your form right!",
+  "hold_half": "Halfway there! Keep breathing.",
+  "plank_ready": "Now a plank! Turn side-on to the camera, hands under your shoulders."
  },
  "ui": {}
 }

@@ -107,7 +107,9 @@ def spoken_language(text: str, chosen: str, detected: str = "", sure: float = 0.
     return detected if sure >= 0.8 and detected not in ("", "hi-IN", "en-IN") else chosen
 
 
-MOVES = {"march": (10, 60), "reach": (4, 20), "squat": (4, 20), "lunge": (4, 24), "punch": (6, 40)}
+# The most reps one step may have, and about how many seconds one rep takes.
+MOVES = {"march": (100, 1.0), "reach": (40, 2.5), "squat": (40, 3.0), "lunge": (40, 3.0), "punch": (80, 1.2), "jump": (30, 1.5)}
+HOLDS = {"sit": 120, "plank": 120}  # the longest hold in seconds
 POSES = ("handles", "door", "pakad", "patli", "namaste")
 
 
@@ -117,20 +119,114 @@ def video_id(url: str) -> str:
     return m.group(1) if m else ""
 
 
-def clean_plan(items: object) -> list[dict]:
-    """The model proposes a workout. Only moves the camera can count, in sensible amounts, get through."""
+def _whole(value: object, low: int, high: int, usual: int) -> int:
+    try:
+        return max(low, min(high, int(value)))  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return usual
+
+
+def clean_plan(items: object, coach: bool = False) -> list[dict]:
+    """The model proposes a workout. Only moves the camera can count get through. The player's own numbers stay as they said them: 4 means 4."""
     out = []
     for i in items if isinstance(items, list) else []:
-        move = i.get("use") if isinstance(i, dict) else None
-        if move not in MOVES and move not in POSES:
+        use = i.get("use") if isinstance(i, dict) else None
+        if use not in MOVES and use not in HOLDS and use not in POSES:
             continue
-        low, high = MOVES.get(move, (1, 1))
-        try:
-            reps = int(i.get("reps") or 10)
-        except (TypeError, ValueError):
-            reps = 10
-        out.append({"asked": clean_line(i.get("asked"), 40), "use": move, "reps": max(low, min(high, reps))})
-    return out[:8]
+        seconds, sets = _whole(i.get("seconds"), 0, 600, 0), _whole(i.get("sets"), 1, 6, 1)
+        item = {"asked": clean_line(i.get("asked"), 40), "use": use, "reps": 1}
+        if use in MOVES:
+            most, pace = MOVES[use]
+            reps = _whole(i.get("reps"), 0, most, 0)
+            item["reps"] = reps or (max(1, min(most, round(seconds / pace))) if seconds else 10)  # "30 seconds of marching" is about 30 steps
+        elif use in HOLDS:
+            item["seconds"] = min(HOLDS[use], seconds or 15)
+        elif seconds > 2:
+            item["seconds"] = min(60, seconds)
+        if sets > 1:
+            item["sets"] = sets
+        if coach or i.get("rest"):
+            item["rest"] = _whole(i.get("rest"), 10, 60, 25)
+        out.append(item)
+    return out[:12]
+
+
+def plan_seconds(items: list[dict]) -> float:
+    return sum((i["reps"] * MOVES[i["use"]][1] if i["use"] in MOVES else i.get("seconds", 2) + 6) * i.get("sets", 1) + i.get("rest", 8) * i.get("sets", 1) for i in items)
+
+
+AROUND = 210  # warm-up, stations, the two arguments and the cool-down
+
+
+def fit_time(items: list[dict], minutes: int) -> list[dict]:
+    """The model is bad at adding up time, so sets are added or taken away here until the workout fits the minutes the player has.
+    Three exercises done two or three times beat six done once, so whole exercises go before the second set does."""
+    room = max(minutes * 60 - AROUND, minutes * 60 * 0.35)
+    items = [{**i, "sets": max(2, i.get("sets", 1))} for i in items]
+    for fewest_sets, fewest_items in ((3, 9), (3, 4), (2, 4), (2, 3), (2, 2), (1, 2)):
+        while len(items) > fewest_items and plan_seconds(items) > room * 1.1:
+            items.pop()
+        while plan_seconds(items) > room * 1.1 and max(i["sets"] for i in items) > fewest_sets:
+            max(items, key=lambda i: i["sets"])["sets"] -= 1
+    while plan_seconds(items) < room * 0.9 and min(i["sets"] for i in items) < 6:
+        least = min(items, key=lambda i: i["sets"])
+        least["sets"] += 1
+        if plan_seconds(items) > room * 1.1:
+            least["sets"] -= 1
+            break
+    return items
+
+
+def edit_plan(now: list[dict], out: dict) -> list[dict]:
+    """The model says what to change; the code changes it. Asked to hand back a whole new list, it left in the plank the player had removed."""
+    add = clean_plan(out.get("add"))
+    def places(key: str) -> dict[int, dict]:
+        """Which exercises are meant. The number may be off by one, so it only counts if the exercise there is the right kind."""
+        found = {}
+        for c in out.get(key) or []:
+            n, use = (c.get("number"), c.get("use")) if isinstance(c, dict) else (None, None)
+            same = [k for k, i in enumerate(now, 1) if i["use"] == use]
+            if same:
+                found[n if n in same else same[0]] = c
+        return found
+    gone, new = places("remove"), places("change")
+    items = []
+    for n, item in enumerate(now, 1):
+        if n in gone:
+            continue
+        if n in new and (new[n].get("seconds") or (item["use"] in MOVES and new[n].get("reps"))):
+            item = {**item, **{k: v for k, v in clean_plan([{**item, "reps": new[n].get("reps"), "seconds": new[n].get("seconds")}])[0].items() if k in ("reps", "seconds")}}
+        items.append(item)
+    return (items + add)[:12]
+
+
+_adjust = re.compile(r"\b(add|also|remove|delete|skip|drop|without|make|change|increase|decrease|reduce|more|less|fewer|instead of|bhi|hata\w*|nikaa?l\w*|nahi karn\w*|kar do|badha\w*|kam)\b|भी|हटा|निकाल|कर दो|बढ़ा|कम", re.I)
+_only = re.compile(r"\b(only|just|sirf|bas|new (list|workout))\b|सिर्फ|केवल", re.I)
+
+
+def lost_numbers(said: str, items: list[dict], rounds: int) -> bool:
+    """Did a number the player said not make it into the plan? "20 marches" sometimes came back as 10."""
+    kept = {rounds, *(i[k] for i in items for k in ("reps", "seconds", "sets") if i.get(k))}
+    return any(int(n) not in kept for n in re.findall(r"\d+", said.translate(_digits)))
+
+
+def names_new_list(text: str) -> bool:
+    """"Only 5 squats now", or two exercises with their numbers and no word like add or remove: that is a new workout, not a change."""
+    amounts = re.findall(r"\d+", text.translate(_digits))
+    return bool(amounts) and not _adjust.search(text) and (len(amounts) >= 2 or bool(_only.search(text)))
+
+
+_digits = str.maketrans("०१२३४५६७८९০১২৩৪৫৬৭৮৯", "01234567890123456789")
+
+
+def minutes_in(text: str) -> int | None:
+    """"Mere paas 15 minute hai": the time they have, read by code because the model kept using the button's number."""
+    text = text.translate(_digits)
+    if m := re.search(r"(\d{1,3})\s*-?\s*(?:min|मिन|মিন|நிமி|నిమి|ನಿಮಿ|മിനി|ਮਿੰ|મિન|ମିନି|منٹ)", text, re.I):
+        return max(3, min(60, int(m.group(1))))
+    if re.search(r"half an? hour|aa?dh[ae] ghant|आध[ेा] घंट", text, re.I):
+        return 30
+    return 60 if re.search(r"\b(an|one|1|ek) (hour|ghant)|एक घंट", text, re.I) else None
 
 
 _commands = [

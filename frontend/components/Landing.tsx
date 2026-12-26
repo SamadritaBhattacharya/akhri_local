@@ -2,12 +2,13 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
+import { Music, VolumeX } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MOVES, RIDE, type MoveId } from "@/core/config";
 import { LINES, type LineId } from "@/core/lines";
-import { sfx } from "@/game/sound";
+import { Radio, sfx } from "@/game/sound";
 import { hush, sayLine } from "@/game/voice";
 import { live } from "@/three/live";
 import { SplitFlap } from "./SplitFlap";
@@ -31,6 +32,14 @@ export default function Landing() {
   const [move, setMove] = useState<MoveId>("squat");
   const [demo, setDemo] = useState(0);
   const pokes = useRef(0);
+  // Off until somebody asks for it: a page that starts singing on its own is rude, and browsers block it anyway.
+  const [music, setMusic] = useState(false), radio = useRef<Radio | null>(null);
+  const toggleMusic = () => { const r = (radio.current ??= new Radio()); if (music) r.stop(); else r.start(); setMusic(!music); };
+  useEffect(() => {
+    const hide = () => { if (document.hidden) radio.current?.stop(); else if (music) radio.current?.start(); };
+    document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide);
+  }, [music]);
+  useEffect(() => () => radio.current?.stop(), []);
 
   useEffect(() => {
     let alive = true, frame = 0; let clean = () => {};
@@ -77,7 +86,10 @@ export default function Landing() {
 
       <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between p-4 md:px-10 md:py-6">
         <Link href="/" className="board khand pointer-events-auto px-5 py-3 text-2xl font-bold">आख़री लोकल</Link>
-        <Link href="/play" className="btn btn-go pointer-events-auto !min-h-12 !text-xl">Play</Link>
+        <div className="pointer-events-auto flex gap-3">
+          <button type="button" aria-pressed={music} aria-label={music ? "Turn the music off" : "Turn the music on"} className={`btn !min-h-12 !text-xl ${music ? "btn-teal" : "btn-paper"}`} onClick={toggleMusic}>{music ? <Music aria-hidden className="size-6" strokeWidth={2.4} /> : <VolumeX aria-hidden className="size-6" strokeWidth={2.4} />}<span className="max-sm:hidden">{music ? "Music on" : "Music off"}</span></button>
+          <Link href="/play" className="btn btn-go !min-h-12 !text-xl">Play</Link>
+        </div>
       </header>
 
       <main id="main" className="relative z-10">
@@ -172,8 +184,8 @@ export default function Landing() {
             <div data-in className="mt-20 grid gap-x-14 gap-y-8 border-t-3 border-ink pt-10 text-lg leading-relaxed md:grid-cols-2">
               <p><strong className="khand mb-2 block text-3xl">Argue in your own language</strong>Speak any of the 22 official Indian languages, English or Hinglish. Saaras works out which one it is, and Aunty answers in it. Sarvam Translate puts the screens in your language too.</p>
               <p><strong className="khand mb-2 block text-3xl">Just talk, any time</strong>Ask “আমার কতটা progress হয়েছে?” in the middle of a squat and Aunty answers in Bengali, with your real numbers. Say “ek chai do” and the chaiwala turns up. Show Document AI a real train ticket, and the checker knows where you got on.</p>
-              <p><strong className="khand mb-2 block text-3xl">Bring your own workout</strong>Say your own list of exercises, or paste a favourite YouTube workout. Sarvam 105B turns it into moves the camera can count.</p>
-              <p><strong className="khand mb-2 block text-3xl">Someone keeps count</strong>Daily streak, points, titles and a new dare every day. If your reps stay sloppy, the ticket checker comes to look.</p>
+              <p><strong className="khand mb-2 block text-3xl">Bring your own workout</strong>Say “4 march, 20 second seat squat, 10 second plank” and that is exactly what you get. Or say your time and equipment, and Aunty coaches you set by set.</p>
+              <p><strong className="khand mb-2 block text-3xl">Someone keeps count</strong>Daily streak, points, titles and a new dare every day. The camera estimates your joint angles in degrees, and Aunty warns you when your form could hurt you.</p>
               <p><strong className="khand mb-2 block text-3xl">Your video stays with you</strong>The camera picture is processed on your own device and never uploaded or recorded. Voice clips go to Sarvam through our server, and we do not store them.</p>
               <p><strong className="khand mb-2 block text-3xl">Pain ends the joke</strong>Say something hurts and everything stops, roasting included. No jumping is needed, and marching always counts.</p>
             </div>

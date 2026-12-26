@@ -1,15 +1,16 @@
 "use client";
-import { Camera, Hand, Heart, Languages, Mic, Ear as EarIcon } from "lucide-react";
+import { Camera, Hand, Heart, Languages, Mic, Ear as EarIcon, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { soreList } from "@/core/sore";
 import { LEVELS, type Level } from "@/core/config";
 import type { Plan, Sore } from "@/core/engine";
-import { ENGLISH, LANGS, borrowedVoice, formal, t, translated } from "@/core/i18n";
-import type { Prefs, Progress } from "@/core/save";
+import { ENGLISH, LANGS, borrowedVoice, browserLang, formal, t, translated } from "@/core/i18n";
+import { soreOf, type Prefs, type Progress } from "@/core/save";
 import { AudioBar } from "./AudioBar";
 import { readTicket, type Ticket } from "./api";
 import { PlanBox } from "./PlanBox";
-import { Records } from "./Records";
+import { Records, Today } from "./Records";
 
 const SORE: [Sore, string][] = [["knees", "My knees"], ["back", "My back"], ["shoulders", "My shoulders"]];
 
@@ -20,7 +21,9 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
     setScan("busy"); onTicket(null);
     try { const r = await readTicket(f); onTicket(r.from ? r : null); setScan(r.from ? "" : "fail"); } catch { setScan("fail"); }
   };
-  const locked = prefs.cleared === "" || (prefs.cleared === "no" && !prefs.doctorOk);
+  const [other, setOther] = useState(false), typed = soreList(prefs.soreOther), showOther = other || !!prefs.soreOther;
+  const doctor = prefs.cleared === "no" || typed.doctor; // some things need a professional's yes, not a gentler move
+  const locked = prefs.cleared === "" || (doctor && !prefs.doctorOk);
   const chip = (on: boolean) => `min-h-12 rounded-lg border-3 border-ink px-4 py-2 text-lg font-bold transition-colors ${on ? "bg-ink text-signal" : "hover:bg-signal/60"}`;
   const flip = (s: Sore) => set({ sore: prefs.sore.includes(s) ? prefs.sore.filter((x) => x !== s) : [...prefs.sore, s] });
   return (
@@ -31,13 +34,14 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
           <div className="flex flex-wrap gap-3"><button type="button" className="btn btn-stop !min-h-12 !text-xl" onClick={() => onStart(true, true)}>{t("No camera? Argue with Aunty")}</button><button type="button" className="btn btn-paper !min-h-12 !text-xl" onClick={() => onStart(true)}>{t("Watch a sample ride")}</button></div>
         </div>
         <h1 className="khand mt-8 text-6xl font-bold md:text-8xl">{t("Get your ticket")}</h1>
+        <Today p={progress} />
         {(progress.rides > 0 || progress.log.length > 0) && <Records p={progress} />}
         <form className="mt-8 grid items-start gap-8 lg:grid-cols-[1.35fr_1fr]" onSubmit={(e) => { e.preventDefault(); if (!locked) onStart(false); }}>
           <div className="space-y-8">
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("Which language?")}</legend>
-              <div className="flex flex-wrap gap-2">{LANGS.map(([l, n]) => <button type="button" key={l} lang={l === "hinglish" ? "hi-Latn" : l} aria-pressed={prefs.lang === l} className={`${chip(prefs.lang === l)} leading-tight`} onClick={() => set({ lang: l })}>{n}{ENGLISH[l] && <span lang="en" className="block text-sm font-semibold">{ENGLISH[l]}</span>}</button>)}</div>
-              <p className="mt-3 flex gap-2"><Languages aria-hidden className="mt-0.5 size-6 shrink-0" /><span>{t("This sets the screen. You can speak any of these at any time: Aunty works out the language and answers in it.")}{borrowedVoice(prefs.lang) && <span className="mt-1 block font-bold">{t("Sarvam has no voice for this language yet, so the closest one reads it. It may sound a little off.")}</span>}</span></p>
+              <div className="flex flex-wrap gap-2"><button type="button" aria-pressed={prefs.auto} className={`${chip(prefs.auto)} leading-tight`} onClick={() => set(prefs.auto ? { auto: false } : { auto: true, lang: browserLang() })}><Sparkles aria-hidden className="mr-2 inline size-5" />{t("Auto")}<span className="block text-sm font-semibold">{t("Follow my voice")}</span></button>{LANGS.map(([l, n]) => <button type="button" key={l} lang={l === "hinglish" ? "hi-Latn" : l} aria-pressed={!prefs.auto && prefs.lang === l} className={`${chip(!prefs.auto && prefs.lang === l)} leading-tight`} onClick={() => set({ lang: l, auto: false })}>{n}{ENGLISH[l] && <span lang="en" className="block text-sm font-semibold">{ENGLISH[l]}</span>}</button>)}</div>
+              <p className="mt-3 flex gap-2"><Languages aria-hidden className="mt-0.5 size-6 shrink-0" /><span>{prefs.auto ? t("The screen starts in your browser's language. Speak another one twice in a row and it changes to that.") : t("This sets the screen. You can speak any of these at any time: Aunty works out the language and answers in it.")}{borrowedVoice(prefs.lang) && <span className="mt-1 block font-bold">{t("Sarvam has no voice for this language yet, so the closest one reads it. It may sound a little off.")}</span>}</span></p>
             </fieldset>
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("How fast is your train?")}</legend>
@@ -53,10 +57,12 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
             </fieldset>
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("Anything sore today?")}</legend>
-              <div className="flex flex-wrap gap-3">{SORE.map(([s, n]) => <button type="button" key={s} aria-pressed={prefs.sore.includes(s)} className={chip(prefs.sore.includes(s))} onClick={() => flip(s)}>{formal(n)}</button>)}</div>
-              <p className="mt-3">{formal("We swap in gentler moves for those areas.")}</p>
+              <div className="flex flex-wrap gap-3">{SORE.map(([s, n]) => <button type="button" key={s} aria-pressed={prefs.sore.includes(s)} className={chip(prefs.sore.includes(s))} onClick={() => flip(s)}>{formal(n)}</button>)}<button type="button" aria-pressed={showOther} aria-expanded={showOther} aria-controls="sore-other" className={chip(showOther)} onClick={() => { setOther(!showOther); if (showOther) set({ soreOther: "" }); }}><Plus aria-hidden className="mr-1 inline size-6" />{formal("Something else")}</button></div>
+              {showOther && <div className="mt-4"><label htmlFor="sore-other" className="mb-1 block font-bold">{formal("What is sore?")}</label><input id="sore-other" autoFocus={other} maxLength={80} autoComplete="off" value={prefs.soreOther} onChange={(e) => set({ soreOther: e.target.value })} placeholder={formal("For example: neck, wrist, ankle")} className="w-full rounded-lg border-3 border-ink bg-white px-4 py-3 text-lg" />
+                <p role="status" className="mt-2 font-bold">{typed.doctor ? formal("Please ask a doctor before you exercise. Tick the box in the health check once they say yes.") : prefs.soreOther.trim() && (typed.known ? <>{formal("We will be gentle on:")} {typed.areas.map((a) => formal(SORE.find(([s]) => s === a)![1])).join(", ")}</> : formal("We don't know that one, so you get the gentlest workout: marching only."))}{typed.doctor && translated() && <span lang="en" className="mt-1 block text-base font-normal">Please ask a doctor before you exercise. Tick the box in the health check once they say yes.</span>}</p></div>}
+              <p className="mt-3">{formal("We swap in gentler moves for those areas.")} {showOther && t("This answer stays in this browser.")}</p>
             </fieldset>
-            <PlanBox plan={plan} onPlan={onPlan} quiet={prefs.quiet} />
+            <PlanBox plan={plan} onPlan={onPlan} quiet={prefs.quiet} level={prefs.level} sore={soreOf(prefs)} />
             <fieldset>
               <legend className="khand mb-3 text-3xl font-bold">{t("How will you argue?")}</legend>
               <div className="flex flex-wrap gap-3">
@@ -87,7 +93,7 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
                 <button type="button" aria-pressed={prefs.cleared === "yes"} className={chip(prefs.cleared === "yes")} onClick={() => set({ cleared: "yes" })}>{formal("Yes, exercise is allowed")}</button>
                 <button type="button" aria-pressed={prefs.cleared === "no"} className={chip(prefs.cleared === "no")} onClick={() => set({ cleared: "no", doctorOk: false })}>{formal("No, or not sure")}</button>
               </div>
-              {prefs.cleared === "no" && <label className="mt-4 flex cursor-pointer gap-3 leading-snug"><input type="checkbox" className="mt-1 size-6 shrink-0 accent-teal" checked={prefs.doctorOk} onChange={(e) => set({ doctorOk: e.target.checked })} /><span>{formal("A doctor or qualified exercise professional has said this workout is safe for me.")}{translated() && <span lang="en" className="mt-1 block text-base">A doctor or qualified exercise professional has said this workout is safe for me.</span>}</span></label>}
+              {doctor && <label className="mt-4 flex cursor-pointer gap-3 leading-snug"><input type="checkbox" className="mt-1 size-6 shrink-0 accent-teal" checked={prefs.doctorOk} onChange={(e) => set({ doctorOk: e.target.checked })} /><span>{formal("A doctor or qualified exercise professional has said this workout is safe for me.")}{translated() && <span lang="en" className="mt-1 block text-base">A doctor or qualified exercise professional has said this workout is safe for me.</span>}</span></label>}
               <p className="mt-4 text-base">{t("This answer stays in this browser.")}</p>
             </fieldset>
             <button type="submit" disabled={locked} className="btn btn-go mt-7 w-full !text-3xl">{t("Board the train")}</button>
