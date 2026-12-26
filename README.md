@@ -150,6 +150,8 @@ One argument uses the first four: the voice becomes text, Prism judges it, 105B 
 | `backend/` | FastAPI server, Sarvam calls, prompts, limits |
 | `docs/` | [How the game works](docs/GAME_DESIGN.md) |
 
+The landing page sound mixes our own character voices and drums with free recordings from Wikimedia Commons: Hindi counting by EditorFX, a crowd by eguobyte, and a train horn by HarveyHenkelmann (CC0), and a commuter train by Toshinori baba (public domain).
+
 Built with Next.js, Tailwind CSS, Three.js (React Three Fiber), GSAP, MediaPipe and FastAPI.
 
 ## Tests

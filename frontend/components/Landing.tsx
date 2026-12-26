@@ -34,9 +34,9 @@ export default function Landing() {
   const pokes = useRef(0);
   // Off until somebody asks for it: a page that starts singing on its own is rude, and browsers block it anyway.
   const [music, setMusic] = useState(false), radio = useRef<Radio | null>(null);
-  const toggleMusic = () => { const r = (radio.current ??= new Radio()); if (music) r.stop(); else r.start(); setMusic(!music); };
+  const toggleMusic = () => { const r = (radio.current ??= new Radio()); setMusic(!music); if (music) r.stop(); else void r.start().then((ok) => { if (!ok) setMusic(false); }); };
   useEffect(() => {
-    const hide = () => { if (document.hidden) radio.current?.stop(); else if (music) radio.current?.start(); };
+    const hide = () => { if (document.hidden) radio.current?.stop(); else if (music) void radio.current?.start(); };
     document.addEventListener("visibilitychange", hide); return () => document.removeEventListener("visibilitychange", hide);
   }, [music]);
   useEffect(() => () => radio.current?.stop(), []);

@@ -176,7 +176,7 @@ Clean rep 10, argument 50, pose 20, voice task 20, inspection passed 30, dare of
 | Reading text | Mukta | Clear in Hindi and English |
 | Numbers | Split-flap digits | Old station boards, readable from far away |
 | 3D | Smooth clay shapes, all made in code | Friendly, and nothing to download |
-| Landing music | Our own tune, made in the browser, off until you switch it on | No licence needed, and nobody likes a page that starts singing |
+| Landing sound | A 43-second loop, `frontend/public/sounds/landing.mp3`: horns, wheels, a station crowd, dhol-tasha, people counting "ek, do, teen, chaar", the conductor, the Dadar announcement and Aunty. Off until you switch it on | A soft tune did not feel like a local. This is what one sounds like |
 | Sound | Made in the browser: dhol, rails, passengers, horn, station bell, chai, coins, applause | Nothing to download. The beat speeds up with the train, and everything goes silent while the mic is open |
 
 The landing page is one camera move: outside the train, to Aunty at the door, then inside. The train, horn, moves and Aunty all respond to the visitor. People who ask their device for less motion get a calmer version.
