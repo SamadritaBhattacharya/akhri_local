@@ -42,18 +42,18 @@ export function PlanBox({ plan, onPlan, quiet, level, sore }: { plan: Plan; onPl
     if (!coach) setText(words);
     await make(words);
   };
-  const busy = state === "busy", ready = coach || !!text.trim() || !!url.trim(), chip = (on: boolean) => `chip ${on ? "on" : ""}`, field = "w-full rounded-xl border border-ink/25 bg-white px-4 py-3 text-lg";
+  const busy = state === "busy", ready = coach || !!text.trim() || !!url.trim(), chip = (on: boolean) => `chip ${on ? "on" : ""}`, field = "field";
   const enter = (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (ready && !busy && state !== "mic") void make(coach ? "" : text); } }; // Enter makes the plan, it does not start the ride
   return (
     <fieldset>
       <legend className="sr-only">{t("Want your own workout?")}</legend>
-      <div className="mb-4 flex flex-wrap gap-3">
-        <button type="button" aria-pressed={!coach} className={chip(!coach)} onClick={() => { setCoach(false); setState(""); }}><ListChecks aria-hidden className="mr-2 inline size-6" />{t("I have my own list")}</button>
-        <button type="button" aria-pressed={coach} className={chip(coach)} onClick={() => { setCoach(true); setState(""); }}><Timer aria-hidden className="mr-2 inline size-6" />{t("Coach me, set by set")}</button>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={!coach} className={chip(!coach)} onClick={() => { setCoach(false); setState(""); }}><ListChecks aria-hidden className="mr-1.5 inline size-4" />{t("I have my own list")}</button>
+        <button type="button" aria-pressed={coach} className={chip(coach)} onClick={() => { setCoach(true); setState(""); }}><Timer aria-hidden className="mr-1.5 inline size-4" />{t("Coach me, set by set")}</button>
       </div>
       <div className="grid gap-3">
         {coach ? <>
-          <div role="group" aria-labelledby="mins"><p id="mins" className="mb-1 font-bold">{t("How many minutes do you have?")}</p><div className="flex flex-wrap gap-2">{MINUTES.map((m) => <button type="button" key={m} aria-pressed={mins === m} className={`${chip(mins === m)} min-w-16 tabular-nums`} onClick={() => setMins(m)}>{m}</button>)}</div></div>
+          <div role="group" aria-labelledby="mins"><p id="mins" className="mb-1 font-bold">{t("How many minutes do you have?")}</p><div className="flex flex-wrap gap-2">{MINUTES.map((m) => <button type="button" key={m} aria-pressed={mins === m} className={`${chip(mins === m)} min-w-11 tabular-nums`} onClick={() => setMins(m)}>{m}</button>)}</div></div>
           <div role="group" aria-labelledby="gear"><p id="gear" className="mb-1 font-bold">{t("What equipment do you have? Nothing is fine too.")}</p><div className="flex flex-wrap gap-2">{GEAR.map((x) => <button type="button" key={x} aria-pressed={gear.includes(x)} className={chip(gear.includes(x))} onClick={() => setGear(gear.includes(x) ? gear.filter((y) => y !== x) : [...gear, x])}>{t(x)}</button>)}</div>
             <label htmlFor="more" className="mb-1 mt-3 block font-bold">{t("Something else")}</label><input id="more" maxLength={80} autoComplete="off" value={more} onChange={(e) => setMore(e.target.value)} onKeyDown={enter} className={field} /></div>
         </> : <>
@@ -62,19 +62,19 @@ export function PlanBox({ plan, onPlan, quiet, level, sore }: { plan: Plan; onPl
         </>}
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn btn-go" disabled={busy || state === "mic" || !ready} onClick={() => void make(coach ? "" : text)}>{busy ? t("Making your plan") : t("Make my plan")}</button>
-          {!quiet && speech && <button type="button" className={`btn ${state === "mic" ? "btn-stop" : "btn-paper"}`} disabled={busy} onClick={() => void speak()}>{state === "mic" ? <Square aria-hidden className="size-5" fill="currentColor" /> : <MicIcon aria-hidden className="size-6" />}{state === "mic" ? t("Listening. Tap when done") : t("Say it instead")}</button>}
+          {!quiet && speech && <button type="button" className={`btn ${state === "mic" ? "btn-stop" : "btn-paper"}`} disabled={busy} onClick={() => void speak()}>{state === "mic" ? <Square aria-hidden className="size-4" fill="currentColor" /> : <MicIcon aria-hidden className="size-4" />}{state === "mic" ? t("Listening. Tap when done") : t("Say it instead")}</button>}
         </div>
       </div>
-      <p role="status" className={state && state !== "busy" && state !== "mic" ? "mt-3 rounded-lg bg-signal px-4 py-2 font-bold" : "mt-3"}>
+      <p role="status" className={state && state !== "busy" && state !== "mic" ? "mt-3 rounded-lg bg-signal px-3 py-2 font-bold text-ink" : "mt-3 hint"}>
         {state === "pain" ? <>{formal(HURT)}{translated() && <span lang="en" className="mt-1 block text-base font-normal">{HURT}</span>}</>
           : state === "link" ? t("I couldn't read that video. Check that it is a YouTube link, or type the exercises.") : state === "unheard" ? t("I didn't hear anything. Try again, or type it.") : state === "fail" ? t("That didn't work. Try again in a minute, or type it.")
           : busy && url && !text.trim() ? t("Looking at the video. This can take up to a minute.") : t("You check and confirm everything first. If a list or a video is hard to read, Google Gemini may help. Spoken lists use your browser's own speech service.")}
       </p>
-      {plan.items.length > 0 && <div className="mt-4 rounded-2xl border border-ink/15 bg-white p-5">
-        <h2 className="khand text-3xl font-bold">{plan.name}</h2>
-        <p className="mt-1 text-lg">{plan.items.map((i) => `${i.sets && i.sets > 1 ? `${i.sets} × ` : ""}${amountOf(i)} ${i.asked || t(nameOf(i.use))}`).join(", ")}</p>
-        <p className="mt-1 text-lg font-bold">{t("Rounds")}: {roundsOf(plan)}. {t("About {n} minutes with the warm-up and cool-down", { n: minutesOf(plan) })}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-4"><button type="button" className="btn btn-paper" onClick={() => setDraft({ plan, notes: [] })}><Pencil aria-hidden className="size-5" />{t("Change it")}</button><button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={() => onPlan(null)}>{t("Use the normal ride")}</button></div>
+      {plan.items.length > 0 && <div className="mt-4 rounded-xl border border-signal/40 bg-signal/10 p-3.5">
+        <h3 className="khand text-lg font-bold text-signal">{plan.name}</h3>
+        <p className="mt-1">{plan.items.map((i) => `${i.sets && i.sets > 1 ? `${i.sets} × ` : ""}${amountOf(i)} ${i.asked || t(nameOf(i.use))}`).join(", ")}</p>
+        <p className="mt-1 font-bold">{t("Rounds")}: {roundsOf(plan)}. {t("About {n} minutes with the warm-up and cool-down", { n: minutesOf(plan) })}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-4"><button type="button" className="btn btn-paper" onClick={() => setDraft({ plan, notes: [] })}><Pencil aria-hidden className="size-4" />{t("Change it")}</button><button type="button" className="min-h-11 font-bold underline underline-offset-4" onClick={() => onPlan(null)}>{t("Use the normal ride")}</button></div>
       </div>}
       {draft && <PlanDialog plan={draft.plan} notes={draft.notes} sore={sore} onClose={() => setDraft(null)} onConfirm={(p) => { onPlan(p); setDraft(null); }} />}
     </fieldset>

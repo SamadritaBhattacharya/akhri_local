@@ -4,10 +4,10 @@ import { Check, ChevronDown, Headphones, Laptop, Mic as MicIcon, MicOff, Volume1
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { t } from "@/core/i18n";
 import { BASE, canPickSpeaker, listDevices, onSound, setSound, sound, type Device } from "./devices";
-import { sfx } from "./sound";
+import { listening, sfx } from "./sound";
 import { Mic } from "./voice";
 
-const useSound = () => useSyncExternalStore((f) => onSound(f), sound, () => BASE);
+export const useSound = () => useSyncExternalStore((f) => onSound(f), sound, () => BASE);
 const NONE = { mics: [] as Device[], speakers: [] as Device[], named: false };
 
 function Menu({ id, title, open, onOpen, children }: { id: string; title: string; open: boolean; onOpen: (o: boolean) => void; children: ReactNode }) {
@@ -46,9 +46,9 @@ function MicMenu({ list, live, onNames }: { list: typeof NONE; live: () => Mic |
   const s = useSound(), [level, setLevel] = useState(0), [blocked, setBlocked] = useState(false);
   useEffect(() => {
     let own: Mic | null = null, on = true;
-    if (!live()?.ready) { const m = (own = new Mic()); m.open().then(() => { if (!on) return m.close(); setBlocked(false); onNames(); }, () => { if (on) setBlocked(true); }); }
+    if (!live()?.ready) { const m = (own = new Mic()); listening(true); m.open().then(() => { if (!on) return m.close(); setBlocked(false); onNames(); }, () => { if (on) setBlocked(true); }); }
     const timer = setInterval(() => { const m = live()?.ready ? live() : own; setLevel(m ? Math.min(1, m.level() * 9) : 0); }, 70);
-    return () => { on = false; clearInterval(timer); own?.close(); };
+    return () => { on = false; clearInterval(timer); if (own) { own.close(); listening(false); } };
   }, [live, onNames]);
   if (blocked) return <p role="alert" className="text-lg font-bold">{t("The mic is blocked. Allow it in your browser's address bar, then open this again.")}</p>;
   return (

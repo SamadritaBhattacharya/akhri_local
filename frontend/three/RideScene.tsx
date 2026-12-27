@@ -21,19 +21,26 @@ const HERO_Z = 0.9, HEIGHT = 1.4;
 const SERVE: Spec = { armL: [52, 84], armR: [18, 8] }; // holding the kettle out
 const v = new THREE.Vector3();
 const slim = (s: { width: number; height: number }) => s.width < s.height * 0.9;
+/** The lobby puts the form over part of the train, so the picture slides until the coach stands in the free part. Same numbers as .lobby-panel in globals.css. */
+const aside = (s: { width: number; height: number }) => (slim(s) ? { x: 0, y: 0.311, zoom: 0.74 } : { x: -(Math.min(Math.max(420, s.width * 0.37), s.width * 0.46, 700) + Math.min(Math.max(20, s.width * 0.032), 64)) / 2 / s.width, y: 0.05, zoom: 1.25 });
+const CENTRE = { x: 0, y: 0, zoom: 1 };
 
-/** The setup page calls this, so the coach is already on its way when the player boards. */
-export const preloadRide = () => fetchAll(RIDE_FILES);
+void fetchAll(RIDE_FILES); // all at once, instead of one after the other as the scene finds them
 
-function Rig({ sample }: { sample: boolean }) {
-  const { camera, size } = useThree(), fov = useRef(54), scene = useThree((s) => s.scene);
+function Rig({ sample, lobby }: { sample: boolean; lobby: boolean }) {
+  const { camera, size } = useThree(), fov = useRef(54), scene = useThree((s) => s.scene), view = useRef<typeof CENTRE | null>(null), look = useRef(0);
   useFrame(({ clock }, dt) => {
     live.travel += live.speed * dt * 11;
     const t = clock.elapsedTime, k = live.reduced ? 0 : Math.min(2.4, live.speed), tall = slim(size);
-    camera.position.set(Math.sin(t * 2.3) * 0.006 * k, HEIGHT + Math.sin(t * 11) * 0.0025 * k, 4.15);
-    camera.rotation.set(tall ? -0.05 : -0.085, 0, Math.sin(t * 1.9) * 0.003 * k);
+    look.current = damp(look.current, lobby && !live.reduced ? live.look : 0, 3, dt);
+    camera.position.set(look.current * 0.07 + Math.sin(t * 2.3) * 0.006 * k, HEIGHT + Math.sin(t * 11) * 0.0025 * k, 4.15);
+    camera.rotation.set(tall ? -0.05 : -0.085, look.current * 0.012, Math.sin(t * 1.9) * 0.003 * k);
     fov.current = damp(fov.current, (tall ? 60 : 54) + (sample ? 0 : Math.max(0, k - 1) * 4), 2, dt); // speed is felt in the train; the sample player keeps one size too
-    const c = camera as THREE.PerspectiveCamera; if (Math.abs(c.fov - fov.current) > 0.005) { c.fov = fov.current; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    const c = camera as THREE.PerspectiveCamera; if (Math.abs(c.fov - fov.current) > 0.005) { c.fov = fov.current; c.updateProjectionMatrix(); }
+    const to = lobby ? aside(size) : CENTRE, at = (view.current ??= { ...to }), ease = live.reduced ? 99 : 4.5; // from the lobby into the ride in one move
+    for (const n of ["x", "y", "zoom"] as const) at[n] = Math.abs(at[n] - to[n]) < 0.0004 ? to[n] : damp(at[n], to[n], ease, dt);
+    if (at.x || at.y || at.zoom !== 1) { c.zoom = at.zoom; c.setViewOffset(size.width, size.height, at.x * size.width, at.y * size.height, size.width, size.height); } else if (c.view) { c.zoom = 1; c.clearViewOffset(); }
+    c.updateMatrixWorld();
     lens.focus = 3.5; lens.blur = 0.5; lens.warm = 1; lens.shafts = 0.35; lens.light.set(0, 2.3, -7);
     scene.environmentIntensity = damp(scene.environmentIntensity, live.broke ? 0.3 + Math.sin(t * 5) * 0.12 : 0.6, 6, dt); // no money: the lights falter
     if (!sample) { live.sampleStand = null; return; }
@@ -56,20 +63,23 @@ function Kettle() {
   </group>;
 }
 
-function Cast({ guest, sample, level }: { guest: Guest; sample: boolean; level: number }) {
+function Cast({ guest, sample, lobby, level }: { guest: Guest; sample: boolean; lobby: boolean; level: number }) {
   const tall = useThree((s) => slim(s.size)), x = tall ? 0.72 : 0.9, z = tall ? -0.5 : 0.35;
-  const right = useRef<THREE.Group>(null!), shown = useRef<Guest>(guest);
-  useFrame((_, dt) => { // the old guest steps out before the new one steps in
+  const right = useRef<THREE.Group>(null!), coach = useRef<THREE.Group>(null!), step = useRef(lobby ? 0 : 1), shown = useRef<Guest>(guest);
+  useFrame((_, dt) => {
+    step.current = damp(step.current, lobby ? 0 : 1, 3.2, dt); // the coach steps aside when the player boards
+    coach.current.position.set((x + 0.06) * step.current, 0, HERO_Z + (z - 0.45 - HERO_Z) * step.current);
+    // the old guest steps out before the new one steps in
     const swap = shown.current !== guest;
     right.current.position.x = damp(right.current.position.x, swap ? 3 : 0, 6, dt);
     if (swap && right.current.position.x > 2.2) shown.current = guest;
-    right.current.children.forEach((c) => { c.visible = c.name === shown.current; });
+    right.current.children.forEach((c) => { c.visible = c.name === shown.current && !(sample && c.name === "coach"); });
   });
   return (
     <>
       <Human cast="aunty" who="aunty" clip="aidle" talk="scold" akimbo mood={() => live.mood} position={[-x, 0, z]} rotation={[0, 0.38, 0]} />
       <group ref={right}>
-        <group name="coach"><Human cast="hero" spec={() => live.coach} mood={0.5} position={[x + 0.06, 0, z - 0.45]} rotation={[0, -0.12, 0]} /></group>
+        <group name="coach" ref={coach}><Human cast="hero" spec={() => live.coach} mood={0.5} rotation={[0, -0.12, 0]} /></group>
         <group name="tc"><Human cast="tc" who="tc" clip="idle" talk="ask" mood={-0.5} position={[x, 0, z]} rotation={[0, -0.4, 0]} /></group>
         <group name="conductor"><Human cast="man1" who="conductor" clip="look" talk="ask" mood={() => (live.broke ? -0.8 : 0.5)} position={[x, 0, z]} rotation={[0, -0.4, 0]} /></group>
         <group name="chai"><Human cast="man3" spec={() => SERVE} mood={0.8} position={[x, 0, z]} rotation={[0, -0.4, 0]} /><group position={[x - 0.4, 1.0, z + 0.26]}><Kettle /></group></group>
@@ -122,18 +132,18 @@ class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 /** Memoised: the HUD updates ten times a second and must not re-render the train. */
-export default memo(function RideScene({ next, guest, sample, treat }: { next: string; guest: Guest; sample: boolean; treat: Treat }) {
+export default memo(function RideScene({ next, guest, sample, treat, lobby = false }: { next: string; guest: Guest; sample: boolean; treat: Treat; lobby?: boolean }) {
   const coach = useRef<THREE.Group>(null!), none = useRef<THREE.Group>(null!);
   const [first] = useState(guess), [level, setLevel] = useState(first.level), [ready, setReady] = useState(false);
   return (
-    <div aria-hidden className="ride-still absolute inset-0">
+    <div aria-hidden className={`ride-still absolute inset-0 ${lobby ? "aside" : ""}`}>
       <Safe>
         <Canvas className={`transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`} shadows={{ type: THREE.PCFShadowMap }} dpr={sharpness(level)} frameloop="demand" camera={{ fov: 54, near: 0.1, far: 60, position: [0, HEIGHT, 4.15] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }} onCreated={({ gl }) => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; }}>
           <color attach="background" args={["#0c1c21"]} />
           <Light />
           <Suspense fallback={null}>
             <group ref={coach}>
-              <Room next={next} level={level}><Cast guest={sample && guest === "coach" ? "tc" : guest} sample={sample} level={level} /></Room>
+              <Room next={next} level={level}><Cast lobby={lobby} guest={lobby ? "coach" : sample && guest === "coach" ? "tc" : guest} sample={sample && !lobby} level={level} /></Room>
               <Treats treat={treat} />
               {level > 0 && <Dust />}
             </group>
@@ -141,7 +151,7 @@ export default memo(function RideScene({ next, guest, sample, treat }: { next: s
             <Effects level={level} out={coach} inn={none} />
             <Pace level={level} fixed={first.fixed} setLevel={setLevel} onReady={() => setReady(true)} slow={level > 1 ? 32 : 22} waits={false} />
           </Suspense>
-          <Rig sample={sample} />
+          <Rig sample={sample && !lobby} lobby={lobby} />
           <Beat level={level} />
         </Canvas>
       </Safe>

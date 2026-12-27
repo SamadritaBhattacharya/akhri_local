@@ -581,13 +581,13 @@ export default function Play() {
   const auto = useRef(false);
   useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try"))) { auto.current = true; void Promise.resolve().then(() => start(true, q.has("try"))); } });
 
-  if (screen === "setup") return <Setup offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => void start(s, scenes)} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
+  const setup = screen === "setup" && <Setup offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => void start(s, scenes)} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;
   if (screen === "card" && final) return <Scorecard g={final} progress={progress} before={before} sample={sample} gentle={prefs.gentle} onAgain={() => setScreen("setup")} />;
   const station = STATIONS[Math.min(LEGS, (hud?.leg ?? 0) + 1)];
   return (
     <main className="play fixed inset-0 overflow-hidden bg-ink">
-      <RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} treat={treat} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" />
+      <RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} treat={treat} lobby={screen === "setup"} />{setup}<canvas ref={canvas} aria-hidden className={`absolute inset-0 z-10 size-full ${setup ? "hidden" : ""}`} />
       {screen === "ride" && legsLost && <p role="alert" className="glass khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] px-8 py-4 text-center text-4xl font-bold text-cream max-md:text-xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
       {screen === "loading" && <div className="absolute inset-0 z-20 grid place-items-center bg-ink/55 text-center text-cream"><div><div aria-hidden className="mx-auto mb-6 flex h-1.5 w-56 overflow-hidden rounded-full bg-cream/20"><i className="loadbar h-full w-1/3 rounded-full bg-signal" /></div><p role="status" className="khand px-6 text-4xl font-bold max-md:text-2xl">{tr(status)}</p></div></div>}
       {screen === "calibrate" && <div className="hud absolute inset-x-0 top-5 z-20 text-center text-cream max-md:top-3"><p role="status" className="glass khand mx-auto w-fit max-w-[92%] px-7 py-3 text-4xl font-bold max-md:px-4 max-md:py-2 max-md:text-xl">{tr(status)}</p><button className="btn btn-paper fixed bottom-5 right-5 max-md:bottom-3 max-md:right-3" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button></div>}

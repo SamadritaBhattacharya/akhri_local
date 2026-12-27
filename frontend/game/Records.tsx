@@ -25,18 +25,18 @@ export function Records({ p }: { p: Progress }) {
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() - 13 + i); const day = today(d), rides = p.log.filter((r) => r.day === day); return { day, d, tried: rides.length > 0, won: rides.some((r) => r.won), points: rides.reduce((a, r) => a + r.points, 0) }; });
   const facts: [string, string][] = [[`${streakNow(p)}`, t("day streak")], [`${p.points}`, t("points")], [`${p.reps}`, t("clean reps")], [`${p.argumentsWon}`, t("arguments won")], [p.bestMs === null ? "–" : time(p.bestMs), t("best time")], [`${p.bestCombo}`, t("best combo")]];
   return (
-    <section aria-labelledby="pass" className="mt-6 grid gap-6 rounded-3xl border border-cream/12 bg-ink/75 p-5 text-cream md:grid-cols-[1.2fr_1fr] md:p-7">
+    <section aria-labelledby="pass" className="mt-3 grid gap-4 text-cream">
       <div>
-        <h2 id="pass" className="khand text-4xl font-bold text-signal">{t(rank.label)}</h2>
-        <div className="mt-2 h-4 overflow-hidden rounded-full bg-black/35"><div className="h-full w-full origin-left bg-signal" style={{ transform: `scaleX(${rank.fill})` }} /></div>
-        <p className="mt-1 text-lg">{rank.next ? t("{n} points to {name}", { n: rank.left, name: t(rank.next) }) : t("Top title. Aunty is almost impressed.")}</p>
-        <dl className="khand mt-4 grid grid-cols-3 gap-x-4 gap-y-3 text-lg font-bold [&_dd]:text-4xl max-md:text-sm max-md:[&_dd]:text-2xl [&_dd]:tabular-nums">{facts.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
+        <h2 id="pass" className="khand text-xl font-bold text-signal">{t(rank.label)}</h2>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/35"><div className="h-full w-full origin-left bg-signal" style={{ transform: `scaleX(${rank.fill})` }} /></div>
+        <p className="mt-1 text-sm">{rank.next ? t("{n} points to {name}", { n: rank.left, name: t(rank.next) }) : t("Top title. Aunty is almost impressed.")}</p>
+        <dl className="khand mt-3 grid grid-cols-3 gap-x-3 gap-y-3 text-sm font-bold [&_dd]:text-xl [&_dd]:tabular-nums">{facts.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
       </div>
-      <div className="flex flex-col justify-between gap-5">
-        <div className={`rounded-xl p-4 text-ink ${done ? "bg-[#8ecdc3]" : "bg-signal"}`}><p className="khand text-xl font-bold">{done ? t("Today's dare is done") : t("Today's dare, +{n} points", { n: POINTS.challenge })}</p><p className="mt-1 text-xl font-bold leading-snug">{t(dare.label)}</p></div>
-        <div><p className="khand mb-2 text-xl font-bold">{t("Last 14 days")}</p>
-          <ol className="grid grid-cols-7 gap-2">{days.map((x) => <li key={x.day} title={`${x.d.toLocaleDateString(lang() === "hinglish" ? "en-IN" : lang(), { day: "numeric", month: "short" })}: ${x.points}`} className={`khand grid h-9 place-items-center rounded-md border-2 text-lg font-bold ${x.won ? "border-signal bg-signal text-ink" : x.tried ? "border-signal text-signal" : "border-cream/30 text-cream/70"}`}>{x.d.getDate()}<span className="sr-only">{x.won ? t("got home") : x.tried ? t("tried") : t("rest")}</span></li>)}</ol>
-          <p className="mt-2 text-base">{t("Rest days are fine. The streak waits for up to two of them.")}</p></div>
+      <div className="flex flex-col gap-4">
+        <div className={`rounded-xl px-3.5 py-3 text-ink ${done ? "bg-[#8ecdc3]" : "bg-signal"}`}><p className="khand text-base font-bold">{done ? t("Today's dare is done") : t("Today's dare, +{n} points", { n: POINTS.challenge })}</p><p className="mt-1 font-bold leading-snug">{t(dare.label)}</p></div>
+        <div><p className="khand mb-2 text-base font-bold">{t("Last 14 days")}</p>
+          <ol className="grid grid-cols-7 gap-1.5">{days.map((x) => <li key={x.day} title={`${x.d.toLocaleDateString(lang() === "hinglish" ? "en-IN" : lang(), { day: "numeric", month: "short" })}: ${x.points}`} className={`khand grid h-8 place-items-center rounded-md border text-sm font-bold ${x.won ? "border-signal bg-signal text-ink" : x.tried ? "border-signal text-signal" : "border-cream/30 text-cream/70"}`}>{x.d.getDate()}<span className="sr-only">{x.won ? t("got home") : x.tried ? t("tried") : t("rest")}</span></li>)}</ol>
+          <p className="hint">{t("Rest days are fine. The streak waits for up to two of them.")}</p></div>
       </div>
     </section>
   );

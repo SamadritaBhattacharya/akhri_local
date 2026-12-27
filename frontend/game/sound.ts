@@ -81,6 +81,8 @@ export const sfx = {
   whistle: () => { for (let i = 0; i < 9; i++) tone(i % 2 ? 2500 : 2750, i * 0.05, 0.055, 0.12, "sine", i % 2 ? 2750 : 2500, 0.5); tone(2650, 0.5, 0.4, 0.13, "sine", 2600, 0.5); },
   heart: () => { tone(62, 0, 0.14, 0.6, "sine", 42); tone(58, 0.17, 0.16, 0.45, "sine", 38); },
   doors: () => { hiss(0, 0.5, 0.2, 2400, 0.8, 0.3, 700); tone(95, 0.45, 0.16, 0.4, "sine", 50, 0.5); },
+  /** A soft tick for menu buttons. */
+  tap: () => { tone(1250, 0, 0.045, 0.07, "triangle", 900); hiss(0, 0.02, 0.05, 3800, 2); },
   mic: (on = true) => (on ? [660, 990] : [880, 590]).forEach((f, i) => tone(f, i * 0.07, 0.1, 0.32, "sine")),
 };
 

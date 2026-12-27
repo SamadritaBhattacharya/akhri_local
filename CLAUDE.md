@@ -226,7 +226,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 ## Screens
 
 1. **Home:** the pitch, Start, "Argue with Aunty now" (`/play?try=1`, no camera needed), Sample mode
-2. **Setup:** records and dare, onboarding, own workout, health check, camera check
+2. **Setup:** a game lobby. The ride's own 3D train fills the screen, the coach does the first exercise on the right, and a glass form floats on the left (a bottom sheet on tall screens). Level, health check, sore areas, then folded rows for own workout, language, voice and records. Home and Sound buttons stay on top. The scene is never reloaded when boarding. `aside()` in `frontend/three/RideScene.tsx` must match the size of `.lobby-panel` in `globals.css`. The loading pictures are `frontend/public/landing/still-lobby*.webp`.
 3. **Ride:** big clock, rep counter, hold ring, camera view with joints, character and subtitle, Trust Meter, mic icon, Pause, Stop
 4. **Scorecard:** clean reps, arguments won, best excuse, streak, share as PDF (`frontend/game/pdf.ts`)
 5. **`/status`:** one small test call per Sarvam product, showing pass or fail
