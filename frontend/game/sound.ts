@@ -117,10 +117,10 @@ export class Beat {
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; try { this.bed?.src.stop(); } catch { /* never started */ } this.bed = null; }
 }
 
-/** The landing page's sound: one loop of the last local, with horns, wheels, a crowd, dhol-tasha and everybody counting "ek, do, teen, chaar".
-    It is a real mix in public/sounds/landing.mp3, loaded only when somebody switches it on. */
+/** The landing page's music: a slow sitar, bass and tabla groove ("Jalandhar" by Kevin MacLeod, CC BY 4.0), cut into a loop.
+    It is loaded only when somebody switches it on. */
 export class Radio {
-  static LOOP = (20 * 4 * 60) / 112; // 20 bars at 112 beats a minute; the file runs on a little, so the loop has no gap
+  static LOOP = (24 * 4 * 60) / 81; // 24 bars at 81 beats a minute; the file runs on a little, so the loop has no gap
   private static tape: Promise<AudioBuffer> | null = null;
   private src: AudioBufferSourceNode | null = null; private gain: GainNode | null = null; private wanted = false;
 

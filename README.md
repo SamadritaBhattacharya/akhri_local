@@ -167,7 +167,11 @@ If Sarvam cannot be reached or the credits run out, the game says so on the scre
 | `backend/` | FastAPI server, Sarvam calls, prompts, limits |
 | `docs/` | [How the game works](docs/GAME_DESIGN.md) |
 
-The landing page sound mixes our own character voices and drums with free recordings from Wikimedia Commons: Hindi counting by EditorFX, a crowd by eguobyte, and a train horn by HarveyHenkelmann (CC0), and a commuter train by Toshinori baba (public domain).
+The landing page is made with these free works:
+
+- **Music:** "Jalandhar" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We cut it into a loop.
+- **People:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars and motion clips (MIT, Copyright (c) Microsoft Corporation). We changed their clothes and colours.
+- **Sky, plants and surfaces:** [Poly Haven](https://polyhaven.com) (CC0).
 
 Built with Next.js, Tailwind CSS, Three.js (React Three Fiber), GSAP, MediaPipe and FastAPI.
 

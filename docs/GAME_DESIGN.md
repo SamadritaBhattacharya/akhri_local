@@ -199,10 +199,10 @@ Clean rep 10, argument 50, pose 20, voice task 20, inspection passed 30, dare of
 | Talking | A big caption: dark to listen, yellow with a level bar to speak, paper to raise a hand | Each state is clear by colour from two metres |
 | A clean rep | Coins and a ring burst from the player, more with a combo | The reward is where the player is looking |
 | 3D | Smooth clay shapes, all made in code | Friendly, and nothing to download |
-| Landing sound | A 43-second loop, `frontend/public/sounds/landing.mp3`: horns, wheels, a station crowd, dhol-tasha, people counting "ek, do, teen, chaar", the conductor, the Dadar announcement and Aunty. Off until you switch it on | A soft tune did not feel like a local. This is what one sounds like |
+| Landing music | A 71-second loop, `frontend/public/sounds/landing.mp3`: "Jalandhar" by Kevin MacLeod, with sitar, bass and tabla. Off until you switch it on | The old mix of horns and counting sounded silly next to a realistic train |
 | Sound | Made in the browser: dhol, rails, passengers, horn, station bell, chai, coins, applause | Nothing to download. The beat speeds up with the train, and everything goes silent while the mic is open |
 
-The landing page is one camera move: outside the train, to Aunty at the door, then inside. The train, horn, moves and Aunty all respond to the visitor. People who ask their device for less motion get a calmer version.
+The landing page is one camera move: outside the train, to Aunty at the door, then inside. The train, horn, moves and Aunty all respond to the visitor. People who ask their device for less motion get a calmer version. The picture has four quality levels and drops one by itself when the device is slow (`frontend/three/LandingScene.tsx`).
 
 ## Choices made while building
 

@@ -5,7 +5,7 @@ import Lenis from "lenis";
 import { Music, VolumeX } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MOVES, RIDE, type MoveId } from "@/core/config";
 import { LINES, type LineId } from "@/core/lines";
 import { Radio, sfx } from "@/game/sound";
@@ -24,6 +24,13 @@ const STOPS = [
   { p: "Bulbul", hi: "बोलता है", job: "Says it to your face", text: "Aunty, the conductor and the ticket checker each get their own voice." },
 ];
 
+/** If the device cannot draw 3D, the still picture behind it stays and the page keeps working. */
+class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 export default function Landing() {
   const root = useRef<HTMLDivElement>(null), cover = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(true);
@@ -32,6 +39,7 @@ export default function Landing() {
   const [move, setMove] = useState<MoveId>("squat");
   const [demo, setDemo] = useState(0);
   const pokes = useRef(0);
+  const onReady = useCallback(() => setReady(true), []);
   // Off until somebody asks for it: a page that starts singing on its own is rude, and browsers block it anyway.
   const [music, setMusic] = useState(false), radio = useRef<Radio | null>(null);
   const toggleMusic = () => { const r = (radio.current ??= new Radio()); setMusic(!music); if (music) r.stop(); else void r.start().then((ok) => { if (!ok) setMusic(false); }); };
@@ -47,7 +55,6 @@ export default function Landing() {
     live.reduced = reduced; live.broke = false; live.speed = 1;
     void Promise.all([import("@/three/LandingScene"), document.fonts.ready]).then(([{ view }]) => {
       if (!alive) return;
-      setReady(true);
       view.cover = cover.current; view.shot = 0;
       gsap.registerPlugin(ScrollTrigger);
       const lenis = reduced ? null : new Lenis({ lerp: 0.11 });
@@ -79,8 +86,8 @@ export default function Landing() {
   return (
     <div ref={root}>
       <a href="#main" className="btn btn-go fixed left-3 top-3 z-50 -translate-y-24 focus:translate-y-0">Skip to content</a>
-      <div aria-hidden className="fixed inset-0 bg-gradient-to-b from-ink via-deep to-coral/70">
-        <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}><LandingScene active={active} onAunty={pokeAunty} /></div>
+      <div aria-hidden className="fixed inset-0 bg-ink bg-[url(/landing/still-tall.webp)] bg-cover bg-center landscape:bg-[url(/landing/still-wide.webp)]">
+        <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}><Safe><LandingScene active={active} onAunty={pokeAunty} onReady={onReady} /></Safe></div>
         <div ref={cover} className="pointer-events-none absolute inset-0 bg-ink opacity-0" />
       </div>
 
@@ -199,6 +206,7 @@ export default function Landing() {
             <Link href="/play" className="btn btn-go !px-10 !text-3xl">Catch the train</Link>
             <Link href="/play?sample=1" className="btn btn-paper">Watch a sample ride</Link>
           </div>
+          <p className="mt-12 rounded-lg bg-ink/75 px-4 py-2 text-sm text-cream">Music: &quot;Jalandhar&quot; by Kevin MacLeod (incompetech.com), <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut into a loop. People: Microsoft Rocketbox. Scenery: Poly Haven.</p>
         </section>
       </main>
     </div>
