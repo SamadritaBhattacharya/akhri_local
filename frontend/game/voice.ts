@@ -15,9 +15,9 @@ onSound((s, changed) => { if (current) { loud(current); if ("speaker" in changed
 /** The browser's own voices load late, so ask for them early. */
 if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
 /** A free voice from the browser. Without a Hindi one, an Indian English voice reads the Hinglish spelling. */
-function deviceVoice(speech: string, roman?: string): { v: SpeechSynthesisVoice; text: string } | null {
+function deviceVoice(speech: string, roman?: string, l: string = lang()): { v: SpeechSynthesisVoice; text: string } | null {
   if (typeof speechSynthesis === "undefined") return null;
-  const all = speechSynthesis.getVoices(), l = lang(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find(l === "hinglish" ? "hi" : l.split("-")[0]);
+  const all = speechSynthesis.getVoices(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find(l === "hinglish" ? "hi" : l.split("-")[0]);
   if (v) return { v, text: speech };
   const en = l === "hinglish" && roman ? find("en-IN") : undefined;
   return en ? { v: en, text: roman! } : null;
@@ -40,7 +40,7 @@ export function hush() {
 }
 
 /** Speak and resolve when the line ends. Falls back to a browser voice in the same language, then to silence with the text on screen. */
-async function play(who: Who, src: Promise<string> | null, speech: string, roman?: string): Promise<void> {
+async function play(who: Who, src: Promise<string> | null, speech: string, roman?: string, l?: string): Promise<void> {
   hush();
   const mine = ++token;
   live.speaking = who; duck(true);
@@ -54,7 +54,7 @@ async function play(who: Who, src: Promise<string> | null, speech: string, roman
       await new Promise<void>((res, rej) => { a.onended = () => res(); a.onpause = () => res(); a.onerror = () => rej(new Error("audio")); a.play().catch(rej); });
     } catch {
       if (mine !== token) return;
-      const d = deviceVoice(speech, roman);
+      const d = deviceVoice(speech, roman, l);
       if (!d) { await readTime(); return; }
       const u = new SpeechSynthesisUtterance(d.text); u.voice = d.v; u.lang = d.v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85;
       await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, 7000))]);
@@ -63,6 +63,9 @@ async function play(who: Who, src: Promise<string> | null, speech: string, roman
 }
 export const sayLine = (id: LineId) => play(LINES[id].who, LINES[id].device ? null : lineUrl(id), lineSpeech(id), LINES[id].text);
 export const sayReply = (who: Who, r: { text: string; audio: string | null }) => play(who, r.audio ? Promise.resolve(`data:audio/mpeg;base64,${r.audio}`) : null, r.text);
+
+/** Hinglish words read by the browser for free, whatever language the screen is in. */
+export const sayAloud = (who: Who, text: string, speech: string) => play(who, null, speech, text, "hinglish");
 
 export type Recording = { stop: () => void; cancel: () => void; talking: () => boolean; done: Promise<Blob | null> };
 /** The mic is opened once and each clip ends by itself when the player stops talking. */

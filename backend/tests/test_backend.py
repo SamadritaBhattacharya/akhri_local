@@ -4,6 +4,7 @@ import re
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -360,3 +361,34 @@ def test_a_reply_the_translator_did_not_translate_is_asked_again(client, monkeyp
     ask = {"text": "मेरो कति पैसा छ", "lang": "ne-IN"}
     assert client.post("/api/talk", data=ask).json()["reply"]["text"].startswith("तपाईं") and seen["voice"] == ("aunty", "ne-IN")
     assert client.post("/api/talk", data=ask).json()["reply"]["text"] == "You have 40 rupees" and seen["voice"] == ("aunty", "en-IN")
+
+
+def test_an_empty_account_is_remembered_and_a_check_clears_it(client, monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "test")
+    monkeypatch.setattr(sarvam, "_refused", None)
+    asked, answer = [], [402]
+
+    def reply(request):
+        asked.append(request.url.path)
+        return httpx.Response(answer[0], json={})
+    monkeypatch.setattr(sarvam, "_client", httpx.AsyncClient(transport=httpx.MockTransport(reply)))
+
+    def call():
+        return asyncio.run(sarvam._call("POST", "/x", 1))
+    assert client.get("/api/health").json()["ai"] is True
+    for _ in range(3):
+        with pytest.raises(sarvam.SarvamError) as e:
+            call()
+        assert e.value.status == 402
+    assert len(asked) == 1  # the other two were answered without asking again
+    health = client.get("/api/health")
+    assert health.status_code == 200 and health.json()["ai"] is False
+    sarvam.forget_outage()
+    answer[0] = 200
+    assert call() == {}
+    assert client.get("/api/health").json()["ai"] is True
+
+
+def test_no_key_means_no_ai_but_the_site_is_healthy(client):
+    r = client.get("/api/health")
+    assert r.status_code == 200 and r.json() == {"ok": True, "key": False, "ai": False}

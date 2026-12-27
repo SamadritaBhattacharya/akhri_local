@@ -138,6 +138,10 @@ Open http://localhost:10000. This runs the same `Dockerfile` that Render uses, s
 
 One argument uses the first four: the voice becomes text, Prism judges it, 105B writes three comebacks, Prism picks one, and Bulbul speaks it.
 
+### If the AI is offline
+
+If Sarvam cannot be reached or the credits run out, the game says so on the screen. Reps still count. Each argument then plays a **recorded example**, clearly labelled: Sarvam's real replies from our typed test on 26 December 2026, read by the browser's own voice. Watching it wins nothing.
+
 ## Privacy and safety
 
 - Camera video is processed in your browser. It is never uploaded, recorded or stored.

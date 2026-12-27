@@ -14,7 +14,7 @@ import { Records, Today } from "./Records";
 
 const SORE: [Sore, string][] = [["knees", "My knees"], ["back", "My back"], ["shoulders", "My shoulders"]];
 
-export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
+export function Setup({ offline, prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { offline: boolean; prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
   const [scan, setScan] = useState<"" | "busy" | "fail">("");
   const scanTicket = async (f: File | undefined) => {
     if (!f) return;
@@ -104,6 +104,7 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
               {doctor && <label className="mt-4 flex cursor-pointer gap-3 leading-snug"><input type="checkbox" className="mt-1 size-6 shrink-0 accent-teal" checked={prefs.doctorOk} onChange={(e) => set({ doctorOk: e.target.checked })} /><span>{formal("A doctor or qualified exercise professional has said this workout is safe for me.")}{translated() && <span lang="en" className="mt-1 block text-base">A doctor or qualified exercise professional has said this workout is safe for me.</span>}</span></label>}
               <p className="mt-4 text-base">{t("This answer stays in this browser.")}</p>
             </fieldset>
+            {offline && <p role="status" className="mt-4 rounded-lg border-3 border-ink bg-signal p-4 text-lg font-bold">{prefs.gentle ? t("Aunty's AI is offline. Your reps still count.") : t("Aunty's AI is offline right now. Your reps still count, and each argument plays a recorded example instead.")}</p>}
             <button type="submit" disabled={locked} className="btn btn-go mt-7 w-full !text-3xl">{t("Board the train")}</button>
             {locked && <p className="mt-3">{t("Answer the health check to board.")}</p>}
             <button type="button" className="mt-5 min-h-11 w-full text-lg font-bold underline underline-offset-4" onClick={() => onStart(true)}>{t("Watch a sample ride")}</button>

@@ -67,7 +67,7 @@ async def sarvam_failed(_: Request, e: sarvam.SarvamError):
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "key": sarvam.has_key()}
+    return {"ok": True, "key": sarvam.has_key(), "ai": sarvam.working()}
 
 
 def _lang(lang: str) -> str:
@@ -473,6 +473,7 @@ def _history(raw: str) -> list[dict]:
 async def status(request: Request):
     """One small real call per Sarvam product."""
     _guard(status_limit, request)
+    sarvam.forget_outage()  # someone is checking right now, maybe just after a top-up
     clip: list[bytes] = []
 
     async def bulbul():

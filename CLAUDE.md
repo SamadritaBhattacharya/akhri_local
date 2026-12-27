@@ -136,6 +136,7 @@ Notes:
 - Bulbul: set `model`, `language_code` and `speaker`. REST returns base64 audio in `audios[0]`. Pick voices from the docs voices page. Never guess a speaker name.
 - Bulbul language codes: `hi-IN en-IN bn-IN gu-IN kn-IN ml-IN mr-IN od-IN pa-IN ta-IN te-IN`.
 - `429` or `503`: retry with backoff once, then use a ready-made line. `402` means credits are empty, so do not retry.
+- AI offline: `backend/sarvam.py` remembers a refusal, `/api/health` reports it as `ai`, and `frontend/core/signal.ts` decides when the game says "offline". Arguments then play `frontend/core/example.ts`: real replies, always labelled as recorded, never edited, never counted as a win. Gentle mode skips them.
 
 Rules:
 

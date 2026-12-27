@@ -1,5 +1,5 @@
 "use client";
-import { Coffee, FastForward, Gift, GlassWater, Hand, Languages, Mic, Pause, SkipForward } from "lucide-react";
+import { Coffee, FastForward, Gift, GlassWater, Hand, Languages, Mic, Pause, SkipForward, WifiOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { HOLDS, MOVES, POSES, RIDE, type Level, type MoveId, STATIONS, TIPS } from "@/core/config";
 import type { Game, Item, Step, Use } from "@/core/engine";
@@ -11,7 +11,7 @@ import { WHO_NAME, type Who } from "@/core/lines";
 import { SplitFlap } from "@/components/SplitFlap";
 
 export type Talk = { who: Who; text: string } | null;
-export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean; title?: string; say?: string; missed?: boolean } | null;
+export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean; title?: string; say?: string; missed?: boolean; recorded?: boolean; mark?: string } | null;
 /** The hand that is up while a question is open, and how long it has been held, 0 to 1. */
 export type Raise = { side: 0 | 1; fill: number } | null;
 /** A plain copy of what the screen needs, taken ten times a second. */
@@ -88,7 +88,7 @@ function FormReading({ f }: { f: NonNullable<Form> }) {
   );
 }
 
-export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onPause, onSkip, sample, talking, aunty, ear, sound }: { aunty: boolean; sound: ReactNode; miss: Miss; onSkipTask: () => void; s: Snap; form: Form; today: string; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
+export function Hud({ offline, s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onPause, onSkip, sample, talking, aunty, ear, sound }: { offline: boolean; aunty: boolean; sound: ReactNode; miss: Miss; onSkipTask: () => void; s: Snap; form: Form; today: string; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
   const riding = s.phase === "ride", shop = riding || s.phase === "station", story = s.phase === "argue" || s.phase === "question";
   const no = form?.risk ? "" : miss && (riding || s.phase === "warmup") ? miss.why : s.fault; // why a rep or a second did not count, next to the bar the player is watching
   const showTask = riding || s.phase === "warmup" || s.phase === "argue";
@@ -108,6 +108,7 @@ export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onP
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-start pt-3 text-center">
         <div data-top className="flex flex-col items-center empty:hidden">
+        {offline && !story && s.phase !== "cooldown" && <p role="status" className="khand mb-2 flex w-fit items-center gap-3 rounded-lg bg-ink/90 px-4 py-2 text-left text-xl font-bold [text-shadow:none] max-md:text-sm"><WifiOff aria-hidden className="size-6 shrink-0 text-signal" strokeWidth={2.6} /><span>{t("Aunty's AI is offline. Your reps still count.")} {!sample && formal("If something hurts, press Pause.")}</span></p>}
         {showTask && s.task.rush && <p className="khand pop w-fit rounded-md bg-coral px-6 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-2xl">{t("Dhakka! Hold for ₹{n}", { n: RIDE.rush.pay })}</p>}
         {s.inspect && riding && <p role="status" className="khand pop w-fit rounded-md border-3 border-ink bg-paper px-6 py-3 text-4xl font-bold text-stop [text-shadow:none] max-md:text-2xl">{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
         {form?.risk && riding && <p role="alert" className="khand pop w-fit max-w-2xl rounded-xl border-4 border-white bg-stop px-7 py-3 text-5xl font-bold text-white [text-shadow:none] max-md:text-2xl">{formal(form.risk)}{translated() && formal(form.risk) !== form.risk && <span lang="en" className="block text-2xl max-md:text-base">{form.risk}</span>}</p>}
@@ -202,19 +203,22 @@ export function ArguePanel({ story, talk, raise, squat, who, level, onPick, onDo
   return (
     <div data-panel className={`talk absolute inset-x-3 bottom-3 z-30 mx-auto max-w-[88rem] rounded-2xl border-4 border-ink p-5 transition-colors duration-200 max-md:p-3 ${look}`}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <p className={`khand flex items-center gap-3 rounded-lg px-4 py-1 far-tag font-bold ${mic ? "bg-stop text-white" : open ? "bg-signal text-ink" : "bg-cream text-ink"}`} role="status">
-          {mic && <Mic aria-hidden className="size-[1em]" strokeWidth={2.6} />}{mic ? t("Speak now") : open ? t("Raise a hand") : stage === "thinking" ? t("Stand up and breathe") : t("Listen")}
+        <p className={`khand flex items-center gap-3 rounded-lg px-4 py-1 far-tag font-bold ${mic ? "bg-stop text-white" : story.recorded ? "bg-mauve text-white" : open ? "bg-signal text-ink" : "bg-cream text-ink"}`} role="status">
+          {mic && <Mic aria-hidden className="size-[1em]" strokeWidth={2.6} />}{mic ? t("Speak now") : open ? t("Raise a hand") : story.recorded ? t("Recorded example") : stage === "thinking" ? t("Stand up and breathe") : t("Listen")}
         </p>
         {mic && <div aria-hidden className="h-7 min-w-32 flex-1 overflow-hidden rounded-full border-4 border-ink bg-white max-md:h-5"><div className="h-full w-full origin-left bg-stop transition-transform duration-75" style={{ transform: `scaleX(${Math.max(0.03, level)})` }} /></div>}
         {story.trust !== null && !mic && <div className="flex min-w-52 flex-1 items-center gap-3"><span className="khand text-2xl font-bold max-md:text-base">{t("Aunty Trust Meter")}</span><div className="h-6 flex-1 overflow-hidden rounded-full border-3 border-ink bg-white"><div className="h-full w-full origin-left bg-coral transition-transform duration-500" style={{ transform: `scaleX(${story.trust})` }} /></div><span className="khand text-3xl font-bold tabular-nums max-md:text-lg">{Math.round(story.trust * 100)}%</span></div>}
+        {story.mark && <p className="khand pop far-tag font-bold text-signal">{t(story.mark)}</p>}
+        {story.recorded && <button className="btn btn-paper relative overflow-hidden" onClick={() => onPick("")}><span aria-hidden className="absolute inset-0 origin-left bg-[#7df0c0]" style={{ transform: `scaleX(${raise?.fill ?? 0})` }} /><Hand aria-hidden className="relative size-6" strokeWidth={2.4} /><span className="relative">{t("Skip")}</span></button>}
         {squat && stage !== "thinking" && <p className="khand rounded-lg bg-ink px-4 py-1 far-tag font-bold tabular-nums text-cream">{t("Hold the squat")} <span className={squat.done >= squat.target ? "text-[#7df0c0]" : "text-signal"}>{squat.done}/{squat.target}</span></p>}
         {mic && <button className="btn btn-paper" onClick={onDone}>{t("Done")}</button>}
       </div>
+      {story.recorded && <p className="mt-2 text-xl font-bold text-signal max-md:text-sm">{t("Aunty's AI is offline, so this is not live. These are Sarvam's real replies from our typed test on 26 December.")} {formal("If something hurts, press Pause.")}</p>}
       {story.title && !open && stage !== "thinking" && <p className="khand mt-2 text-2xl font-bold text-signal max-md:text-base">{story.title}</p>}
       {open && story.missed && <p role="alert" className="khand mt-2 text-3xl font-bold text-stop max-md:text-lg">{mic ? t("I didn't catch that. Come closer and say it again.") : t("I can't hear you. Raise a hand to choose.")}</p>}
       {story.heard && !open && <p className="mt-2 text-2xl font-bold text-signal max-md:text-base">{t("You said:")} “{story.heard}”</p>}
       {open && story.say ? <p className="khand far-say mt-3 font-bold">“{story.say}”</p>
-        : line ? <p aria-live="polite" key={line.text} className={`${open ? "far-ask" : "far-line pop"} mt-2 font-bold`}><span className={`khand mr-3 ${open ? "opacity-70" : "text-signal"}`}>{t(WHO_NAME[line.who])}:</span>{line.text}</p>
+        : line ? <p aria-live="polite" key={line.text} className={`${open ? "far-ask" : "far-line pop"} mt-2 font-bold`}><span className={`khand mr-3 ${open ? "opacity-70" : "text-signal"}`}>{line.who === "player" ? t("Test player") : t(WHO_NAME[line.who])}:</span>{line.text}</p>
         : stage === "thinking" && <p className="far-line mt-2 font-bold">{t("{name} is thinking. Stand up and breathe.", { name: t(WHO_NAME[who]) })}</p>}
       {open && <>
         {!(mic && story.say) && <div className={`mt-3 grid gap-3 ${two.length > 1 ? "grid-cols-2" : ""}`}>{two.map((o, i) => {

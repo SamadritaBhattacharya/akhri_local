@@ -1,6 +1,7 @@
 import { lang } from "@/core/i18n";
 import type { Plan, PlanItem } from "@/core/engine";
 import type { LineId } from "@/core/lines";
+import { signal } from "@/core/signal";
 import type { Facts } from "./facts";
 
 export type Reply = { text: string; audio: string | null };
@@ -23,13 +24,25 @@ export type Ticket = { from: string; to: string };
 
 /** Told which language was spoken, for people who chose "Auto". */
 export const heard = { language: null as ((lang: string) => void) | null };
+/** These cannot work without Sarvam. The others also read taps and typed text by themselves. */
+const NEEDS_AI = new Set(["/api/argue", "/api/question", "/api/perform", "/api/talk", "/api/roast", "/api/english"]);
+/** Free: the server only tells us whether Sarvam refused it lately. */
+export async function checkSignal() {
+  try { const r = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(4000) }); if (r.ok && (await r.json() as { ai?: boolean }).ai === false) signal.failed(402); } catch { /* a sleeping server is not an outage, and a real call will tell */ }
+}
 async function send<T>(path: string, said: Said, fields: Record<string, string>, patience = 15000): Promise<T> {
+  if (NEEDS_AI.has(path) && signal.isDown()) throw new Error(`${path} skipped, the AI is offline`);
   const f = new FormData(); f.set("lang", lang());
   if (typeof said === "string") f.set("text", said); else f.set("audio", said, "reply");
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
-  const r = await fetch(path, { method: "POST", body: f, signal: AbortSignal.timeout(patience) });
-  if (!r.ok) throw new Error(`${path} ${r.status}`);
-  const out = await r.json() as T & { lang?: string };
+  const r = await fetch(path, { method: "POST", body: f, signal: AbortSignal.timeout(patience) }).catch((e) => { if (path !== "/api/plan") signal.failed(0); throw e; });
+  if (!r.ok) {
+    const why = await r.json().catch(() => null) as { sarvam_status?: number } | null;
+    if (why?.sarvam_status !== undefined) signal.failed(why.sarvam_status); // our own rate limit is not an outage
+    throw new Error(`${path} ${r.status}`);
+  }
+  const out = await r.json() as T & { lang?: string; reply?: Reply };
+  if (NEEDS_AI.has(path) && out.reply) signal.ok();
   if (out.lang) heard.language?.(out.lang);
   return out;
 }

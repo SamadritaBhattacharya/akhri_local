@@ -14,11 +14,13 @@ import { LANGS, lang, lineText, loadLang, t as tr, type Lang } from "@/core/i18n
 import { LINES, type LineId, type Who } from "@/core/lines";
 import { coachSpec, sampleBody, sampleSpec, targetSpec } from "@/core/sample";
 import { PREFS, PROGRESS, afterRide, load, save, soreOf, todayOf, type Prefs, type Progress } from "@/core/save";
+import { EXAMPLES } from "@/core/example";
+import { signal } from "@/core/signal";
 import { live } from "@/three/live";
 import type { Guest } from "@/three/RideScene";
 import type { Treat } from "@/three/Treats";
 import { AudioBar } from "./AudioBar";
-import { argue, command, editPlan, heard, perform, question, roast, shout, talk as ask, type Act, type Claim, type Pain, type Said, type TalkResult, type Ticket, type Turn } from "./api";
+import { argue, checkSignal, command, editPlan, heard, perform, question, roast, shout, talk as ask, type Act, type Claim, type Pain, type Said, type TalkResult, type Ticket, type Turn } from "./api";
 import { PainDialog, PauseDialog, Scorecard, UnwellScreen } from "./Dialogs";
 import { facts } from "./facts";
 import { ArguePanel, Bubble, Express, Hud, Stamp, snap, type Ear, type Form, type Mark, type Miss, type Raise, type Snap, type Story, type Talk } from "./Hud";
@@ -28,7 +30,7 @@ import { noteText } from "./PlanDialog";
 import { Setup } from "./Setup";
 import { Beat, audio, sfx } from "./sound";
 import { Stage } from "./stage";
-import { Mic, hush, isSpeaking, preload, sayLine, sayReply, type Recording } from "./voice";
+import { Mic, hush, isSpeaking, preload, sayAloud, sayLine, sayReply, type Recording } from "./voice";
 
 const RideScene = dynamic(() => import("@/three/RideScene"), { ssr: false });
 type Screen = "setup" | "loading" | "calibrate" | "ride" | "card" | "unwell" | "urgent";
@@ -68,6 +70,7 @@ export default function Play() {
   const [talk, setTalk] = useState<Talk>(null); const [guest, setGuest] = useState<Guest>("conductor");
   const [story, setStory] = useState<Story>(null); const [storyWho, setStoryWho] = useState<Who>("aunty");
   const [trying, setTrying] = useState(false); const [micLevel, setMicLevel] = useState(0); const [micOff, setMicOff] = useState(false);
+  const [offline, setOffline] = useState(false);
   const [raise, setRaise] = useState<Raise>(null);
   const [ticket, setTicket] = useState<Ticket | null>(null); const [, redraw] = useState(0); // redraw once the language has loaded
   const [paused, setPaused] = useState(false); const [pain, setPain] = useState("");
@@ -87,13 +90,15 @@ export default function Play() {
   const chat = useRef<Turn[]>([]), told = useRef<Turn[]>([]), answered = useRef(false), squatting = useRef(false), sip = useRef(0), tryout = useRef(false), turns = useRef(0);
   const painAnswer = useRef<((real: boolean) => void) | null>(null);
   const emit = useRef<(e: GameEvent[]) => void>(() => {}); // the story scenes report back through this
-  const stageView = useRef<View>({ z: 1, y: 0 }), lastTalk = useRef(0), payId = useRef(0), shopHold = useRef({ item: null as Item | "talk" | null, ms: 0 });
+  const shown = useRef(new Set<string>()), stageView = useRef<View>({ z: 1, y: 0 }), lastTalk = useRef(0), payId = useRef(0), shopHold = useRef({ item: null as Item | "talk" | null, ms: 0 });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- saved answers only exist in the browser
     const saved = load("prefs", PREFS); setPrefs(saved); void loadLang(saved.lang).then(() => redraw((n) => n + 1)); setProgress(load("progress", PROGRESS)); setPlan(load("plan", NO_PLAN));
     live.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
+  // Known before the ride starts, and kept up to date during it. Costs no credits.
+  useEffect(() => { const look = () => setOffline(signal.isDown()), t = setInterval(look, 500); void checkSignal().then(look); return () => clearInterval(t); }, []);
   const change = (p: Partial<Prefs>) => setPrefs((old) => { const n = { ...old, ...p }; save("prefs", n); if (p.lang) void loadLang(p.lang).then(() => redraw((x) => x + 1)); return n; });
 
   // "Auto": two answers in a row in another language turn the screen into it. One could be a mishearing.
@@ -142,7 +147,7 @@ export default function Play() {
 
   /** Get one spoken or tapped reply. Null means nothing was said. */
   const listen = useCallback(async (replies: string[], tap = false): Promise<Said | null> => {
-    const useMic = !tap && !deaf.current && (!sample || tryout.current) && !!mic.current?.ready;
+    const useMic = !tap && !signal.isDown() && !deaf.current && (!sample || tryout.current) && !!mic.current?.ready;
     options.current = replies; byTap.current = !useMic; hands.current.reset();
     setStory((s) => s && { ...s, stage: "listening", options: replies, mic: useMic });
     if (useMic) {
@@ -260,7 +265,7 @@ export default function Play() {
   const commandTask = useCallback((vendor: boolean) => voiceTask(vendor ? tr("Order something") : tr("Ask or order anything, in any language"), vendor ? "conductor" : "aunty", async () => {
     const g = game.current!, id = run.current; if (vendor) await say("ask_order", true); if (id !== run.current) return;
     const talkNow = (said: Said) => ask(said, facts(g, progress), chat.current, false, prefs.gentle);
-    let r: TalkResult | null = vendor ? await hear(says("opt_c1", "opt_c2", "opt_c7", "opt_c5"), command, "aunty_think") : await hear(says("opt_c6", "opt_c1", "opt_c7", "opt_c3"), talkNow, "aunty_think"); if (!r || id !== run.current) return;
+    let r: TalkResult | null = vendor ? await hear(says("opt_c1", "opt_c2", "opt_c7", "opt_c5"), command, "aunty_think") : await hear(signal.isDown() ? says("opt_c1", "opt_c7", "opt_c3") : says("opt_c6", "opt_c1", "opt_c7", "opt_c3"), signal.isDown() ? command : talkNow, "aunty_think"); if (!r || id !== run.current) return;
     if (vendor && r.action === "none" && r.heard !== lineText("opt_c5")) { r = await think(talkNow(r.heard), "aunty_think"); if (id !== run.current || !(await checkPain(r.pain, r.heard)) || id !== run.current) return; }
     setStory((s) => s && { ...s, stage: "speaking", heard: r.heard });
     if (r.action === "none" && !r.reply) await say(vendor ? "order_none" : "cmd_none", true); else await respond(r);
@@ -270,7 +275,7 @@ export default function Play() {
   useEffect(() => {
     if (screen !== "ride" || sample || micOff || !prefs.handsfree || !mic.current?.ready) return;
     let on = true; const sent: number[] = [], id = run.current;
-    const free = () => { const h = hold.current, p = game.current?.phase; return on && id === run.current && !document.hidden && !h.paused && !h.pain && !h.thinking && !h.voice && !isSpeaking() && p !== "argue" && p !== "question" && p !== "won" && p !== "lost"; };
+    const free = () => { const h = hold.current, p = game.current?.phase; return on && id === run.current && !signal.isDown() && !document.hidden && !h.paused && !h.pain && !h.thinking && !h.voice && !isSpeaking() && p !== "argue" && p !== "question" && p !== "won" && p !== "lost"; };
     const loop = async () => {
       while (on && id === run.current && mic.current?.ready) {
         if (!free()) { setEar((e) => (e.state === "off" ? e : { state: "off", heard: "" })); await wait(150); continue; }
@@ -294,13 +299,32 @@ export default function Play() {
     return () => { on = false; openRec.current?.cancel(); };
   }, [screen, sample, micOff, prefs.handsfree, prefs.gentle, progress, respond, checkPain]);
 
+  /** The AI is offline: show one real argument from our typed tests, once in a ride and clearly labelled. The player can skip it with a hand or a tap. */
+  const recorded = useCallback(async (kind: "seat" | "ticket") => {
+    const id = run.current;
+    if (prefs.gentle || shown.current.has(kind)) return say(kind === "seat" ? "aunty_lost" : "tc_lost", true); // the recording teases, so Gentle Aunty leaves it out
+    shown.current.add(kind); let over = false; hands.current.reset(); options.current = [""];
+    const skipped = new Promise<void>((r) => { pick.current = () => { over = true; r(); hush(); }; }), mine = pick.current, on = () => !over && id === run.current;
+    setStory({ stage: "speaking", heard: "", trust: kind === "seat" ? 0.25 : null, options: [], mic: false, recorded: true });
+    for (const b of EXAMPLES[kind]) {
+      while (on() && (hold.current.paused || hold.current.pain)) await wait(200);
+      if (!on()) break;
+      if ("line" in b) { await Promise.race([say(b.line, true), skipped]); continue; }
+      setTalk({ who: b.who, text: lang() === "hi-IN" ? b.speech : b.text });
+      if (b.who === "player") { await Promise.race([wait(1400 + b.text.length * 35), skipped]); continue; } // nobody voices the player
+      const { trust, verdict } = b; setStory((s) => s && { ...s, trust: trust ?? s.trust, mark: verdict }); if (verdict) live.mood = verdict === "Seat won!" ? 0.8 : -0.6;
+      await Promise.race([sayAloud(b.who, b.text, b.speech), skipped]); await Promise.race([wait(500), skipped]);
+    }
+    if (pick.current === mine) pick.current = null;
+  }, [say, prefs.gentle]);
+
   const seatFight = useCallback(async () => {
     const g = game.current!, id = run.current, alive = () => id === run.current;
     const past: { who: string; said: string }[] = [];
     let won = false, extra = 0, excuse = "";
     live.mood = -0.6; setStoryWho("aunty"); setStory({ stage: "speaking", heard: "", trust: 0.25, options: [], mic: false, title: tr("A good reason wins the seat. A bad one adds squats.") });
-    await say("aunty_seat", true); if (!alive()) return;
-    for (let round = 0; round < 2; ) {
+    let off = signal.isDown(); if (!off) await say("aunty_seat", true); if (!alive()) return;
+    for (let round = 0; round < 2 && !off; ) {
       try {
         const r = await hear(auntyOptions(), (said) => argue(said, past, prefs.gentle, squatting.current), "aunty_think"); if (!alive()) return;
         if (!r?.reply) break;
@@ -313,22 +337,23 @@ export default function Play() {
         round++;
         if (r.verdict === "convinced") { won = true; break; }
         if (r.verdict === "rejected") extra += 2;
-      } catch { if (!alive()) return; extra = 0; await say("aunty_lost", true); break; }
+      } catch { if (!alive()) return; extra = 0; off = signal.isDown(); if (!off) await say("aunty_lost", true); break; }
     }
+    if (off) await recorded("seat");
     if (!alive()) return;
     if (g.task.kind === "hold" && g.task.heldMs >= g.task.needMs) g.wallet += RIDE.taskBonus * 2;
     live.mood = won ? 0.8 : 0.1; setTalk(null); setStory(null);
     emit.current(resolveStory(g, { won, extra: won ? 0 : extra, move: "squat", excuse }));
     if (won) sfx.win();
-  }, [say, hear, hit, prefs.gentle]);
+  }, [say, hear, hit, recorded, prefs.gentle]);
 
   const jhoothPakda = useCallback(async () => {
     const g = game.current!, id = run.current, alive = () => id === run.current;
     const claims: Claim[] = ticket?.from ? [{ topic: "boarding_station", claim: `The ticket shown says from ${ticket.from}${ticket.to ? ` to ${ticket.to}` : ""}` }] : [];
     let asked = lineText("tc_open"), caught = false, talked = false, excuse = "", ok = true;
     setGuest("tc"); setStoryWho("tc"); setStory({ stage: "speaking", heard: "", trust: null, options: [], mic: false, title: tryout.current ? tr("Try lying. Change your answer when he asks again.") : tr("He remembers every answer. A lie costs 3 lunges.") });
-    await wait(500); await say("tc_open", true); if (!alive()) return;
-    for (let round = 0; round < 3; ) {
+    await wait(500); let off = signal.isDown(); if (!off) await say("tc_open", true); if (!alive()) return;
+    for (let round = 0; round < 3 && !off; ) {
       const o = tcOptions(), last = round === 2;
       try {
         const r = await hear(last ? [o[1], o[0], o[2]] : o, (said) => question(said, claims, asked, last), "tc_think"); if (!alive()) return;
@@ -340,14 +365,15 @@ export default function Play() {
         asked = r.reply.text; setTalk({ who: "tc", text: r.reply.text }); await sayReply("tc", r.reply); if (!alive()) return;
         round++;
         if (r.result === "contradiction") { caught = true; break; }
-      } catch { if (!alive()) return; ok = false; await say("tc_lost", true); break; }
+      } catch { if (!alive()) return; ok = false; off = signal.isDown(); if (!off) await say("tc_lost", true); break; }
     }
+    if (off) { ok = false; await recorded("ticket"); }
     if (!alive()) return;
     if (ok) await say(caught ? "tc_caught" : "tc_ok", true);
     if (!alive()) return;
     setTalk(null); setStory(null); setGuest("coach");
     emit.current(resolveStory(g, { won: ok && !caught && talked, extra: caught ? 3 : 0, move: "lunge", excuse }));
-  }, [say, hear, hit, ticket]);
+  }, [say, hear, hit, recorded, ticket]);
 
   const handle = useCallback((events: GameEvent[]) => {
     const g = game.current; if (!g) return;
@@ -362,7 +388,7 @@ export default function Play() {
       case "inspect": sfx.whistle(); live.mood = -0.4; void say("tc_form", true); break;
       case "inspect_ok": sfx.cheer(); float(`+₹${RIDE.inspect.pay}`, true); void say("tc_form_ok", true).then(() => setGuest("coach")); break;
       case "inspect_fail": sfx.bad(); float(`-₹${RIDE.inspect.fine}`, false); void say("tc_form_bad", true).then(() => setGuest("coach")); break;
-      case "voice": void actTask(POOL[(progress.rides + (g.leg ? 1 : 0)) % POOL.length]); break;
+      case "voice": if (!signal.isDown()) void actTask(POOL[(progress.rides + (g.leg ? 1 : 0)) % POOL.length]); break;
       case "chai_over": setTreat(null); setGuest("coach"); break;
       case "pose_ok": sfx.cheer(); float(`+₹${e.rush ? RIDE.rush.pay : RIDE.posePay}`, true); live.mood = 0.7; void say(g.stats.poses % 2 ? "aunty_pose_ok" : "aunty_pose_ok2"); break;
       case "pose_missed": sfx.bad(); if (e.rush) float(`-₹${RIDE.rush.fine}`, false); void say(turns.current++ % 2 ? "aunty_pose_bad2" : "aunty_pose_bad"); break;
@@ -386,7 +412,7 @@ export default function Play() {
         const line = e.index < LEGS ? Promise.race([roast("station", facts(g, progress), told.current, prefs.gentle).then((r) => r.reply, () => null), wait(4500).then(() => null)]) : null;
         const chapter = async () => { if (e.index < LEGS) await say(`ch_${e.index + 1}` as LineId, true); };
         const recap = async () => { const r = await line; if (!r || id !== run.current) return; told.current = [...told.current, { who: "aunty", said: r.text }].slice(-6); setTalk({ who: "aunty", text: r.text }); await sayReply("aunty", r); setTalk((t) => (t?.text === r.text ? null : t)); };
-        const task = () => (e.index === 1 ? commandTask(true) : e.index === 2 ? actTask(progress.rides % 2 ? POOL[(progress.rides + 2) % POOL.length] : "announce") : shoutTask("ask_twister", "twister"));
+        const task = () => (e.index === 1 ? commandTask(true) : e.index === 2 && !signal.isDown() ? actTask(progress.rides % 2 ? POOL[(progress.rides + 2) % POOL.length] : "announce") : shoutTask("ask_twister", "twister"));
         if (e.index >= LEGS) go(() => void say("aunty_finish", true).then(() => { if (id === run.current) return say(ladoosOf(g) === RIDE.ladoos ? "end_full" : "end_some", true); }).then(() => { if (id === run.current) void shoutTask("ask_home", "shout_home"); }));
         else go(() => void chapter().then(() => { if (id === run.current) return recap(); }).then(() => { if (id === run.current) void task(); }));
         break;
@@ -428,7 +454,7 @@ export default function Play() {
   };
 
   const start = async (isSample: boolean, scenes = false) => {
-    tryout.current = scenes; setTrying(scenes); chat.current = []; told.current = [];
+    tryout.current = scenes; setTrying(scenes); chat.current = []; told.current = []; shown.current.clear();
     setError(""); setSample(isSample); setStatus(scenes ? "Allow the mic to argue out loud, or block it to tap your replies" : "Opening the doors"); setScreen("loading"); audio();
     preload(["ask_train", "shout_ok", "shout_try", "ann_1", "aunty_welcome", "aunty_slow", "aunty_half", "aunty_streak", "aunty_seat", "tc_open"]);
     const id = run.current;
@@ -565,7 +591,7 @@ export default function Play() {
   const auto = useRef(false);
   useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try"))) { auto.current = true; void Promise.resolve().then(() => start(true, q.has("try"))); } });
 
-  if (screen === "setup") return <Setup prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => void start(s, scenes)} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
+  if (screen === "setup") return <Setup offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => void start(s, scenes)} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;
   if (screen === "card" && final) return <Scorecard g={final} progress={progress} before={before} sample={sample} gentle={prefs.gentle} onAgain={() => setScreen("setup")} />;
   const station = STATIONS[Math.min(LEGS, (hud?.leg ?? 0) + 1)];
@@ -574,7 +600,7 @@ export default function Play() {
       {screen !== "loading" && <><RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} treat={treat} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" /></>}
       {screen === "ride" && legsLost && <p role="alert" className="khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-ink/85 px-8 py-4 text-center text-5xl font-bold text-cream max-md:text-3xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
       {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" data-top={screen === "calibrate" || undefined} className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{tr(status)}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button>}</div>}
-      {screen === "ride" && hud && <Hud miss={miss} onSkipTask={() => { if (game.current) { handle(skipTask(game.current)); } }} sound={<AudioBar speakerOnly={sample && !trying} mic={micRef} micOn={!micOff} onMic={(on) => void turnMic(on)} />} s={hud} form={form} today={time(todayOf(progress).ms + (sample ? 0 : hud.rideMs))} talking={!!story} aunty={talk?.who === "aunty"} ear={ear} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
+      {screen === "ride" && hud && <Hud offline={offline} miss={miss} onSkipTask={() => { if (game.current) { handle(skipTask(game.current)); } }} sound={<AudioBar speakerOnly={sample && !trying} mic={micRef} micOn={!micOff} onMic={(on) => void turnMic(on)} />} s={hud} form={form} today={time(todayOf(progress).ms + (sample ? 0 : hud.rideMs))} talking={!!story} aunty={talk?.who === "aunty"} ear={ear} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
       {screen === "ride" && hud && hud.express > 0 && <Express />}
       {screen === "ride" && !story && <Bubble talk={talk} />}
       <Stamp mark={stamp} />

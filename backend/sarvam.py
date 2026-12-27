@@ -18,6 +18,7 @@ import asyncio
 import base64
 import json
 import os
+import time
 import unicodedata
 
 import httpx
@@ -69,10 +70,27 @@ def has_key() -> bool:
     return bool(os.getenv("SARVAM_API_KEY", "").strip())
 
 
+REFUSED = (401, 402, 403)  # no credits, or a wrong key
+_refused: tuple[int, float] | None = None  # the last refusal, and when
+
+
+def forget_outage() -> None:
+    global _refused
+    _refused = None
+
+
+def working() -> bool:
+    """False when Sarvam refused us in the last half hour. Free to ask, because it calls nobody."""
+    return has_key() and not (_refused and time.monotonic() - _refused[1] < 1800)
+
+
 async def _call(method: str, path: str, timeout: float, **kwargs) -> dict:
     """One request, with one retry on 429 or 503."""
     if not has_key():
         raise SarvamError(500, "SARVAM_API_KEY is not set")
+    global _refused
+    if _refused and time.monotonic() - _refused[1] < 20:  # answer at once instead of making every player wait for the same refusal
+        raise SarvamError(_refused[0], f"Sarvam {path} not asked: it returned {_refused[0]} a moment ago")
     headers = {"api-subscription-key": os.environ["SARVAM_API_KEY"].strip()}
     for attempt in range(2):
         try:
@@ -82,8 +100,11 @@ async def _call(method: str, path: str, timeout: float, **kwargs) -> dict:
         if r.status_code in (429, 503) and attempt == 0:
             await asyncio.sleep(0.4)
             continue
+        if r.status_code in REFUSED:
+            _refused = (r.status_code, time.monotonic())
         if r.status_code >= 400:
             raise SarvamError(r.status_code, f"Sarvam {path} returned {r.status_code}")
+        _refused = None
         return r.json()
     raise SarvamError(503, "unreachable")
 
