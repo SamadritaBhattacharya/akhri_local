@@ -54,7 +54,7 @@ function Route({ s }: { s: Snap }) {
 export const stepText = (s: Step) => `${s.use in HOLDS || (s.seconds && !(s.use in MOVES && s.reps)) ? t("{n} seconds", { n: s.seconds ?? 10 }) : s.use in POSES ? "" : s.reps} ${s.asked || t(({ ...MOVES, ...HOLDS, ...POSES } as Record<string, { name: string }>)[s.use].name)}`.trim();
 
 /** What to do now, in as few words as possible: on the way in, and once the rep is deep enough. */
-const CUE: Record<MoveId, [string, string]> = { squat: ["Go lower", "Now stand up"], march: ["Knee higher", "Foot down"], reach: ["Reach higher", "Arms down"], lunge: ["Step wide and bend", "Back to the middle"], punch: ["Arm straight out", "Pull it in"], jump: ["Hop", "Land softly"] };
+const CUE: Record<MoveId, [string, string]> = { squat: ["Go lower", "Now stand up"], march: ["Knee higher", "Foot down"], reach: ["Reach higher", "Bend your elbows"], lunge: ["Step wide and bend", "Back to the middle"], punch: ["Arm straight out", "Pull it in"], jump: ["Hop", "Land softly"] };
 /** One line of coaching, always in the same place under the player. It fills as the rep gets deeper, and only a full pill counts. */
 function Cue({ s, form, miss }: { s: Snap; form: Form; miss: Miss }) {
   const riding = s.phase === "ride";

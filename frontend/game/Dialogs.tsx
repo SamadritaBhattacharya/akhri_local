@@ -1,17 +1,20 @@
 "use client";
 import { TELL } from "@/core/fix";
 import type { Fault } from "@/core/form";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Download, House, Share2, Trophy } from "lucide-react";
 import type { Game } from "@/core/engine";
 import { LEGS, pointsOf } from "@/core/engine";
 import { POINTS, STATIONS } from "@/core/config";
 import { formal, lang, t, translated } from "@/core/i18n";
-import { challengeDone, rankOf, today, type Progress } from "@/core/save";
+import { challengeDone, rankOf, recordsOf, today, type Progress } from "@/core/save";
+import { Confetti } from "./Confetti";
 import { SplitFlap } from "@/components/SplitFlap";
 import { english, roast } from "./api";
 import { facts } from "./facts";
 import { scorecardPdf } from "./pdf";
-import { Today, time } from "./Records";
+import { Today, time, todayFacts } from "./Records";
 import { hush, sayReply } from "./voice";
 
 /** With `onClose`, the Escape key closes it. Without, the player has to choose. */
@@ -50,13 +53,15 @@ export function UnwellScreen({ urgent, onHome }: { urgent: boolean; onHome: () =
 export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g: Game; progress: Progress; before: Progress; sample: boolean; gentle: boolean; onAgain: () => void }) {
   const won = g.phase === "won", lost = g.phase === "lost", s = g.stats, where = STATIONS[Math.min(LEGS, g.leg)].name;
   const [meaning, setMeaning] = useState(""), [pdf, setPdf] = useState<File | null>(null), [note, setNote] = useState(""), [verdict, setVerdict] = useState("");
-  const dare = !sample && challengeDone(g) && before.challengeDay !== today(), points = pointsOf(g) + (dare ? POINTS.challenge : 0), record = !sample && before.bestPoints > 0 && points > before.bestPoints, rank = rankOf(progress.points), up = !sample && rank.label !== rankOf(before.points).label;
+  const dare = !sample && challengeDone(g) && before.challengeDay !== today(), points = pointsOf(g) + (dare ? POINTS.challenge : 0), records = sample ? [] : recordsOf(before, g, points), rank = rankOf(progress.points), up = !sample && rank.label !== rankOf(before.points).label;
   const big = won ? "घर आ गया!" : lost ? "उतरो!" : "फिर मिलेंगे!";
   const title = won ? t("Home! Ride time: {time}", { time: time(s.rideMs) }) : lost ? t("Out of money near {name}", { name: where }) : t("You got off near {name}", { name: where });
   const stats: [string, string][] = [[`${points}`, t("points")], [`₹${Math.round(s.earned)}`, t("earned")], [`₹${Math.round(s.spent)}`, t("spent on comfort")], [`${s.argumentsWon}`, t("arguments won")], [`${s.voiceWins}`, t("voice tasks won")], [`${s.poses}`, t("outlines filled")], [`${g.bestCombo}`, t("best combo")], ...(sample ? [] : [[`${progress.streak}`, t("day streak")] as [string, string]])];
   const squat = s.deg.squat;
   if (squat) stats.push([`${Math.round(squat.sum / squat.n)}°`, t("average knee angle")], [`${squat.best}°`, t("deepest squat")]);
-  const said = s.bestExcuse, judged = s.cleanReps + s.badReps, slips = (Object.entries(s.slips) as [Fault, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const said = s.bestExcuse, judged = s.cleanReps + s.badReps, slips = (Object.entries(s.slips) as [Fault, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3), clean = judged ? Math.round((s.cleanReps / judged) * 100) : 0;
+
+  const badge = { points: t("New points record!"), reps: `${t("clean reps")}: ${s.cleanReps}`, combo: `${t("best combo")}: ${g.bestCombo}`, time: `${t("best time")}: ${time(s.rideMs)}` };
 
   // Aunty's last word, written from this ride's real numbers.
   useEffect(() => {
@@ -71,19 +76,25 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
     let on = true; english(said).then((r) => { if (on && r.text.toLowerCase() !== said.toLowerCase()) setMeaning(r.text); }).catch(() => {});
     return () => { on = false; };
   }, [said]);
+  const makePdf = () => {
+    const badges = [...(sample ? [{ text: t("Sample ride: not saved to your progress"), color: "#a3487f", ink: "#fff" }] : []), ...records.map((r) => ({ text: badge[r], color: "#ffc61a" })), ...(up ? [{ text: t("New title: {name}", { name: t(rank.label) }), color: "#ee6c4d" }] : []), ...(dare ? [{ text: `${t("Today's dare is done")} +${POINTS.challenge}`, color: "#8ecdc3" }] : [])];
+    return scorecardPdf({ big, title, badges, reps: s.cleanReps, repsLabel: t("clean reps"), stats, excuse: said, excuseLabel: t("Best excuse"), english: meaning, verdict, verdictLabel: t("Aunty's verdict"), line: t("Your daily commute is your workout."), foot: `${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}  ·  ${location.host}`,
+      form: judged ? { clean, label: t("of your reps were clean"), next: t("Work on this next time:"), fixes: slips.map(([f, n]) => [t(TELL[f].fix), t(TELL[f].wrong), n]) } : null, today: sample ? null : todayFacts(progress) });
+  };
+  const failed = (e: unknown) => { console.warn(e); setNote(t("The PDF could not be made. Take a screenshot instead.")); };
   // Phones only open the share sheet straight after a tap, so the PDF is made before anyone asks for it.
   useEffect(() => {
     let on = true;
-    scorecardPdf({ big, title, reps: s.cleanReps, repsLabel: t("clean reps"), stats, excuse: said, excuseLabel: t("Best excuse"), english: meaning, line: t("Your daily commute is your workout."), foot: `${new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}  ·  ${location.host}`, sample: sample ? t("Sample ride: not saved to your progress") : "" })
-      .then((f) => { if (on) setPdf(f); }).catch((e) => { console.warn(e); if (on) setNote(t("The PDF could not be made. Take a screenshot instead.")); });
+    makePdf().then((f) => { if (on) setPdf(f); }).catch((e) => { if (on) failed(e); });
     return () => { on = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ride is over, so only the translation can still change
-  }, [meaning]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the ride is over, so only the translation and Aunty's verdict can still change
+  }, [meaning, verdict]);
 
-  const download = () => {
-    if (!pdf) return;
-    const a = document.createElement("a"), url = URL.createObjectURL(pdf); a.href = url; a.download = pdf.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-    setNote(t("Saved. Send the PDF to anyone."));
+  const download = async () => {
+    try { // made again on every click, so it always shows what the page shows
+      const f = await makePdf(), a = document.createElement("a"), url = URL.createObjectURL(f); a.href = url; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setNote(t("Saved. Send the PDF to anyone."));
+    } catch (e) { failed(e); }
   };
   const share = async () => {
     if (!pdf) return;
@@ -91,28 +102,40 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
     try { await navigator.share({ files: [pdf], title: "Akhri Local" }); } catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) download(); }
   };
   return (
-    <main className="play setup min-h-[100svh] px-4 py-7 text-cream md:px-10 md:py-12">
-      {(won || record) && <div aria-hidden className="party">{Array.from({ length: 60 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ["#ffc61a", "#ee6c4d", "#7df0c0", "#a3487f", "#fbf4e6"][i % 5], animationDelay: `${(i * 0.13) % 1.8}s`, "--x": `${((i * 53) % 30) - 15}vw`, "--r": `${(i * 97) % 900}deg` } as CSSProperties} />)}</div>}
-      <div className="mx-auto max-w-5xl">
-        {sample && <p className="khand mb-8 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">{t("Sample ride: not saved to your progress")}</p>}
-        <p className="modak text-[clamp(3rem,10vw,7.5rem)] text-signal">{big}</p>
-        <h1 className="khand text-2xl font-bold md:text-5xl">{title}</h1>
-        {(record || up || dare) && <ul className="khand mt-4 flex flex-wrap gap-3 text-2xl font-bold text-ink">{record && <li className="rounded-md bg-signal px-4 py-2">{t("New points record!")}</li>}{up && <li className="rounded-md bg-coral px-4 py-2">{t("New title: {name}", { name: t(rank.label) })}</li>}{dare && <li className="rounded-md bg-[#8ecdc3] px-4 py-2">{t("Today's dare is done")} +{POINTS.challenge}</li>}</ul>}
-        {verdict && <div aria-live="polite" className="say pop mt-6 max-w-3xl"><p className="khand text-xl font-bold text-mauve">{t("Aunty's verdict")}</p><p className="mt-1 text-3xl font-bold leading-tight max-md:text-lg">{verdict}</p></div>}
-        <div className="ticket mt-8 grid gap-8 rounded-3xl p-6 max-md:mt-5 max-md:gap-5 md:grid-cols-[1.1fr_1fr] md:p-10">
-          <div><SplitFlap value={s.cleanReps} pad={3} label={t("clean reps")} className="text-7xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">{t("clean reps")}</p></div>
-          <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl max-md:gap-y-3 max-md:text-base max-md:[&_dd]:text-3xl">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
-          {squat && <p className="text-lg md:col-span-2">{t("180° is standing straight and 90° is a chair-deep squat. One camera can only estimate this, so expect it to be a few degrees off.")}</p>}
-          {said && <p className="border-t-2 border-dashed border-ink/40 pt-6 text-2xl max-md:text-lg font-bold md:col-span-2"><span className="khand block text-xl text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-2 block text-xl font-normal">{meaning}</span>}</p>}
+    <main className="play setup results text-cream">
+      {(won || records.length > 0) && <Confetti />}
+      <div className="res-page">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="min-w-0"><p className="modak text-[clamp(2.2rem,5.4vh,3.6rem)] leading-none text-signal">{big}</p><h1 className="khand mt-1 text-[clamp(1.15rem,2.8vh,1.7rem)] font-bold leading-tight">{title}</h1></div>
+          <ul className="khand flex flex-wrap gap-2 text-base font-bold text-ink md:ml-auto [&>li]:flex [&>li]:min-h-9 [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-full [&>li]:px-3.5">
+            {sample && <li className="bg-mauve text-white">{t("Sample ride: not saved to your progress")}</li>}
+            {records.map((r) => <li key={r} className="pop bg-signal"><Trophy aria-hidden className="size-4" strokeWidth={2.6} />{badge[r]}</li>)}
+            {up && <li className="bg-coral">{t("New title: {name}", { name: t(rank.label) })}</li>}{dare && <li className="bg-[#8ecdc3]">{t("Today's dare is done")} +{POINTS.challenge}</li>}
+          </ul>
+        </header>
+        <div className="res-grid">
+          <div className="res-col">
+            <section aria-label={t("clean reps")} className="ticket res-ticket">
+              <div className="flex items-end gap-4"><SplitFlap value={s.cleanReps} pad={2} label={t("clean reps")} className="text-[clamp(3.6rem,11vh,6rem)]" /><p className="khand pb-1 text-2xl font-bold leading-none">{t("clean reps")}</p></div>
+              <dl className="res-stats">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
+              {squat && <p className="text-xs leading-snug opacity-75">{t("180° is standing straight and 90° is a chair-deep squat. One camera can only estimate this, so expect it to be a few degrees off.")}</p>}
+              {said && <p className="border-t-2 border-dashed border-ink/30 pt-3 text-lg font-bold leading-snug"><span className="khand block text-base text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-0.5 block text-sm font-normal">{meaning}</span>}</p>}
+            </section>
+            {verdict && <div aria-live="polite" className="say pop !max-w-none"><p className="khand text-base font-bold text-mauve">{t("Aunty's verdict")}</p><p className="text-lg font-bold leading-snug">{verdict}</p></div>}
+          </div>
+          <div className="res-col">
+            {judged > 0 && <section aria-labelledby="form" className="res-card">
+              <h2 id="form" className="res-h"><span className="tabular-nums text-signal">{clean}%</span> {t("of your reps were clean")}</h2>
+              <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-cream/15"><div className="h-full rounded-full bg-signal" style={{ width: `${clean}%` }} /></div>
+              {slips.length > 0 ? <><p className="mt-3 text-sm opacity-80">{t("Work on this next time:")}</p>
+                <ol className="mt-2 grid gap-2">{slips.map(([f, n]) => <li key={f} className="flex items-center gap-3 rounded-xl bg-cream/8 px-3.5 py-2.5"><div className="min-w-0 flex-1"><p className="khand text-lg font-bold leading-tight text-[#7df0c0]">{t(TELL[f].fix)}</p><p className="text-sm leading-snug opacity-85">{t(TELL[f].wrong)}</p></div><b className="khand text-lg tabular-nums text-signal">× {n}</b></li>)}</ol></> : <p className="mt-3 text-base">{t("Every rep counted. Aunty is speechless.")}</p>}
+            </section>}
+            {!sample && <Today p={progress} small />}
+          </div>
         </div>
-        {judged > 0 && <section aria-labelledby="form" className="mt-6 rounded-3xl border border-cream/12 bg-ink/75 p-5 md:p-7">
-          <h2 id="form" className="khand text-4xl font-bold max-md:text-2xl"><span className="tabular-nums text-signal">{Math.round((s.cleanReps / judged) * 100)}%</span> {t("of your reps were clean")}</h2>
-          {slips.length > 0 ? <><p className="mt-1 text-lg">{t("Work on this next time:")}</p>
-            <ol className="mt-3 grid gap-3 md:grid-cols-3">{slips.map(([f, n]) => <li key={f} className="rounded-xl bg-cream/10 p-4"><p className="text-lg leading-snug">{t(TELL[f].wrong)} <b className="tabular-nums text-signal">× {n}</b></p><p className="khand mt-1 text-2xl font-bold leading-tight text-[#7df0c0] max-md:text-xl">{t(TELL[f].fix)}</p></li>)}</ol></> : <p className="mt-1 text-lg">{t("Every rep counted. Aunty is speechless.")}</p>}
-        </section>}
-        {!sample && <Today p={progress} />}
-        <div className="mt-8 flex flex-wrap gap-3"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button><button className="btn btn-paper" disabled={!pdf} onClick={() => void share()}>{t("Share PDF")}</button><button className="btn btn-paper" disabled={!pdf} onClick={download}>{t("Download PDF")}</button></div>
-        <p role="status" className="mt-4 min-h-8 text-xl">{note}</p>
+        <footer className="res-go"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button>
+          <button className="btn btn-paper" aria-label={t("Share PDF")} disabled={!pdf} onClick={() => void share()}><Share2 aria-hidden className="size-5" /><span>{t("Share PDF")}</span></button><button className="btn btn-paper" aria-label={t("Download PDF")} disabled={!pdf} onClick={() => void download()}><Download aria-hidden className="size-5" /><span>{t("Download PDF")}</span></button>
+          <Link href="/" className="btn res-home" aria-label={t("Home")}><House aria-hidden className="size-5" /><span>{t("Home")}</span></Link><p role="status" className="text-sm font-semibold empty:hidden">{note}</p></footer>
       </div>
     </main>
   );

@@ -80,7 +80,7 @@ CUES = {
     "fix_lean": r"back|chest|spine|straight", "fix_fast": r"slow|gentl|eas", "fix_sag": r"hip|waist|back|butt", "Careful: push": r"knee", "Tip: heels": r"knee", "Tip: the bent": r"knee", "Tip: hands": r"hand", "Tip: land": r"knee", "Careful: chest": r"back|chest", "Careful: go down": r"slow", "Careful: lift": r"hip|waist|butt",
     "Turn side-on": r"side", "A small hop": r"knee", "Sit back like": r"sit|chair",
     "fix_tilt": r"shoulder|straight|middle|cent", "fix_knees": r"knee", "fix_march": r"knee", "fix_lunge": r"knee|foot|feet|leg|side|bend|lean", "fix_punch": r"hand|arm",
-    "Knees up": r"knee", "Reach both": r"hand|arm", "Sit back": r"hip|waist|butt|sit", "Step wide": r"knee", "Straighten one arm": r"arm|hand", "Both arms": r"arm|hand", "Arms": r"arm|hand", "One arm": r"arm|hand", "Half squat": r"palm|hand",
+    "Knees up": r"knee", "Press both": r"hand|arm", "fix_bend": r"elbow|hand|arm", "Sit back": r"hip|waist|butt|sit", "Step wide": r"knee", "Straighten one arm": r"arm|hand", "Both arms": r"arm|hand", "Arms": r"arm|hand", "One arm": r"arm|hand", "Half squat": r"palm|hand",
 }
 
 

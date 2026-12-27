@@ -8,6 +8,7 @@ export const TELL: Record<Fault, { wrong: string; fix: string }> = {
   tall: { wrong: "Your knees are bent", fix: "Stand up tall" },
   up: { wrong: "One arm stayed low", fix: "Both arms all the way up" },
   elbow: { wrong: "Your elbow is bent", fix: "Straighten your arms" },
+  bend: { wrong: "Your arms came down straight", fix: "Bend your elbows" },
   side: { wrong: "Your arms are not at shoulder height", fix: "Arms out to the side" },
   shape: { wrong: "Your arm is outside the outline", fix: "Follow the dotted outline" },
   still: { wrong: "Your arms are moving", fix: "Hold still" },
@@ -51,6 +52,7 @@ export function markOf(f: Fault, b: Body, s: Stand, side: Side | null = null, ok
     case "tall": return { bones: [...leg("l"), ...leg("r")], arrows: [{ at: hip, to: UP }] };
     case "up": { const ks = wrong.length ? wrong : [lowArm]; return { bones: ks.flatMap(arm), arrows: ks.map((k) => ({ at: b[`${k}Wri`], to: UP })) }; }
     case "elbow": { const ks = wrong.length ? wrong : [crooked]; return { bones: ks.flatMap(arm), arrows: [] }; }
+    case "bend": return { bones: BOTH.flatMap(arm), arrows: BOTH.map((k) => ({ at: b[`${k}Elb`], to: DOWN })) };
     case "punch": return { bones: arm(crooked), arrows: [{ at: b[`${crooked}Wri`], to: out(crooked) }] };
     case "side": return { bones: arms.flatMap(arm), arrows: arms.map((k) => { const dy = b[`${k}Sho`].y - b[`${k}Wri`].y; return { at: b[`${k}Wri`], to: Math.abs(dy) > s.torso * 0.25 ? { x: 0, y: Math.sign(dy) } : out(k) }; }) };
     case "shape": case "still": return { bones: arms.flatMap(arm), arrows: [] };

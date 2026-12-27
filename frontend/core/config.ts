@@ -14,7 +14,7 @@ export const LEVELS: Record<Level, { label: string; blurb: string; reps: Record<
 
 export const MOVES: Record<MoveId, { name: string; hint: string; pay: number; push: number }> = {
   march: { name: "Platform march", hint: "Knees up to hip height, one at a time", pay: 1.2, push: 0.07 },
-  reach: { name: "Handle grab", hint: "Reach both hands above your head, then down", pay: 4, push: 0.16 },
+  reach: { name: "Handle grab", hint: "Press both hands up, then bend your elbows and bring your hands to your shoulders", pay: 4, push: 0.16 },
   squat: { name: "Seat squat", hint: "Sit back until your hips drop, then stand tall", pay: 6, push: 0.24 },
   lunge: { name: "Gap lunge", hint: "Step wide, bend one knee, come back to centre", pay: 5, push: 0.22 },
   punch: { name: "Crowd punch", hint: "Straighten one arm to the side at shoulder height, then pull it in", pay: 2.4, push: 0.1 },
@@ -39,6 +39,7 @@ export const FORM = {
   shift: 0.13, feetClose: 0.5, heelUp: 0.07, // a squat: hips off centre and heels up as a share of the leg, feet as a share of the shoulders
   handsOff: 0.35, legsBent: 145, // a plank: arms away from the shoulders as a share of the torso, and the knee angle
   armsStraight: 130, // elbows at the top of a reach
+  armsBent: 120, armsFold: 0.85, // elbows on the way down from a reach: at least this bent. Hidden elbows: wrist to shoulder, as a share of the arm
   faultShare: 0.4, faultMs: 150, // a fault must last this share of the rep, so one shaky moment is forgiven
   minMs: { squat: 600, lunge: 600, reach: 350 } as Partial<Record<MoveId, number>>, // faster than this is dropping, not lowering
   sureFrames: 3, slowCameraMs: 120, // with fewer pictures than this, the deepest moment may have been missed

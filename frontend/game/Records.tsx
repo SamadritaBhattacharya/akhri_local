@@ -7,10 +7,20 @@ import { challengeOf, rankOf, streakNow, today, todayOf, type Progress } from "@
 export const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
 const names: Record<string, { name: string }> = { ...MOVES, ...HOLDS, ...POSES };
+const didOf = (p: Progress) => Object.entries(todayOf(p).did).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+/** The same numbers in plain words, for the PDF. */
+export const todayFacts = (p: Progress) => { const d = todayOf(p); return d.rides ? { label: t("Today so far"), facts: [[time(d.ms), t("minutes moving")], [`${d.rides}`, t("workouts")], [`${d.reps}`, t("clean reps")]] as [string, string][], did: didOf(p).map(([k, n]): [string, string] => [k in MOVES ? `${n}` : t("{n} s", { n }), t(names[k]?.name ?? k)]) } : null; };
 /** What has been done since midnight, in one glance. */
-export function Today({ p }: { p: Progress }) {
-  const d = todayOf(p), list = Object.entries(d.did).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+export function Today({ p, small = false }: { p: Progress; small?: boolean }) {
+  const d = todayOf(p), list = didOf(p);
   if (!d.rides) return null;
+  if (small) return (
+    <section aria-labelledby="today" className="res-card">
+      <h2 id="today" className="res-h">{t("Today so far")}</h2>
+      <dl className="res-stats !grid-cols-3"><div><dd>{time(d.ms)}</dd><dt>{t("minutes moving")}</dt></div><div><dd>{d.rides}</dd><dt>{t("workouts")}</dt></div><div><dd>{d.reps}</dd><dt>{t("clean reps")}</dt></div></dl>
+      {list.length > 0 && <ul className="mt-3 flex flex-wrap gap-1.5 text-sm font-semibold">{list.map(([k, n]) => <li key={k} className="rounded-lg bg-cream/10 px-2.5 py-1"><b className="tabular-nums text-signal">{k in MOVES ? n : t("{n} s", { n })}</b> {t(names[k]?.name ?? k)}</li>)}</ul>}
+    </section>
+  );
   return (
     <section aria-labelledby="today" className="mt-6 rounded-3xl bg-signal p-5 text-ink md:p-6">
       <h2 id="today" className="khand text-3xl font-bold">{t("Today so far")}</h2>

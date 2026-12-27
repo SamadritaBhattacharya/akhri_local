@@ -15,7 +15,7 @@ import { FIX_LINES, Posture, RISK } from "./posture";
 import { TELL, markOf } from "./fix";
 import { lineText, setWords, t } from "./i18n";
 import { VAD, VAD_OPEN, Vad } from "./vad";
-import { PROGRESS, afterRide, challengeDone, challengeOf, rankOf, streakNow } from "./save";
+import { recordsOf, PROGRESS, afterRide, challengeDone, challengeOf, rankOf, streakNow } from "./save";
 import { moveSpec, sampleBody, slipSpec } from "./sample";
 import { ENGLISH, LANGS, borrowedVoice } from "./i18n";
 import { tidy } from "../game/devices";
@@ -440,6 +440,15 @@ function judged(move: MoveId, level: Level, o: { cycles?: number; jitter?: numbe
   }
   return { ok, why };
 }
+describe("records", () => {
+  it("names only the records this ride really beat, and none on a first ride", () => {
+    const g = newGame("normal"); g.phase = "won"; g.bestCombo = 9; Object.assign(g.stats, { cleanReps: 30, rideMs: 400000 });
+    expect(recordsOf(PROGRESS, g, 300)).toEqual([]);
+    const log = [{ day: "2026-12-27", points: 200, reps: 25, ms: 500000, won: true }], old = { ...PROGRESS, bestPoints: 200, bestCombo: 8, bestMs: 500000, log };
+    expect(recordsOf(old, g, 300)).toEqual(["points", "reps", "combo", "time"]); expect(recordsOf({ ...old, bestPoints: 300, bestCombo: 9, bestMs: 400000, log: [{ ...log[0], reps: 30 }] }, g, 300)).toEqual([]);
+    g.phase = "lost"; expect(recordsOf(old, g, 300)).not.toContain("time");
+  });
+});
 describe("only clean reps count", () => {
   const all = Object.keys(PERIODS) as MoveId[], levels = Object.keys(LEVELS) as Level[];
   it.each(all.flatMap((m) => levels.map((l) => [m, l] as const)))("counts every clean %s on %s", (m, l) => { expect(judged(m, l)).toEqual({ ok: 6 * PERIODS[m][1], why: [] }); });
@@ -462,6 +471,23 @@ describe("only clean reps count", () => {
     expect(judged("march", "normal", { deg: (d) => ({ ...d, lean: -40 }) })).toEqual({ ok: 0, why: Array(12).fill("back") }); expect(judged("reach", "normal", { deg: (d) => ({ ...d, lean: -40 }) })).toEqual({ ok: 0, why: Array(6).fill("back") });
     expect(judged("reach", "normal", { deg: (d) => ({ ...d, lElb: 95, rElb: 95 }) }).why[0]).toBe("elbow");
     const crooked = (b: Body) => { for (const j of ["lSho", "rSho", "lElb", "rElb", "lWri", "rWri", "nose"] as const) b[j].x += S.torso * 0.4; }; expect(judged("punch", "normal", { spoil: crooked }).ok).toBe(0); expect(judged("reach", "normal", { spoil: crooked }).why[0]).toBe("tilt");
+  });
+  it("a press counts only when both elbows bend on the way down", () => {
+    const press = (down: Spec, o: { hide?: boolean; frame?: number; level?: Level } = {}) => { // up from the shoulders, then down as told
+      const c = newCounter(), w = newWatch(), steady = new SteadyBody(), a = new Angles(), top = SPECS.reachB, frame = o.frame ?? 33, why: (Fault | null)[] = [];
+      for (let i = 0; i < 40; i++) a.update(lift(at(SPECS.stand), S), 33, true);
+      for (let t = 0; t < 2400 * 4; t += frame) {
+        const p = (t % 2400) / 2400, k = Math.min(1, p < 0.5 ? p * 2.6 : (1 - p) * 2.6), raw = at(mix(p < 0.5 ? SPECS.reachA : down, top, k)), world = lift(raw, S); a.update(world, frame, false);
+        const v = judge("reach", c, w, steady.next(raw, frame), S, o.level ?? "normal", o.hide ? {} : a.now, frame); if (v) why.push(v.why);
+      }
+      return why;
+    };
+    const straight: Spec = { armL: [10, 10], armR: [10, 10] }, bent = SPECS.reachA, one: Spec = { armL: bent.armL, armR: straight.armR };
+    for (const level of ["easy", "normal", "beast"] as Level[]) { expect(press(bent, { level })).toEqual([null, null, null, null].slice(0, press(bent, { level }).length)); expect(new Set(press(straight, { level }))).toEqual(new Set(["bend"])); }
+    expect(press(bent).length).toBeGreaterThanOrEqual(3); expect(press(straight).length).toBeGreaterThanOrEqual(3);
+    expect(new Set(press(one))).toEqual(new Set(["bend"])); // one lazy arm is enough to refuse it
+    expect(new Set(press(straight, { hide: true }))).toEqual(new Set(["bend"])); expect(new Set(press(bent, { hide: true }))).toEqual(new Set([null])); // elbows hidden: the picture decides
+    expect(new Set(press(straight, { frame: 83 }))).toEqual(new Set(["bend"])); expect(new Set(press(bent, { frame: 83 }))).toEqual(new Set([null]));
   });
   it("points out smaller mistakes without refusing the rep", () => {
     const low = () => at(SPECS.squatB), off = low(); for (const j of ["lHip", "rHip"] as const) off[j].x += S.leg * 0.2; expect(advice("squat", off, S, {})).toBe("shift");

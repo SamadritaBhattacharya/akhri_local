@@ -15,7 +15,7 @@ const RISK_MS: Partial<Record<Fault, number>> = { knees: 300, knee: 350, lean: 3
 const SOON_MS: Partial<Record<Fault, number>> = { shift: 600, heels: 600, trail: 600, feet: 600, back: 600, still: 200 }; // these also show only while the player is low
 const SHOW_MS = 300, FADE_MS = 500; // the red mark on the body comes sooner than the voice, and stays long enough to be seen
 const FAST_MS = 150; // from the start of a squat to three quarters down
-const REP: Fault[] = ["low", "march", "up", "elbow", "lunge", "punch", "hop", "lean", "knees", "knee", "back", "tilt", "fast"]; // a clean rep proves these are fixed
+const REP: Fault[] = ["low", "march", "up", "elbow", "bend", "lunge", "punch", "hop", "lean", "knees", "knee", "back", "tilt", "fast"]; // a clean rep proves these are fixed
 const LAST_MS = 1500; // a mistake must last this long, so a player on the way into a pose is left alone
 const AGAIN_MS = 14000; // do not nag about the same thing
 

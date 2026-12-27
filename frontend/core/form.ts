@@ -6,14 +6,14 @@ import { FORM, type HoldId, type Level, type MoveId } from "./config";
 import { PLANK_LINE, SQUAT_BAR, count, hipDrop, plank, type Counter } from "./moves";
 
 export type Fault = "up" | "side" | "shape" | "still" | "low" | "tall" | "tilt" | "knees" | "march" | "lunge" | "punch" | "lean" | "fast" | "sag"
-  | "elbow" | "knee" | "hop" | "back" | "pike" | "heels" | "shift" | "trail" | "hands" | "legs" | "feet";
+  | "elbow" | "bend" | "knee" | "hop" | "back" | "pike" | "heels" | "shift" | "trail" | "hands" | "legs" | "feet";
 /** A rep that did not go far enough. */
 const SHORT: Record<MoveId, Fault> = { squat: "low", march: "march", reach: "up", lunge: "lunge", punch: "punch", jump: "hop" };
 
 /** What has been seen since this rep began. */
-export type Watch = { on: boolean; ms: number; frames: number; peak: number | null; far: number; arms: number | null; workMs: number; bad: Partial<Record<Fault, number>>; body: Body | null; gap: number; since: number };
-export const newWatch = (): Watch => ({ on: false, ms: 0, frames: 0, peak: null, far: 0, arms: null, workMs: 0, bad: {}, body: null, gap: 33, since: 0 });
-const again = (w: Watch) => { w.on = true; w.ms = w.frames = w.workMs = w.far = 0; w.peak = w.arms = null; w.bad = {}; };
+export type Watch = { on: boolean; ms: number; frames: number; peak: number | null; far: number; arms: number | null; fold: number | null; workMs: number; bad: Partial<Record<Fault, number>>; body: Body | null; gap: number; since: number };
+export const newWatch = (): Watch => ({ on: false, ms: 0, frames: 0, peak: null, far: 0, arms: null, fold: null, workMs: 0, bad: {}, body: null, gap: 33, since: 0 });
+const again = (w: Watch) => { w.on = true; w.ms = w.frames = w.workMs = w.far = 0; w.peak = w.arms = w.fold = null; w.bad = {}; };
 
 /** The angle that decides this rep. Both arms must reach, so the lazier one is read. A march or a punch is read on the working side. */
 export function working(move: MoveId | HoldId, deg: Deg, side: "l" | "r" | null = null): number | null {
@@ -63,11 +63,14 @@ export function advice(move: MoveId | HoldId, b: Body, s: Stand, deg: Deg, side:
 }
 
 export type Verdict = { why: Fault | null; deg: number | null };
+/** The elbow angle of the straighter arm. When an elbow is hidden, the picture tells only straight (180) from folded (90). */
+const straighter = (deg: Deg, b: Body, s: Stand) => Math.max(...(["l", "r"] as const).map((k) => deg[`${k}Elb`] ?? (Math.hypot(b[`${k}Wri`].x - b[`${k}Sho`].x, b[`${k}Wri`].y - b[`${k}Sho`].y) > s.arm * FORM.armsFold ? 180 : 90)));
 /** Feed every moment of an exercise. Returns a verdict when a rep has just ended. Without `deg` (joints hidden) the picture alone decides. */
 export function judge(move: MoveId, c: Counter, w: Watch, b: Body, s: Stand, level: Level, deg: Deg, dt: number): Verdict | null {
   const fresh = b !== w.body; w.since += dt; w.ms += dt;
   if (fresh) { w.gap += (Math.min(500, w.since) - w.gap) * 0.3; w.since = 0; w.body = b; }
   const knee = move === "squat" ? working(move, deg) : null, e = count(move, c, b, s, level, w.gap > FORM.slowCameraMs, knee !== null && knee >= FORM.straightKnee);
+  if (move === "reach" && w.on) w.fold = (c.at ?? 0) >= w.far ? null : Math.min(w.fold ?? 180, straighter(deg, b, s)); // on the way down only: the elbows must fold, or it is just swinging straight arms
   let done: Verdict | null = null;
   if (e) { done = { why: e === "rep_bad" && !angleWins(move, w, level) ? SHORT[move] : decide(move, w, level), deg: w.peak === null ? null : Math.round(w.peak) }; w.on = false; }
   if (c.phase !== "out") return done;
@@ -87,6 +90,7 @@ function decide(move: MoveId, w: Watch, level: Level): Fault | null {
   const sure = w.frames >= FORM.sureFrames; // a slow camera may have missed the deepest moment
   if (sure && w.peak !== null && !isFull(move, w.peak, level)) return SHORT[move];
   if (sure && w.arms !== null && w.arms < FORM.armsStraight) return "elbow";
+  if (sure && w.fold !== null && w.fold > FORM.armsBent) return "bend";
   for (const f of ["lean", "knees", "knee", "back", "tilt"] as const) if ((w.bad[f] ?? 0) > Math.max(FORM.faultMs, w.workMs * FORM.faultShare)) return f; // one shaky moment is forgiven
   return w.ms < (FORM.minMs[move] ?? 0) ? "fast" : null;
 }

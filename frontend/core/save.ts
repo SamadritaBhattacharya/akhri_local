@@ -42,6 +42,17 @@ export const soreOf = (p: Prefs): Sore[] => [...new Set([...p.sore, ...soreList(
 export const streakNow = (p: Progress, day = today()) => (p.lastDay && gapDays(p.lastDay, day) <= 3 ? p.streak : 0);
 const gapDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+export type Best = "points" | "reps" | "combo" | "time";
+/** Which of the player's own records this ride beat. The first ride has nothing to beat. */
+export function recordsOf(before: Progress, g: Game, points: number): Best[] {
+  const s = g.stats, reps = Math.max(0, ...before.log.map((r) => r.reps)), out: Best[] = [];
+  if (before.bestPoints > 0 && points > before.bestPoints) out.push("points");
+  if (reps > 0 && s.cleanReps > reps) out.push("reps");
+  if (before.bestCombo > 0 && g.bestCombo > before.bestCombo) out.push("combo");
+  if (g.phase === "won" && before.bestMs !== null && s.cleanReps > 0 && s.rideMs < before.bestMs) out.push("time");
+  return out;
+}
+
 /** One or two rest days keep the streak alive. Reps go up after a clean ride, down after a struggle, and never up after pain. */
 export function afterRide(p: Progress, g: Game, pain: boolean, day = today()): Progress {
   const won = g.phase === "won" && (g.stats.cleanReps > 0 || Object.keys(g.stats.did).length > 0); // skipping everything is not a workout
