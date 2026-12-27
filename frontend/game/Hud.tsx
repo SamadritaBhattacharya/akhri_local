@@ -108,7 +108,7 @@ export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onP
         {s.phase === "warmup" && <p className="khand w-fit rounded-xl bg-ink/85 px-6 py-2 text-3xl font-bold [text-shadow:none] max-md:text-xl">{t("Warm up, {n} seconds", { n: s.left })}</p>}
         {showTask && s.task.rush && <p className="khand pop w-fit rounded-md bg-coral px-6 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-2xl">{t("Dhakka! Hold for ₹{n}", { n: RIDE.rush.pay })}</p>}
         {s.inspect && riding && <p role="status" className="khand pop w-fit rounded-md border-3 border-ink bg-paper px-6 py-3 text-4xl font-bold text-stop [text-shadow:none] max-md:text-2xl">{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
-        {s.phase === "countdown" && <div className="-mt-1"><p className="khand text-4xl font-bold">{t("Get ready:")} {s.next?.text}</p>{s.beat && <p className="mx-auto mt-3 w-fit max-w-2xl rounded-xl bg-ink/85 px-6 py-2 text-2xl font-bold max-md:text-lg">{s.beat}</p>}<p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
+        {s.phase === "countdown" && <div className="-mt-1"><p className="khand mx-auto w-fit rounded-xl bg-ink/85 px-6 py-2 text-4xl font-bold [text-shadow:none] max-md:text-2xl">{t("Get ready:")} {s.next?.text}</p>{s.beat && <p className="mx-auto mt-3 w-fit max-w-2xl rounded-xl bg-ink/85 px-6 py-2 text-2xl font-bold max-md:text-lg">{s.beat}</p>}<p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
         {s.phase === "station" && !talking && <div className="mt-[4vh] max-w-2xl">
           <p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">{STATIONS[s.leg].hi} {STATIONS[s.leg].name}</p>
           <Chapter leg={s.leg} />
@@ -139,12 +139,12 @@ export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onP
             <Gauge s={s} />
             {form?.name && <FormReading f={form} />}
           </div>}
-          {showTask && s.task.kind !== "pose" && <><SplitFlap value={s.task.done} label={s.task.title} className="text-[7.5rem] max-md:text-5xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t(s.task.kind === "hold" ? "of {n} seconds" : "of {n}", { n: s.task.target })}{s.combo >= RIDE.comboForBoost && riding ? `, ${t("combo {n}", { n: s.combo })}` : ""}</p></>}
+          {showTask && s.task.kind !== "pose" && <><SplitFlap value={s.task.done} label={s.task.title} className="text-[7.5rem] max-md:text-5xl md:[@media(max-height:800px)]:text-[5.5rem]" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t(s.task.kind === "hold" ? "of {n} seconds" : "of {n}", { n: s.task.target })}{s.combo >= RIDE.comboForBoost && riding ? `, ${t("combo {n}", { n: s.combo })}` : ""}</p></>}
           {riding && s.task.kind === "pose" && <><SplitFlap value={s.task.left} label="Seconds left" className="text-[8.5rem] max-md:text-6xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t("seconds to fit in")}</p></>}
         </div>
         <div className="flex flex-col items-end gap-3">
           {s.phase === "warmup" && <div className="flex flex-col items-end gap-2 [text-shadow:none]"><button className="btn btn-go pointer-events-auto !text-3xl max-md:!text-xl" onClick={onSkip}><SkipForward aria-hidden className="size-7" strokeWidth={2.6} />{t("Skip warm-up")}</button><p className="max-w-72 rounded-lg bg-ink/85 px-4 py-2 text-right text-lg font-bold leading-tight max-md:max-w-40 max-md:text-sm">{t("Far away? Hold both hands up to skip.")}</p></div>}
-          {!story && s.phase !== "cooldown" && s.phase !== "warmup" && <Speedo speed={s.speed} />}
+          {!story && (riding || s.phase === "chai" || s.phase === "rest") && <Speedo speed={s.speed} />}
           {ear.state !== "off" && <div role="status" className="flex max-w-sm items-center gap-3 rounded-xl bg-ink/85 px-4 py-2 text-left [text-shadow:none] max-md:max-w-[12rem]">
             <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full bg-stop ${ear.state === "hearing" ? "hearing" : ""}`}><Mic className="size-5" color="#fff" strokeWidth={2.4} /></span>
             <p className="text-lg font-bold leading-tight max-md:text-sm">{ear.heard ? <>“{ear.heard}”{ear.lang && ENGLISH[ear.lang as Lang] && <span className="mt-1 flex items-center gap-1 text-base text-signal max-md:text-sm"><Languages aria-hidden className="size-4" />{ENGLISH[ear.lang as Lang]}</span>}</> : ear.state === "hearing" ? t("Listening to you") : ear.state === "thinking" ? t("Aunty heard you") : t("Mic is on. Just talk to Aunty.")}</p>
