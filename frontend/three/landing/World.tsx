@@ -9,6 +9,7 @@ import { live } from "../live";
 import * as T from "../textures";
 import { NOISE, RINGS, puff } from "./shaders";
 import { FLOOR, Train } from "./Train";
+import { Picture } from "./load";
 
 const DIR = "/landing/world/";
 export const FOG = "#5a6d80";
@@ -25,7 +26,7 @@ float land(vec2 p){ float x = p.x; float h = -.17 + .30 * (fbm(p * .42) - .42) +
   h += smoothstep(8., 20., x) * 2.6 * (.7 + .6 * noise(p * .11)); h += smoothstep(-9.5, -20., x) * 1.7 * (.6 + .8 * noise(p * .13)); return h; }`;
 
 function Ground() {
-  const [g, gn, m, mn] = useLoader(THREE.TextureLoader, ["gravel", "gravel_n", "mud", "mud_n"].map((n) => flat(n + ".webp").url));
+  const [g, gn, m, mn] = useLoader(Picture, ["gravel", "gravel_n", "mud", "mud_n"].map((n) => flat(n + ".webp").url));
   const { mat, travel, geo } = useMemo(() => {
     for (const t of [g, gn, m, mn]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; } g.colorSpace = m.colorSpace = THREE.SRGBColorSpace;
     const travel = { value: 0 }, mat = new THREE.MeshStandardMaterial({ map: g, normalMap: gn, roughness: 1 });
@@ -90,7 +91,7 @@ function Row({ parts, count, span, at, layer = 0, shadow = false }: { parts: { g
 }
 
 function Tracks() {
-  const [rust, gn] = useLoader(THREE.TextureLoader, [flat("rust.webp").url, flat("gravel_n.webp").url]);
+  const [rust, gn] = useLoader(Picture, [flat("rust.webp").url, flat("gravel_n.webp").url]);
   const p = useMemo(() => {
     rust.colorSpace = THREE.SRGBColorSpace; rust.wrapS = rust.wrapT = THREE.RepeatWrapping;
     const s = new THREE.Shape(); s.moveTo(-1.35, 0); s.lineTo(1.35, 0); s.lineTo(1.3, 0.2); s.lineTo(0.55, 0.22); s.lineTo(0.4, 0.17); s.lineTo(-0.4, 0.17); s.lineTo(-0.55, 0.22); s.lineTo(-1.3, 0.2); s.closePath();
@@ -111,7 +112,7 @@ function Tracks() {
 
 /** Trees and hills that were rendered once from scanned plants, with water moving down the rock. */
 function Hills() {
-  const [hill, falls, sky] = useLoader(THREE.TextureLoader, ["ghats", "falls", "sky"].map((n) => flat(n + ".webp").url));
+  const [hill, falls, sky] = useLoader(Picture, ["ghats", "falls", "sky"].map((n) => flat(n + ".webp").url));
   const m = useMemo(() => {
     hill.colorSpace = sky.colorSpace = THREE.SRGBColorSpace; sky.wrapS = THREE.RepeatWrapping; hill.anisotropy = 4;
     const T0 = { value: 0 }, vertexShader = "varying vec2 vUv; varying vec3 vD; void main(){ vUv = uv; vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
@@ -156,7 +157,7 @@ function useParts(file: string, tint: string) {
 }
 function Plants({ rich }: { rich: number }) {
   const fern = useParts("fern", "#9fb07c"), grass = useParts("grass", "#8fa468");
-  const [bush, wood] = useLoader(THREE.TextureLoader, [flat("bush.webp").url, flat("jungle.webp").url]);
+  const [bush, wood] = useLoader(Picture, [flat("bush.webp").url, flat("jungle.webp").url]);
   const p = useMemo(() => {
     bush.colorSpace = wood.colorSpace = THREE.SRGBColorSpace; wood.wrapS = THREE.RepeatWrapping;
     const card = (u: number) => { const a = new THREE.PlaneGeometry(1.7, 1.7).translate(0, 0.72, 0), uv = a.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, u + uv.getX(i) * 0.5); const n = a.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.8, 0.6); return a; };
@@ -274,4 +275,3 @@ export function World({ dest, onAunty, level }: { dest: string; onAunty: () => v
     </group>
   );
 }
-for (const f of ["fern", "grass"]) useGLTF.preload(`${DIR}${f}.glb`);

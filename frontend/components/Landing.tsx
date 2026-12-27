@@ -5,15 +5,19 @@ import Lenis from "lenis";
 import { Music, VolumeX } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MOVES, RIDE, type MoveId } from "@/core/config";
 import { LINES, type LineId } from "@/core/lines";
 import { Radio, sfx } from "@/game/sound";
 import { hush, sayLine } from "@/game/voice";
+import { FIRST, SKY } from "@/three/landing/files";
 import { live } from "@/three/live";
 import { SplitFlap } from "./SplitFlap";
 
-const LandingScene = dynamic(() => import("@/three/LandingScene"), { ssr: false });
+const scene3d = () => import("@/three/LandingScene");
+if (typeof window !== "undefined") void scene3d(); // start now, not after the page has settled
+const LandingScene = dynamic(scene3d, { ssr: false });
 const POKES: LineId[] = ["aunty_welcome", "aunty_slow", "aunty_half", "aunty_stop", "aunty_slow2", "aunty_streak2"];
 const MOVE_IDS: MoveId[] = ["squat", "march", "reach", "lunge", "punch"];
 
@@ -32,6 +36,8 @@ class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 export default function Landing() {
+  // Written into the page itself, so the browser starts on these files before any code has run.
+  for (const f of [SKY, ...FIRST.models]) preload(f, { as: "fetch", crossOrigin: "anonymous" }); // not the pictures: they would hold up the code
   const root = useRef<HTMLDivElement>(null), cover = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(true);
   const [ready, setReady] = useState(false);

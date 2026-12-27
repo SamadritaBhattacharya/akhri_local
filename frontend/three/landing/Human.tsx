@@ -10,6 +10,7 @@ import { buildShape, type Spec } from "@/core/body";
 import type { Who } from "@/core/lines";
 import { damp, live } from "../live";
 import { RIG } from "../Person";
+import { Picture } from "./load";
 
 const DIR = "/landing/people/";
 export type Cast = "aunty" | "hero" | "tc" | "man1" | "man2" | "man3" | "woman1" | "woman2";
@@ -44,7 +45,7 @@ export function Human({ cast, clip = "idle", talk, who, spec, mood = 0, lean = 0
 }) {
   const star = STARS.includes(cast), hairy = !NO_HAIR.includes(cast);
   const { scene } = useGLTF(`${DIR}${cast}.glb`), moves = useGLTF(`${DIR}moves.glb`);
-  const maps = useLoader(THREE.TextureLoader, ["head", "body", ...(hairy ? ["hair"] : []), ...(star ? ["head_n", "body_n"] : [])].map((n) => `${DIR}${cast}_${n}.webp`));
+  const maps = useLoader(Picture, ["head", "body", ...(hairy ? ["hair"] : []), ...(star ? ["head_n", "body_n"] : [])].map((n) => `${DIR}${cast}_${n}.webp`));
   const me = useMemo(() => {
     const body = clone(scene), bones: Bones = {}, rest = new Map<THREE.Bone, THREE.Quaternion>(); let face: THREE.SkinnedMesh | null = null;
     const map = Object.fromEntries(["head", "body", ...(hairy ? ["hair"] : []), ...(star ? ["head_n", "body_n"] : [])].map((n, i) => [n, maps[i]]));
@@ -137,4 +138,3 @@ function silk() {
   };
   return m;
 }
-for (const c of ["aunty", "hero", "tc", "man1", "man2", "man3", "woman1", "woman2", "moves"]) useGLTF.preload(`${DIR}${c}.glb`);

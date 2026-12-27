@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import gzip
 import json
 import logging
+from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 
 import gemini
 import prompts
@@ -518,6 +521,12 @@ async def status(request: Request):
     return {"results": [*await asyncio.gather(run("Saaras", saaras), run("Dictate", dictate)), first, *rest]}
 
 
+@lru_cache(maxsize=32)
+def packed(file: Path) -> bytes:
+    """A 3D model at about half its size. Kept in memory, so each one is packed once."""
+    return gzip.compress(file.read_bytes(), 9)
+
+
 class Site(StaticFiles):
     """The built pages: /play is play.html, and files with a hash in their name never change."""
 
@@ -526,6 +535,11 @@ class Site(StaticFiles):
         res = await super().get_response(f"{path}.html" if page else path, scope)
         if path.replace("\\", "/").startswith("_next/static/"):
             res.headers["cache-control"] = "public, max-age=31536000, immutable"
+        elif path.replace("\\", "/").startswith("landing/") and res.status_code == 200:  # the 3D files: keep them for a day, then check for newer ones
+            res.headers["cache-control"] = "public, max-age=86400, stale-while-revalidate=604800"
+            if path.endswith(".glb") and "gzip" in Headers(scope=scope).get("accept-encoding", "") and "range" not in Headers(scope=scope):
+                keep = {k: v for k, v in res.headers.items() if k in ("cache-control", "etag", "last-modified")}
+                res = Response(await asyncio.to_thread(packed, Path(res.path)), headers={**keep, "content-encoding": "gzip", "vary": "Accept-Encoding"}, media_type="model/gltf-binary")
         return res
 
 

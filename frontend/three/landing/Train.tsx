@@ -9,6 +9,7 @@ import * as T from "../textures";
 import { Fuse } from "./Fuse";
 import { Human } from "./Human";
 import { NOISE, dropsNormal } from "./shaders";
+import { Picture } from "./load";
 
 export const FLOOR = 1.05, L = 14;
 const COACHES = 5, GAP = 0.5, HALF = 1.5;
@@ -175,7 +176,7 @@ function Pantograph() {
 }
 
 export function Train({ dest, onAunty, clear }: { dest: string; onAunty: () => void; clear: boolean }) {
-  const rust = useLoader(THREE.TextureLoader, "/landing/world/rust.webp");
+  const rust = useLoader(Picture, "/landing/world/rust.webp");
   const look = useMemo(() => { rust.colorSpace = THREE.SRGBColorSpace; return { side: paint(false, null), front: paint(true, T.led(dest)), nose: nose() }; }, [dest, rust]);
   const screen = useRef<THREE.Group>(null!), sway = useRef<THREE.Group>(null!);
   useLayoutEffect(() => () => { look.nose.dispose(); }, [look]);

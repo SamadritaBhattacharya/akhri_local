@@ -7,9 +7,13 @@ import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import type { MoveId } from "@/core/config";
 import { moveSpec } from "@/core/sample";
 import { Effects, lens } from "./landing/Effects";
+import { FIRST, LATER, SKY } from "./landing/files";
 import { Inside } from "./landing/Inside";
+import { fetchAll } from "./landing/load";
 import { EXTRA, FOG, World } from "./landing/World";
 import { damp, live } from "./live";
+
+fetchAll(FIRST); useLoader.preload(HDRLoader, SKY);
 
 export const view = { shot: 0, px: 0, py: 0, boost: 0, move: "squat" as MoveId, cover: null as HTMLElement | null };
 
@@ -26,7 +30,7 @@ const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), a0 = new THREE.Vector3
 const NOSE = new THREE.Vector3(0, 2, 2), FOCUS: Record<number, THREE.Vector3> = { 1: new THREE.Vector3(-1.1, 2.6, -2.4), 2: new THREE.Vector3(0.55, 1.2, 0.1), 3: new THREE.Vector3(0.3, 1.3, -1), 4: new THREE.Vector3(-0.5, 1.55, -1.6) };
 
 function Director({ out, inn }: { out: React.RefObject<THREE.Group>; inn: React.RefObject<THREE.Group> }) {
-  const { camera, size, scene } = useThree(), envs = useEnvs(), fog = useMemo(() => new THREE.FogExp2(FOG, 0.0125), []);
+  const { camera, size, scene } = useThree(), fog = useMemo(() => new THREE.FogExp2(FOG, 0.0125), []);
   useEffect(() => { camera.layers.enable(EXTRA); }, [camera]);
   const eased = useRef({ x: 0, y: 0 });
   useFrame((_, dt) => {
@@ -52,7 +56,8 @@ function Director({ out, inn }: { out: React.RefObject<THREE.Group>; inn: React.
       if (view.cover) view.cover.style.opacity = "0";
       out.current.visible = !A.inside;
     }
-    inn.current.visible = !out.current.visible;
+    inn.current.visible = !out.current.visible && lens.inside;
+    if (!out.current.visible && !lens.inside && view.cover) view.cover.style.opacity = "1"; // a very quick scroller waits in the dark for a moment, not in front of an empty coach
     const k = live.reduced ? 0 : 1;
     eased.current.x = damp(eased.current.x, view.px * k, 3, dt); eased.current.y = damp(eased.current.y, view.py * k, 3, dt);
     const amp = inn.current.visible ? 0.22 : 0.75;
@@ -63,29 +68,35 @@ function Director({ out, inn }: { out: React.RefObject<THREE.Group>; inn: React.
     const inside = inn.current.visible;
     lens.focus = damp(lens.focus, inside ? camera.position.distanceTo(FOCUS[Math.round(s)] ?? look) : camera.position.distanceTo(s < 0.5 || s > 3 ? NOSE : FOCUS[1]!), 5, dt);
     lens.blur = inside ? 0.75 : s < 0.5 || s > 3 ? 0.55 : 0.9; lens.warm = inside ? 1 : 0; lens.shafts = inside ? 0 : Math.abs(s - 1) < 1 ? 1 - Math.max(0, 1 - Math.abs(s - 1) * 1.6) : 1;
-    lens.inn = envs.inn;
-    const env = inside ? envs.inn : envs.out;
-    if (scene.environment !== env) { scene.environment = env; scene.environmentIntensity = inside ? 0.6 : 0.75; scene.fog = inside ? null : fog; }
+    const env = inside ? lens.envIn : lens.envOut;
+    if (env && scene.environment !== env) { scene.environment = env; scene.environmentIntensity = inside ? 0.6 : 0.75; scene.fog = inside ? null : fog; }
     const cam = camera as THREE.PerspectiveCamera; const fov = (inn.current.visible ? 52 : 40) + (live.speed - 1) * 4;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   });
   return null;
 }
 
-/** What shiny things reflect: the evening sky outside, tube lights and dark windows inside. */
-function useEnvs() {
-  const gl = useThree((s) => s.gl), sky = useLoader(HDRLoader, "/landing/world/sky.hdr");
-  const made = useMemo(() => {
-    const pm = new THREE.PMREMGenerator(gl), room = new THREE.Scene(), box = new THREE.BoxGeometry();
-    const put = (c: THREE.ColorRepresentation, k: number, p: [number, number, number], s: [number, number, number], side: THREE.Side = THREE.FrontSide) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side })); m.position.set(...p); m.scale.set(...s); room.add(m); };
+/** What shiny things reflect: the evening sky outside, tube lights and dark windows inside.
+    The sky part is worked out while the other files are still coming in. The inside part waits until it is needed. */
+function Reflections({ inside }: { inside: boolean }) {
+  const gl = useThree((s) => s.gl), sky = useLoader(HDRLoader, SKY), pm = useMemo(() => new THREE.PMREMGenerator(gl), [gl]);
+  useEffect(() => {
+    sky.mapping = THREE.EquirectangularReflectionMapping; const made = pm.fromEquirectangular(sky); lens.envOut = made.texture;
+    return () => { lens.envOut = null; made.dispose(); pm.dispose(); };
+  }, [pm, sky]);
+  useEffect(() => {
+    if (!inside) return;
+    const room = new THREE.Scene(), box = new THREE.BoxGeometry(), mats: THREE.Material[] = [];
+    const put = (c: THREE.ColorRepresentation, k: number, p: [number, number, number], s: [number, number, number], side: THREE.Side = THREE.FrontSide) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side })); mats.push(m.material); m.position.set(...p); m.scale.set(...s); room.add(m); };
     put("#8d8370", 0.55, [0, 0, 0], [6, 4, 20], THREE.BackSide); put("#101417", 1, [0, -1.95, 0], [6, 0.1, 20]);
     for (const x of [-1.6, 1.6]) put("#fff0d6", 9, [x, 1.9, 0], [0.25, 0.1, 18]); for (const x of [-2.95, 2.95]) for (const z of [-7, -3.5, 0, 3.5, 7]) put("#31475c", 1, [x, 0.3, z], [0.1, 1.1, 2.4]);
-    sky.mapping = THREE.EquirectangularReflectionMapping; const out = pm.fromEquirectangular(sky), inn = pm.fromScene(room, 0.015); pm.dispose(); box.dispose();
-    return { out, inn };
-  }, [gl, sky]);
-  useEffect(() => () => { made.out.dispose(); made.inn.dispose(); }, [made]);
-  return { out: made.out.texture, inn: made.inn.texture };
+    const made = pm.fromScene(room, 0.015); box.dispose(); mats.forEach((m) => m.dispose()); lens.envIn = made.texture;
+    return () => { lens.envIn = null; made.dispose(); };
+  }, [pm, inside]);
+  return null;
 }
+/** Tells the effects that the interior is in the scene and can be prepared. */
+function InsideHere() { useEffect(() => { lens.asked = true; return () => { lens.asked = false; }; }, []); return null; }
 
 /** Coins that loop up out of the coach's hands. */
 function Coins() {
@@ -106,12 +117,13 @@ function guess(): { level: number; fixed: boolean } {
   return { level: /swiftshader|llvmpipe|basic render/i.test(name) ? 0 : /intel(?!.*arc)/i.test(name) ? 1 : /radeon\(tm\) graphics|vega/i.test(name) ? 2 : 3, fixed: false };
 }
 /** Steps the quality down until the picture moves smoothly. */
-function Pace({ level, fixed, setLevel, onReady }: { level: number; fixed: boolean; setLevel: (n: number) => void; onReady: () => void }) {
+function Pace({ level, fixed, setLevel, onReady, onSettled }: { level: number; fixed: boolean; setLevel: (n: number) => void; onReady: () => void; onSettled: () => void }) {
   const setDpr = useThree((s) => s.setDpr), run = useRef({ n: 0, sum: 0, skip: 0, seen: 0 });
   useEffect(() => { setDpr(Math.min(devicePixelRatio, [0.75, 0.85, 1, 1.5][level])); run.current = { ...run.current, n: 0, sum: 0, skip: 20 }; }, [level, setDpr]);
   useFrame((_, dt) => {
     if (!lens.ready) return;
-    const r = run.current; if (++r.seen === 3) onReady();
+    const r = run.current; if (++r.seen === 3) onReady(); if (r.seen === 24) onSettled(); // the fade has finished
+    if (!lens.inside) { r.skip = 20; return; } // still loading the interior, so this is not the real speed
     if (fixed || r.skip-- > 0 || dt > 0.4) return; // loading and tab changes are not slowness
     r.sum += dt; r.n++; if (r.sum < 1.2) return;
     if (r.n / r.sum < 32 && level > 0) setLevel(level - 1);
@@ -122,18 +134,22 @@ function Pace({ level, fixed, setLevel, onReady }: { level: number; fixed: boole
 
 export default function LandingScene({ active, onAunty, onReady }: { active: boolean; onAunty: () => void; onReady: () => void }) {
   const out = useRef<THREE.Group>(null!), inn = useRef<THREE.Group>(null!);
-  const [first] = useState(guess), [level, setLevel] = useState(first.level);
+  const [first] = useState(guess), [level, setLevel] = useState(first.level), [inside, setInside] = useState(false);
+  useEffect(() => { if (inside) fetchAll(LATER); }, [inside]);
   return (
-    <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={1} frameloop={active ? "always" : "never"} camera={{ fov: 40, near: 0.15, far: 320, position: [-5.9, 1.35, 11.2] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }}>
+    <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={1} frameloop={active ? "always" : "never"} camera={{ fov: 40, near: 0.15, far: 320, position: [-5.9, 1.35, 11.2] }} gl={{ antialias: false, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }} onCreated={({ gl }) => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; }}>
+      <Suspense fallback={null}><Reflections inside={inside} /></Suspense>
       <Suspense fallback={null}>
         <group ref={out}><World dest="आख़री लोकल  AKHRI LOCAL" onAunty={onAunty} level={level} /></group>
         <group ref={inn} visible={false}>
-          <Inside next="अगला स्टेशन  DADAR" spec={() => moveSpec(view.move, performance.now())} showCoach={() => view.shot < 3.35} level={level} />
-          <Coins />
+          {inside && <Suspense fallback={null}>
+            <Inside next="अगला स्टेशन  DADAR" spec={() => moveSpec(view.move, performance.now())} showCoach={() => view.shot < 3.35} level={level} />
+            <Coins /><InsideHere />
+          </Suspense>}
         </group>
         <Director out={out} inn={inn} />
         <Effects level={level} out={out} inn={inn} />
-        <Pace level={level} fixed={first.fixed} setLevel={setLevel} onReady={onReady} />
+        <Pace level={level} fixed={first.fixed} setLevel={setLevel} onReady={onReady} onSettled={() => setInside(true)} />
       </Suspense>
     </Canvas>
   );

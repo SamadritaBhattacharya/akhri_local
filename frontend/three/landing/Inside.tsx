@@ -11,6 +11,7 @@ import { Fuse } from "./Fuse";
 import { Human } from "./Human";
 import { NOISE, dropsNormal } from "./shaders";
 import { Mirror } from "./World";
+import { Picture } from "./load";
 
 const zs = [2.2, -0.05, -2.3, -4.55, -6.8], rows = [1.75, -0.7, -3.15, -5.6]; // windows, benches
 const LEN = 16, W = 3.5, H = 2.6, MID = -3;
@@ -46,7 +47,7 @@ function floorMat() {
 }
 
 function Outside() {
-  const wood = useLoader(THREE.TextureLoader, "/landing/world/jungle.webp");
+  const wood = useLoader(Picture, "/landing/world/jungle.webp");
   const m = useMemo(() => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { a: { value: wood }, go: { value: 0 } }, vertexShader: "varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
     fragmentShader: `uniform sampler2D a; uniform float go; varying vec3 p; ${NOISE} void main(){ float y = p.y / 3. + .5; vec3 c = mix(vec3(.10, .15, .20), vec3(.17, .22, .30), y); float far = noise(vec2(p.x * .5 + go * .05, 1.)) * .16 + .42; c = mix(c, vec3(.055, .085, .10), smoothstep(far + .02, far - .02, y)); vec4 w = vec4(0.); for (int i = 0; i < 5; i++) w += texture2D(a, vec2(p.x * .10 + go * .085 + float(i) * .006, y * 1.5)) * .2; c = mix(c, w.rgb * w.rgb * vec3(.42, .55, .6), smoothstep(.2, .7, w.a) * .92);
       float id = floor(p.x * .22 + go * .19), f = fract(p.x * .22 + go * .19); float on = step(.55, hash(vec2(id, 3.))); c += vec3(1., .62, .28) * on * smoothstep(.10, 0., length(vec2(f - .5, (y - .5 - hash(vec2(id, 1.)) * .2) * 1.1))) * 2.2; gl_FragColor = vec4(c, 1.); }` }), [wood]);
@@ -83,7 +84,7 @@ function Luggage() {
 }
 
 export function Inside({ next, spec, showCoach, level }: { next: string; spec: () => Spec; showCoach: () => boolean; level: number }) {
-  const [seat, seatN] = useLoader(THREE.TextureLoader, ["/landing/world/seat.webp", "/landing/world/seat_n.webp"]);
+  const [seat, seatN] = useLoader(Picture, ["/landing/world/seat.webp", "/landing/world/seat_n.webp"]);
   const m = useMemo(() => { seat.colorSpace = THREE.SRGBColorSpace; for (const t of [seat, seatN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); } return { wall: panel("#d3cbb6"), low: panel("#8f9a92"), top: panel("#dcd5c4"), floor: floorMat(), seat: new THREE.MeshStandardMaterial({ map: seat, normalMap: seatN, color: "#2f9fc4", roughness: 0.42 }) }; }, [seat, seatN]);
   const drops = dropsNormal();
   const g = useMemo(() => ({ bar: tubeAt(0.009, 1.62), post: tubeAt(0.02, 2.55), rack: tubeAt(0.0085, 2.05), rail: tubeAt(0.017, LEN - 1), glass: new THREE.PlaneGeometry(1.62, 0.42) }), []);

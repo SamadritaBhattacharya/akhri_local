@@ -5,18 +5,37 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { arrived } from "./load";
 
 /** Set by the camera every frame: where to focus, and where the light shafts start. */
-export const lens = { focus: 9, blur: 1, warm: 0, light: new THREE.Vector3(0, 1.6, 2.6), shafts: 0, ready: false, inn: null as THREE.Texture | null };
+export const lens = { focus: 9, blur: 1, warm: 0, light: new THREE.Vector3(0, 1.6, 2.6), shafts: 0, ready: false, inside: false, asked: false, envOut: null as THREE.Texture | null, envIn: null as THREE.Texture | null };
+
+/** What the shadow pass draws: the same choices three makes, so the finished program is found and reused. */
+function shadowTwin(m: THREE.MeshStandardMaterial) {
+  const side = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide);
+  return new THREE.MeshDepthMaterial({ side, map: m.map ?? null, alphaMap: m.alphaMap ?? null, alphaTest: m.alphaTest });
+}
+/** `compile` only walks over things, so a plain list will do. */
+const list = (things: THREE.Object3D[]) => ({ traverse: (f: (o: THREE.Object3D) => void) => things.forEach(f), traverseVisible: () => {} }) as unknown as THREE.Object3D;
 const vertexShader = "varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }";
+
+/** Sends the pictures to the graphics card one by one, during the wait for the programs. */
+async function upload(gl: THREE.WebGLRenderer, use: THREE.Object3D) {
+  await arrived(); const all = new Set<THREE.Texture>();
+  use.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !Array.isArray(m)) for (const t of [m.map, m.normalMap, m.emissiveMap]) if (t?.image) all.add(t); });
+  for (const t of all) { gl.initTexture(t); await new Promise((r) => setTimeout(r)); }
+}
 
 /** Prepares one half of the scene in the background. Done while drawing, this froze the whole page for ten seconds. */
 function prepare(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget, use: THREE.Object3D, hide: THREE.Object3D, env: THREE.Texture | null, fog: THREE.Scene["fog"]) {
   const was = { target: gl.getRenderTarget(), env: scene.environment, fog: scene.fog, shown: use.visible };
   hide.removeFromParent(); use.visible = true; scene.environment = env; scene.fog = fog; gl.setRenderTarget(target);
-  const done = gl.compileAsync(scene, camera);
+  const jobs: Promise<unknown>[] = [gl.compileAsync(scene, camera)], casters: THREE.Object3D[] = [];
+  scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.castShadow && !Array.isArray(m.material)) { const twin = Object.create(m) as THREE.Mesh; twin.material = shadowTwin(m.material as THREE.MeshStandardMaterial); casters.push(twin); } });
+  scene.environment = null; scene.fog = null; jobs.push(gl.compileAsync(list(casters), camera, scene));
   scene.add(hide); use.visible = was.shown; scene.environment = was.env; scene.fog = was.fog; gl.setRenderTarget(was.target);
-  return done;
+  jobs.push(upload(gl, use));
+  return Promise.all(jobs);
 }
 
 type Half = React.RefObject<THREE.Group>;
@@ -42,22 +61,29 @@ export function Effects({ level, out, inn }: { level: number; out: Half; inn: Ha
           vec3 cool = mix(vec3(.90, 1.0, 1.10), vec3(1.07, 1.01, .92), smoothstep(.12, .7, l)); vec3 hot = mix(vec3(.94, 1., 1.05), vec3(1.05, 1.01, .94), smoothstep(.1, .6, l)); c *= mix(cool, hot, warm); c = mix(vec3(l), c, 1.12);
           c = mix(c, c * c * (3. - 2. * c), .28); vec2 q = (v - .5) * vec2(1., .9); c *= 1. - dot(q, q) * .85; c = pow(max(c, 0.), vec3(1. / 2.2));
           c += (fract(sin(dot(v * (1. + fract(t)), vec2(12.98, 78.23))) * 43758.5) - .5) * .022; gl_FragColor = vec4(c, 1.); }` });
-    return { raw, sharp, bloom, dof, grade, quad: new FullScreenQuad() };
+    return { raw, sharp, bloom, dof, grade, quad: new FullScreenQuad(), plane: new THREE.PlaneGeometry(2, 2).deleteAttribute("normal") };
   }, [level]);
-  const turn = useRef(0), asked = useRef(false);
-  useEffect(() => () => { lens.ready = false; asked.current = false; }, []);
-  useEffect(() => () => { fx.raw.dispose(); fx.sharp.dispose(); fx.bloom.dispose(); fx.dof.dispose(); fx.grade.dispose(); fx.quad.dispose(); }, [fx]);
+  const turn = useRef(0), asked = useRef(false), askedIn = useRef(false);
+  useEffect(() => () => { lens.ready = lens.inside = lens.asked = false; asked.current = askedIn.current = false; }, []);
+  useEffect(() => () => { fx.raw.dispose(); fx.sharp.dispose(); fx.bloom.dispose(); fx.dof.dispose(); fx.grade.dispose(); fx.quad.dispose(); fx.plane.dispose(); }, [fx]);
   useEffect(() => { fx.raw.setSize(w, h); fx.sharp.setSize(w, h); fx.bloom.setSize(w / (level > 1 ? 1 : 2), h / (level > 1 ? 1 : 2)); }, [fx, w, h, level]);
   useFrame(({ clock }) => {
+    if (lens.asked && !lens.inside && lens.envIn && !askedIn.current) { // the visitor is looking at the train; get the interior ready behind the scenes
+      askedIn.current = true;
+      void prepare(gl, scene, camera, fx.raw, inn.current, out.current, lens.envIn, null).catch(() => {}).then(() => { if (askedIn.current) lens.inside = true; });
+    }
     if (!lens.ready) {
-      if (asked.current) return;
+      if (asked.current || !scene.environment) return;
       asked.current = true;
-      const outside = () => prepare(gl, scene, camera, fx.raw, out.current, inn.current, scene.environment, scene.fog), inside = () => prepare(gl, scene, camera, fx.raw, inn.current, out.current, lens.inn, null);
-      void outside().then(inside).catch(() => {}).then(() => { if (asked.current) lens.ready = true; });
+      const post = [fx.dof, fx.bloom.materialHighPassFilter, ...fx.bloom.separableBlurMaterials, fx.bloom.compositeMaterial, fx.bloom.blendMaterial].map((m) => new THREE.Mesh(fx.plane, m)), empty = new THREE.Scene(), was = gl.getRenderTarget();
+      const jobs: Promise<unknown>[] = [prepare(gl, scene, camera, fx.raw, out.current, inn.current, scene.environment, scene.fog)];
+      gl.setRenderTarget(fx.sharp); jobs.push(gl.compileAsync(list(post), camera, empty));
+      gl.setRenderTarget(null); jobs.push(gl.compileAsync(list([new THREE.Mesh(fx.plane, fx.grade)]), camera, empty)); gl.setRenderTarget(was);
+      void Promise.all(jobs).catch(() => {}).then(() => { if (asked.current) lens.ready = true; });
       return;
     }
     const cam = camera as THREE.PerspectiveCamera, d = fx.dof.uniforms, g = fx.grade.uniforms;
-    if (level > 2) gl.shadowMap.autoUpdate = true; else { gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = turn.current++ % 2 === 0; } // moving shadows look the same at half the rate
+    if (level > 2) gl.shadowMap.autoUpdate = true; else { gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = turn.current++ % 2 === 1; } // moving shadows look the same at half the rate
     gl.setRenderTarget(fx.raw); gl.clear(); gl.render(scene, camera);
     d.n.value = cam.near; d.f.value = cam.far; d.focus.value = lens.focus; d.k.value = lens.blur; d.px.value.set(h / w / 1000, 1 / 1000);
     fx.quad.material = fx.dof; gl.setRenderTarget(fx.sharp); fx.quad.render(gl);
