@@ -194,11 +194,11 @@ Clean rep 10, argument 50, pose 20, voice task 20, inspection passed 30, dare of
 | Headings | Khand | Narrow and loud, like railway signs, and has Devanagari |
 | Big Hindi words | Modak | Hand-painted poster feel |
 | Reading text | Mukta | Clear in Hindi and English |
-| Numbers | Split-flap digits | Old station boards, readable from far away |
-| The player | Always whole, between the station board and the bottom of the screen, with a shadow on the floor | A face behind a sign breaks the magic |
-| Talking | A big caption: dark to listen, yellow with a level bar to speak, paper to raise a hand | Each state is clear by colour from two metres |
-| A clean rep | Coins and a ring burst from the player, more with a combo | The reward is where the player is looking |
-| 3D | Smooth clay shapes, all made in code | Friendly, and nothing to download |
+| Numbers | One very big plain number in the ride, split-flap digits on the scorecard | Readable from far away |
+| The player | One fixed size for the whole ride, with a shadow on the floor and a light dotted outline. Cards stay at the sides | A picture that grows and shrinks is distracting |
+| A clean rep | A small "+₹" beside the fare. Nothing flies out of the player | The player stays easy to see |
+| Talking | Cards on both sides of the player: left hand picks the left one, right hand the right one | The player stays in sight while they argue |
+| 3D | The same realistic coach and people as the landing page | One look everywhere. Slow devices get fewer effects |
 | Landing music | A 74-second loop, `frontend/public/sounds/landing.mp3`: "The Complex" by Kevin MacLeod with rain, thunder, a passing train and a horn echoing in the hills. Off until you switch it on | It should feel like a night train in a storm. A calm sitar tune did not |
 | Sound | Made in the browser: dhol, rails, passengers, horn, station bell, chai, coins, applause | Nothing to download. The beat speeds up with the train, and everything goes silent while the mic is open |
 

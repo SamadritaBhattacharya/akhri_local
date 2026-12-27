@@ -10,6 +10,7 @@ import { Effects, lens } from "./landing/Effects";
 import { FIRST, LATER, SKY } from "./landing/files";
 import { Inside } from "./landing/Inside";
 import { fetchAll } from "./landing/load";
+import { Pace, coachLight, guess } from "./landing/quality";
 import { EXTRA, FOG, World } from "./landing/World";
 import { damp, live } from "./live";
 
@@ -86,11 +87,7 @@ function Reflections({ inside }: { inside: boolean }) {
   }, [pm, sky]);
   useEffect(() => {
     if (!inside) return;
-    const room = new THREE.Scene(), box = new THREE.BoxGeometry(), mats: THREE.Material[] = [];
-    const put = (c: THREE.ColorRepresentation, k: number, p: [number, number, number], s: [number, number, number], side: THREE.Side = THREE.FrontSide) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side })); mats.push(m.material); m.position.set(...p); m.scale.set(...s); room.add(m); };
-    put("#8d8370", 0.55, [0, 0, 0], [6, 4, 20], THREE.BackSide); put("#101417", 1, [0, -1.95, 0], [6, 0.1, 20]);
-    for (const x of [-1.6, 1.6]) put("#fff0d6", 9, [x, 1.9, 0], [0.25, 0.1, 18]); for (const x of [-2.95, 2.95]) for (const z of [-7, -3.5, 0, 3.5, 7]) put("#31475c", 1, [x, 0.3, z], [0.1, 1.1, 2.4]);
-    const made = pm.fromScene(room, 0.015); box.dispose(); mats.forEach((m) => m.dispose()); lens.envIn = made.texture;
+    const made = coachLight(pm); lens.envIn = made.texture;
     return () => { lens.envIn = null; made.dispose(); };
   }, [pm, inside]);
   return null;
@@ -106,30 +103,6 @@ function Coins() {
     g.current.children.forEach((c, i) => { const k = (t * 0.28 + i / 16) % 1; c.position.set(0.55 + Math.sin(i * 2.4) * (0.2 + k * 0.75), 0.7 + k * 1.75, 0.15 + Math.cos(i * 1.7) * 0.5 * k); c.rotation.set(t * 2 + i, t * 3 + i, 0); c.scale.setScalar(damp(c.scale.x, on ? Math.sin(k * Math.PI) : 0, 6, 0.016)); });
   });
   return <group ref={g}>{Array.from({ length: 16 }, (_, i) => <mesh key={i} scale={0}><cylinderGeometry args={[0.075, 0.075, 0.018, 24]} /><meshStandardMaterial color="#f0b429" metalness={1} roughness={0.22} /></mesh>)}</group>;
-}
-
-/** A first guess at what this device can draw smoothly. `?q=0` to `?q=3` fixes the level, for testing. */
-function guess(): { level: number; fixed: boolean } {
-  const q = new URLSearchParams(location.search).get("q"); if (q && "0123".includes(q)) return { level: +q, fixed: true };
-  if (matchMedia("(pointer: coarse)").matches) return { level: 0, fixed: false };
-  const gl = document.createElement("canvas").getContext("webgl2"), info = gl?.getExtension("WEBGL_debug_renderer_info"), name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  return { level: /swiftshader|llvmpipe|basic render/i.test(name) ? 0 : /intel(?!.*arc)/i.test(name) ? 1 : /radeon\(tm\) graphics|vega/i.test(name) ? 2 : 3, fixed: false };
-}
-/** Steps the quality down until the picture moves smoothly. */
-function Pace({ level, fixed, setLevel, onReady, onSettled }: { level: number; fixed: boolean; setLevel: (n: number) => void; onReady: () => void; onSettled: () => void }) {
-  const setDpr = useThree((s) => s.setDpr), run = useRef({ n: 0, sum: 0, skip: 0, seen: 0 });
-  useEffect(() => { setDpr(Math.min(devicePixelRatio, [0.75, 0.85, 1, 1.5][level])); run.current = { ...run.current, n: 0, sum: 0, skip: 20 }; }, [level, setDpr]);
-  useFrame((_, dt) => {
-    if (!lens.ready) return;
-    const r = run.current; if (++r.seen === 3) onReady(); if (r.seen === 24) onSettled(); // the fade has finished
-    if (!lens.inside) { r.skip = 20; return; } // still loading the interior, so this is not the real speed
-    if (fixed || r.skip-- > 0 || dt > 0.4) return; // loading and tab changes are not slowness
-    r.sum += dt; r.n++; if (r.sum < 1.2) return;
-    if (r.n / r.sum < 32 && level > 0) setLevel(level - 1);
-    r.n = r.sum = 0;
-  });
-  return null;
 }
 
 export default function LandingScene({ active, onAunty, onReady }: { active: boolean; onAunty: () => void; onReady: () => void }) {

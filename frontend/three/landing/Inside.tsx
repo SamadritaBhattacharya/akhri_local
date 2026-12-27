@@ -83,7 +83,8 @@ function Luggage() {
   </group>;
 }
 
-export function Inside({ next, spec, showCoach, level }: { next: string; spec: () => Spec; showCoach: () => boolean; level: number }) {
+/** The empty coach with its lights. Whoever is travelling goes in as children. */
+export function Room({ next, level, children }: { next: string; level: number; children: React.ReactNode }) {
   const [seat, seatN] = useLoader(Picture, ["/landing/world/seat.webp", "/landing/world/seat_n.webp"]);
   const m = useMemo(() => { seat.colorSpace = THREE.SRGBColorSpace; for (const t of [seat, seatN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); } return { wall: panel("#d3cbb6"), low: panel("#8f9a92"), top: panel("#dcd5c4"), floor: floorMat(), seat: new THREE.MeshStandardMaterial({ map: seat, normalMap: seatN, color: "#2f9fc4", roughness: 0.42 }) }; }, [seat, seatN]);
   const drops = dropsNormal();
@@ -95,7 +96,6 @@ export function Inside({ next, spec, showCoach, level }: { next: string; spec: (
     rails: [-0.72, 0.72].map((x) => [x, 2.17, MID, Math.PI / 2] as At),
     glass: [-1, 1].flatMap((s) => zs.map((z) => [s * (W / 2 - 0.05), 1.58, z, 0, (-s * Math.PI) / 2] as At)),
   }), []);
-  const coach = useRef<THREE.Group>(null!); useFrame(() => { coach.current.visible = showCoach(); });
   return (
     <group>
       <Outside />
@@ -130,6 +130,20 @@ export function Inside({ next, spec, showCoach, level }: { next: string; spec: (
       </Fuse>
       <Handles /><Fans />
 
+      {children}
+
+      <hemisphereLight args={["#fff1dc", "#3a474d", 1.5]} />
+      <directionalLight position={[0.9, 5, 3.4]} intensity={2.6} color="#ffeccf" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={5} shadow-camera-left={-2.6} shadow-camera-right={2.6} shadow-camera-top={4} shadow-camera-bottom={-6} shadow-bias={-0.0006} shadow-normalBias={0.03} />
+      <pointLight position={[-1.6, 1.5, 1.4]} color="#7fa9d6" intensity={3} distance={5} />
+      <pointLight position={[0.4, 2.2, -4.6]} color="#ffdfb0" intensity={4} distance={7} />
+    </group>
+  );
+}
+/** The landing page's coach. */
+export function Inside({ next, spec, showCoach, level }: { next: string; spec: () => Spec; showCoach: () => boolean; level: number }) {
+  const coach = useRef<THREE.Group>(null!); useFrame(() => { coach.current.visible = showCoach(); });
+  return (
+    <Room next={next} level={level}>
       <group ref={coach}><Human cast="hero" spec={spec} mood={0.45} position={[0.55, 0, 0]} /></group>
       <Human cast="tc" who="tc" clip="idle" talk="ask" mood={-0.4} position={[-0.42, 0, -1.6]} rotation={[0, 0.3, 0]} />
       <Human cast="man2" clip="msit" fps={20} position={[-1.3, 0, -2.75]} rotation={[0, Math.PI / 2, 0]} seed={2} />
@@ -138,12 +152,7 @@ export function Inside({ next, spec, showCoach, level }: { next: string; spec: (
       <Human cast="man3" clip="msit" fps={20} position={[1.3, 0, -3.0]} rotation={[0, -Math.PI / 2, 0]} seed={4} />
       <Human cast="man1" clip="phone" fps={20} position={[0.62, 0, -5.4]} rotation={[0, -0.5, 0]} seed={6} />
       {level > 0 && <Human cast="woman2" clip="aidle" fps={15} position={[-0.55, 0, -6.7]} rotation={[0, 0.5, 0]} seed={7} shadow={false} />}
-
-      <hemisphereLight args={["#fff1dc", "#3a474d", 1.5]} />
-      <directionalLight position={[0.9, 5, 3.4]} intensity={2.6} color="#ffeccf" castShadow shadow-mapSize={[1024, 1024]} shadow-radius={5} shadow-camera-left={-2.6} shadow-camera-right={2.6} shadow-camera-top={4} shadow-camera-bottom={-6} shadow-bias={-0.0006} shadow-normalBias={0.03} />
-      <pointLight position={[-1.6, 1.5, 1.4]} color="#7fa9d6" intensity={3} distance={5} />
-      <pointLight position={[0.4, 2.2, -4.6]} color="#ffdfb0" intensity={4} distance={7} />
-    </group>
+    </Room>
   );
 }
 const FLOOR_SIZE: [number, number] = [W, LEN];

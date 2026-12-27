@@ -21,7 +21,7 @@ function Menu({ id, title, open, onOpen, children }: { id: string; title: string
   useEffect(() => { if (!open) return; const close = () => box.current?.hidePopover(); addEventListener("resize", close); return () => removeEventListener("resize", close); }, [open]);
   return (
     <div ref={box} id={id} popover="auto" role="dialog" aria-label={title} onBeforeToggle={(e) => { if (e.newState === "open") place(); }} onToggle={(e) => onOpen(e.newState === "open")}
-      className="fixed inset-auto m-0 overflow-y-auto rounded-2xl border-3 border-ink bg-paper p-4 text-left text-ink shadow-[0_18px_50px_-12px_rgba(0,0,0,.6)]">
+      className="fixed inset-auto m-0 overflow-y-auto play rounded-3xl bg-paper p-5 text-left text-ink shadow-[0_18px_50px_-12px_rgba(0,0,0,.6)]">
       {open && children}
     </div>
   );
@@ -76,9 +76,9 @@ function SpeakerMenu({ list }: { list: typeof NONE }) {
 
 function Split({ on, Icon, label, menu, menuLabel, open, onTap }: { on: boolean; Icon: LucideIcon; label: string; menu: string; menuLabel: string; open: boolean; onTap: () => void }) {
   return (
-    <div className={`flex overflow-hidden rounded-lg border-3 border-ink shadow-[0_4px_0_#10262b] ${on ? "bg-paper text-ink" : "bg-stop text-white"}`}>
-      <button type="button" aria-label={label} title={label} aria-pressed={!on} onClick={onTap} className="grid min-h-[50px] w-12 place-items-center hover:bg-signal/50 max-md:w-11"><Icon aria-hidden className="size-6" strokeWidth={2.4} /></button>
-      <button type="button" popoverTarget={menu} aria-label={menuLabel} title={menuLabel} aria-expanded={open} className="grid min-h-[50px] w-9 place-items-center border-l-2 border-current/25 hover:bg-signal/50 max-md:w-8"><ChevronDown aria-hidden className={`size-5 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.6} /></button>
+    <div className={`split flex overflow-hidden ${on ? "" : "!bg-stop !text-white"}`}>
+      <button type="button" aria-label={label} title={label} aria-pressed={!on} onClick={onTap} className="grid w-12 place-items-center hover:bg-signal/30 max-md:w-10"><Icon aria-hidden className="size-6" strokeWidth={2.4} /></button>
+      <button type="button" popoverTarget={menu} aria-label={menuLabel} title={menuLabel} aria-expanded={open} className="grid w-8 place-items-center border-l border-current/20 hover:bg-signal/30 max-md:w-7"><ChevronDown aria-hidden className={`size-5 transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.6} /></button>
     </div>
   );
 }

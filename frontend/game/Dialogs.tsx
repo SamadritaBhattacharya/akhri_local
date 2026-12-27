@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Game } from "@/core/engine";
 import { LEGS, pointsOf } from "@/core/engine";
 import { POINTS, STATIONS } from "@/core/config";
@@ -17,23 +17,23 @@ export function Modal({ title, wide = false, onClose, children }: { title: strin
   const ref = useRef<HTMLDialogElement>(null), calm = !!onClose; // start at the title, not on the first button
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); if (calm) d.querySelector("h2")!.focus(); return () => d.close(); }, [calm]);
   return (
-    <dialog ref={ref} aria-labelledby="dlg" onCancel={(e) => { e.preventDefault(); onClose?.(); }} className={`m-auto ${wide ? "w-[min(48rem,96vw)]" : "w-[min(36rem,92vw)]"} rounded-2xl border-3 border-ink bg-paper p-7 text-ink backdrop:bg-ink/75 md:p-9`}>
-      <h2 id="dlg" tabIndex={-1} className="khand text-5xl font-bold !shadow-none !outline-none">{title}</h2>{children}
+    <dialog ref={ref} aria-labelledby="dlg" onCancel={(e) => { e.preventDefault(); onClose?.(); }} className={`m-auto ${wide ? "w-[min(48rem,96vw)]" : "w-[min(36rem,92vw)]"} play rounded-3xl bg-paper p-6 text-ink shadow-2xl backdrop:bg-ink/70 md:p-9`}>
+      <h2 id="dlg" tabIndex={-1} className="khand text-5xl font-bold !shadow-none !outline-none max-md:text-3xl">{title}</h2>{children}
     </dialog>
   );
 }
 /** Safety text: the player's language first, then the English original, because a translation can be wrong. */
 const Both = ({ text }: { text: string }) => <>{formal(text)}{translated() && formal(text) !== text && <span lang="en" className="mt-1 block text-[.8em] font-normal">{text}</span>}</>;
 
-export function PauseDialog({ onResume, onUnwell, onEnd }: { onResume: () => void; onUnwell: () => void; onEnd: () => void }) {
-  return <Modal title={t("The train is waiting")}><p className="mt-3 text-xl">{t("No fare while you are paused. Take as long as you need.")}</p><div className="mt-6 grid gap-4"><button autoFocus className="btn btn-go" onClick={onResume}>{t("Keep going")}</button><button className="btn btn-paper" onClick={onUnwell}>{formal("I don't feel well")}</button><button className="btn btn-stop" onClick={onEnd}>{t("Stop the ride")}</button></div></Modal>;
+export function PauseDialog({ facts, onResume, onUnwell, onEnd }: { facts: [string, string][] | null; onResume: () => void; onUnwell: () => void; onEnd: () => void }) {
+  return <Modal title={t("The train is waiting")}><p className="mt-3 text-xl">{t("No fare while you are paused. Take as long as you need.")}</p>{facts && <dl className="khand mt-5 grid grid-cols-3 gap-3 text-base font-bold [&_dd]:text-4xl [&_dd]:tabular-nums max-md:[&_dd]:text-2xl">{facts.map(([v, l]) => <div key={l} className="rounded-2xl bg-ink/6 px-4 py-3"><dd>{v}</dd><dt className="mt-1 opacity-75">{l}</dt></div>)}</dl>}<div className="mt-6 grid gap-3"><button autoFocus className="btn btn-go" onClick={onResume}>{t("Keep going")}</button><button className="btn btn-paper" onClick={onUnwell}>{formal("I don't feel well")}</button><button className="btn btn-stop" onClick={onEnd}>{t("Stop the ride")}</button></div></Modal>;
 }
 export function PainDialog({ heard, onExcuse, onReal }: { heard: string; onExcuse: () => void; onReal: () => void }) {
   return <Modal title={formal("Is that real pain?")}><p className="mt-3 text-xl">“{heard}”</p><p className="mt-3 text-xl"><Both text="Stand still for a moment. Which one is it?" /></p><div className="mt-6 grid gap-4"><button className="btn btn-stop !min-h-20" onClick={onReal}><span><Both text="Real pain" /></span></button><button className="btn btn-paper !min-h-20" onClick={onExcuse}><span><Both text="Just an excuse" /></span></button></div></Modal>;
 }
 export function UnwellScreen({ urgent, onHome }: { urgent: boolean; onHome: () => void }) {
   return (
-    <main className="paper grid min-h-[100svh] place-items-center p-6">
+    <main className="play paper grid min-h-[100svh] place-items-center p-6">
       <div className="max-w-2xl text-xl leading-relaxed">
         <h1 className="khand text-6xl font-bold md:text-7xl"><Both text={urgent ? "Get medical help now" : "The workout is over. Rest now."} /></h1>
         <p className="mt-5"><Both text={urgent ? "Chest pain, fainting or trouble breathing needs urgent care. Stop moving, sit down, and call an ambulance or get someone near you to help." : "Stop exercising, sit down and rest. If the pain continues or gets worse, see a doctor."} /></p>
@@ -89,21 +89,22 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
     try { await navigator.share({ files: [pdf], title: "Akhri Local" }); } catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) download(); }
   };
   return (
-    <main className="min-h-[100svh] bg-deep px-4 py-8 text-cream md:px-10 md:py-12">
+    <main className="play setup min-h-[100svh] px-4 py-7 text-cream md:px-10 md:py-12">
+      {(won || record) && <div aria-hidden className="party">{Array.from({ length: 60 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: ["#ffc61a", "#ee6c4d", "#7df0c0", "#a3487f", "#fbf4e6"][i % 5], animationDelay: `${(i * 0.13) % 1.8}s`, "--x": `${((i * 53) % 30) - 15}vw`, "--r": `${(i * 97) % 900}deg` } as CSSProperties} />)}</div>}
       <div className="mx-auto max-w-5xl">
         {sample && <p className="khand mb-8 w-fit rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white">{t("Sample ride: not saved to your progress")}</p>}
-        <p className="modak text-[clamp(3.500rem,11vw,8rem)] text-signal">{big}</p>
-        <h1 className="khand text-4xl font-bold md:text-5xl">{title}</h1>
+        <p className="modak text-[clamp(3rem,10vw,7.5rem)] text-signal">{big}</p>
+        <h1 className="khand text-2xl font-bold md:text-5xl">{title}</h1>
         {(record || up || dare) && <ul className="khand mt-4 flex flex-wrap gap-3 text-2xl font-bold text-ink">{record && <li className="rounded-md bg-signal px-4 py-2">{t("New points record!")}</li>}{up && <li className="rounded-md bg-coral px-4 py-2">{t("New title: {name}", { name: t(rank.label) })}</li>}{dare && <li className="rounded-md bg-[#8ecdc3] px-4 py-2">{t("Today's dare is done")} +{POINTS.challenge}</li>}</ul>}
-        {verdict && <div aria-live="polite" className="bubble pop mt-6 max-w-3xl p-5"><p className="khand text-xl font-bold text-mauve">{t("Aunty's verdict")}</p><p className="mt-1 text-3xl font-bold leading-tight max-md:text-2xl">{verdict}</p></div>}
-        <div className="ticket mt-8 grid gap-8 p-7 md:grid-cols-[1.1fr_1fr] md:p-10">
-          <div><SplitFlap value={s.cleanReps} pad={3} label={t("clean reps")} className="text-8xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">{t("clean reps")}</p></div>
-          <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
+        {verdict && <div aria-live="polite" className="say pop mt-6 max-w-3xl"><p className="khand text-xl font-bold text-mauve">{t("Aunty's verdict")}</p><p className="mt-1 text-3xl font-bold leading-tight max-md:text-lg">{verdict}</p></div>}
+        <div className="ticket mt-8 grid gap-8 rounded-3xl p-6 max-md:mt-5 max-md:gap-5 md:grid-cols-[1.1fr_1fr] md:p-10">
+          <div><SplitFlap value={s.cleanReps} pad={3} label={t("clean reps")} className="text-7xl md:text-9xl" /><p className="khand mt-3 text-3xl font-bold">{t("clean reps")}</p></div>
+          <dl className="khand grid grid-cols-2 content-start gap-x-6 gap-y-5 text-xl font-bold [&_dd]:text-5xl max-md:gap-y-3 max-md:text-base max-md:[&_dd]:text-3xl">{stats.map(([v, l]) => <div key={l}><dd>{v}</dd><dt>{l}</dt></div>)}</dl>
           {squat && <p className="text-lg md:col-span-2">{t("180° is standing straight and 90° is a chair-deep squat. One camera can only estimate this, so expect it to be a few degrees off.")}</p>}
-          {said && <p className="border-t-3 border-dashed border-ink pt-6 text-2xl font-bold md:col-span-2"><span className="khand block text-xl text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-2 block text-xl font-normal">{meaning}</span>}</p>}
+          {said && <p className="border-t-2 border-dashed border-ink/40 pt-6 text-2xl max-md:text-lg font-bold md:col-span-2"><span className="khand block text-xl text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-2 block text-xl font-normal">{meaning}</span>}</p>}
         </div>
         {!sample && <Today p={progress} />}
-        <div className="mt-9 flex flex-wrap gap-4"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button><button className="btn btn-paper" disabled={!pdf} onClick={() => void share()}>{t("Share PDF")}</button><button className="btn btn-paper" disabled={!pdf} onClick={download}>{t("Download PDF")}</button></div>
+        <div className="mt-8 flex flex-wrap gap-3"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button><button className="btn btn-paper" disabled={!pdf} onClick={() => void share()}>{t("Share PDF")}</button><button className="btn btn-paper" disabled={!pdf} onClick={download}>{t("Download PDF")}</button></div>
         <p role="status" className="mt-4 min-h-8 text-xl">{note}</p>
       </div>
     </main>

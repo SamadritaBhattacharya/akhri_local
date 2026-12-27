@@ -64,7 +64,7 @@ export class Fitter {
       const f = (this.feet ??= { x: s.cx, y: s.footY }), t = ease(dt, 160);
       f.x += ((b.lAnk.x + b.rAnk.x) / 2 - f.x) * t; f.y += (Math.max(b.lAnk.y, b.rAnk.y) - f.y) * t; // the lower foot is the one on the floor
     } else if (this.feet && visible(b)) this.feet.x += ((b.lKne.x + b.rKne.x) / 2 - this.feet.x) * ease(dt, 220);
-    this.resize(b, dt);
+    if (standingStraight(b, this.feetIn)) this.resize(b, dt); // bent over, the shoulders look wider than they are, and the outline must not grow for that
     if (mayMeasure && this.calmMs > 350 && standingStraight(b, this.feetIn)) {
       const s = this.stand!, m = measure(b, this.feetIn), sameFloor = Math.abs(m.footY - s.footY) < s.leg * 0.04;
       // A shallow squat held still must never become the new "standing".

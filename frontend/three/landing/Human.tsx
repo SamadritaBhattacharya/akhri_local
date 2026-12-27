@@ -1,5 +1,5 @@
 "use client";
-// Realistic people for the landing page: Microsoft Rocketbox characters (MIT licence), recoloured and dressed for a Mumbai local.
+// Realistic people for the landing page and the ride: Microsoft Rocketbox characters (MIT licence), recoloured and dressed for a Mumbai local.
 // They play recorded body movements, or copy the same Spec the rep counter uses.
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useLoader } from "@react-three/fiber";
@@ -40,7 +40,7 @@ function knee(hip: THREE.Vector3, ank: THREE.Vector3, pole: THREE.Vector3, l = 0
 }
 
 export function Human({ cast, clip = "idle", talk, who, spec, mood = 0, lean = 0, akimbo = false, fps = 60, shadow = true, seed = 0, onClick, ...group }: {
-  cast: Cast; clip?: Clip; talk?: Clip; who?: Who; spec?: () => Spec; mood?: number; lean?: number; akimbo?: boolean; fps?: number; shadow?: boolean; seed?: number;
+  cast: Cast; clip?: Clip; talk?: Clip; who?: Who; spec?: () => Spec; mood?: number | (() => number); lean?: number; akimbo?: boolean; fps?: number; shadow?: boolean; seed?: number;
   position?: [number, number, number]; rotation?: [number, number, number]; scale?: number; onClick?: () => void;
 }) {
   const star = STARS.includes(cast), hairy = !NO_HAIR.includes(cast);
@@ -83,7 +83,7 @@ export function Human({ cast, clip = "idle", talk, who, spec, mood = 0, lean = 0
       const blink = (t + seed) % 3.9 < 0.13 ? 1 : 0; set("blinkL", blink, 0.6); set("blinkR", blink, 0.6);
       const syl = talking ? Math.abs(Math.sin(t * 11.3) * Math.sin(t * 4.1 + 1)) : 0;
       set("jaw", syl * 0.42); set("aa", talking ? Math.max(0, Math.sin(t * 8.7)) * 0.5 : 0); set("oh", talking ? Math.max(0, Math.sin(t * 6.1 + 2)) * 0.55 : 0); set("ee", talking ? Math.max(0, Math.sin(t * 7.3 + 4)) * 0.4 : 0);
-      set("frown", mood < 0 ? -mood : 0, 0.05); set("smileL", mood > 0 ? mood : 0, 0.05); set("smileR", mood > 0 ? mood * 0.8 : 0, 0.05);
+      const feel = typeof mood === "function" ? mood() : mood; set("frown", feel < 0 ? -feel : 0, 0.05); set("smileL", feel > 0 ? feel : 0, 0.05); set("smileR", feel > 0 ? feel * 0.8 : 0, 0.05);
     }
   });
   return <group {...group} onClick={onClick} onPointerOver={onClick && (() => { document.body.style.cursor = "pointer"; })} onPointerOut={onClick && (() => { document.body.style.cursor = ""; })}><primitive object={me.body} scale={0.01} rotation={[0, 0, lean]} /></group>;

@@ -17,7 +17,7 @@ People quit their New Year workout because it's boring and nobody holds them to 
 | "Ek chai do" | The chaiwala turns up with a steaming glass, and you get a paid break |
 | "Pair dukh raha hai" | The exercise and the jokes stop, and the game asks if the pain is real |
 
-You stand in front of your camera and appear inside a Mumbai local. A chalk outline shows the pose to fill. Every clean rep earns rupees, the fare drains every second, and if you run out of money you get thrown off. On the way you argue with Aunty for a seat, and a ticket checker catches you if your story changes.
+You stand in front of your camera and appear inside a Mumbai local. A dotted outline shows the pose to fill. Every clean rep earns rupees, the fare drains every second, and if you run out of money you get thrown off. On the way you argue with Aunty for a seat, and a ticket checker catches you if your story changes.
 
 - **Live link:** [akhri-local.onrender.com](https://akhri-local.onrender.com). The first load can take about a minute if the free server is asleep
 - **Demo video:** coming soon

@@ -35,7 +35,7 @@ export function noteText({ kind, said, n = 0 }: PlanNote): string {
   }
 }
 
-const box = "min-h-11 rounded-lg border-3 border-ink bg-white px-2 text-lg font-bold", small = "grid size-11 shrink-0 place-items-center rounded-lg border-3 border-ink hover:bg-signal disabled:opacity-35";
+const box = "min-h-11 rounded-lg border border-ink/25 bg-white px-2 text-lg font-bold", small = "grid size-11 shrink-0 place-items-center rounded-lg border border-ink/25 hover:bg-signal disabled:opacity-35";
 
 /** A number that can be typed or tapped. While typing it may be empty; leaving the field puts it right. */
 function Count({ label, value, max, step = 1, onChange }: { label: string; value: number; max: number; step?: number; onChange: (n: number) => void }) {
@@ -63,9 +63,9 @@ export function PlanDialog({ plan, notes, sore, onConfirm, onClose }: { plan: Pl
   return createPortal(
     <Modal title={t("Is this your workout?")} wide onClose={onClose}>
       <p className="mt-2 text-xl">{items.length ? t("Check it, change anything, then confirm. About {n} minutes with the warm-up and cool-down.", { n: minutesOf(draft) }) : t("I couldn't find an exercise in that. Add one here, or go back and say it another way.")}</p>
-      {notes.length > 0 && <div role="status" className="mt-4 rounded-lg border-3 border-ink bg-signal px-4 py-3 text-lg"><p className="font-bold">{t("Please check this")}</p><ul className="mt-1 list-disc pl-6">{notes.map((n, i) => <li key={i}>{noteText(n)}</li>)}</ul></div>}
+      {notes.length > 0 && <div role="status" className="mt-4 rounded-lg border border-ink/25 bg-signal px-4 py-3 text-lg"><p className="font-bold">{t("Please check this")}</p><ul className="mt-1 list-disc pl-6">{notes.map((n, i) => <li key={i}>{noteText(n)}</li>)}</ul></div>}
       <ol className="mt-4 grid gap-3">{rows.map(({ key, item: i }, n) => { const label = i.asked || t(nameOf(i.use)), safe = gentler(i.use, sore); return (
-        <li key={key} className="rounded-xl border-3 border-ink bg-white/50 p-3">
+        <li key={key} className="rounded-xl border border-ink/25 bg-white/50 p-3">
           {(n === 0 || story[n].from !== story[n - 1].from) && <p className="khand mb-2 w-fit rounded bg-signal px-3 pb-1 pt-1.5 text-xl font-bold">{story[n].from} → {story[n].to}</p>}
           <div className="flex items-start gap-2"><p className="min-w-0 flex-1 text-xl font-bold leading-tight">{n + 1}. {label}{safe !== i.use && <span className="block text-base text-teal">{t("Gentler today: {name}", { name: t(nameOf(safe)) })}</span>}</p>
             <button type="button" className={small} aria-label={`${label}: ${t("move up")}`} disabled={n === 0} onClick={() => setRows((all) => { const next = [...all]; [next[n - 1], next[n]] = [next[n], next[n - 1]]; return next; })}><ArrowUp aria-hidden className="size-5" strokeWidth={3} /></button>
@@ -83,7 +83,7 @@ export function PlanDialog({ plan, notes, sore, onConfirm, onClose }: { plan: Pl
         <span className="flex items-center gap-2 text-lg font-bold">{t("Rounds")}<Count label={t("Rounds")} value={rounds} max={8} onChange={setRounds} /></span>
       </div>
       <p className="mt-4 text-base">{formal("If something hurts now, rest today.")}{translated() && formal("If something hurts now, rest today.") !== "If something hurts now, rest today." && <span lang="en" className="block">If something hurts now, rest today.</span>}</p>
-      <div className="sticky -bottom-7 -mx-7 -mb-7 mt-3 flex gap-3 border-t-3 border-ink bg-paper px-7 pb-6 pt-4 md:-bottom-9 md:-mx-9 md:-mb-9 md:px-9">
+      <div className="sticky -bottom-7 -mx-7 -mb-7 mt-3 flex gap-3 border-t border-ink/15 bg-paper px-7 pb-6 pt-4 md:-bottom-9 md:-mx-9 md:-mb-9 md:px-9">
         <button type="button" className="btn btn-go flex-1 whitespace-nowrap max-md:!px-3 max-md:!text-xl" disabled={!items.length} onClick={() => onConfirm(draft)}><Check aria-hidden className="size-6" strokeWidth={3} />{t("Yes, use this")}</button>
         <button type="button" className="btn btn-paper whitespace-nowrap max-md:!px-3 max-md:!text-xl" onClick={onClose}>{t("Go back")}</button>
       </div>
