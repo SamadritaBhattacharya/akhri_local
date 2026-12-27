@@ -1,6 +1,6 @@
 "use client";
-import { Coffee, FastForward, Gift, GlassWater, Languages, Mic, Pause, SkipForward } from "lucide-react";
-import type { ReactNode } from "react";
+import { Coffee, FastForward, Gift, GlassWater, Hand, Languages, Mic, Pause, SkipForward } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { HOLDS, MOVES, POSES, RIDE, type Level, type MoveId, STATIONS, TIPS } from "@/core/config";
 import type { Game, Item, Step, Use } from "@/core/engine";
 import { LEGS, canSkip, ladoosOf, exerciseOf, pointsOf, progressOf, speedOf } from "@/core/engine";
@@ -12,6 +12,8 @@ import { SplitFlap } from "@/components/SplitFlap";
 
 export type Talk = { who: Who; text: string } | null;
 export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean; title?: string; say?: string; missed?: boolean } | null;
+/** The hand that is up while a question is open, and how long it has been held, 0 to 1. */
+export type Raise = { side: 0 | 1; fill: number } | null;
 /** A plain copy of what the screen needs, taken ten times a second. */
 export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; beat: string; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: { text: string; use: Use } | null; depth: number | null; deep: boolean; move: MoveId | null; fault: string; canSkip: boolean; idle: number; ladoos: number; level: Level; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
 /** The joint angle that matters now, and what the last rep reached. */
@@ -86,28 +88,31 @@ function FormReading({ f }: { f: NonNullable<Form> }) {
   );
 }
 
-export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onPause, onSkip, sample, talking, ear, sound }: { sound: ReactNode; miss: Miss; onSkipTask: () => void; s: Snap; form: Form; today: string; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
+export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onPause, onSkip, sample, talking, aunty, ear, sound }: { aunty: boolean; sound: ReactNode; miss: Miss; onSkipTask: () => void; s: Snap; form: Form; today: string; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
   const riding = s.phase === "ride", shop = riding || s.phase === "station", story = s.phase === "argue" || s.phase === "question";
+  const no = form?.risk ? "" : miss && (riding || s.phase === "warmup") ? miss.why : s.fault; // why a rep or a second did not count, next to the bar the player is watching
   const showTask = riding || s.phase === "warmup" || s.phase === "argue";
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 text-cream md:p-5 [text-shadow:0_2px_10px_rgba(8,28,32,.85)]">
       <div className="flex items-start justify-between gap-3 max-md:flex-wrap">
         <div className={`rounded-xl px-4 py-2 [text-shadow:none] ${s.broke !== null ? "bg-stop text-white" : "bg-paper text-ink"}`} role="status" aria-label={`Wallet ${s.wallet} rupees, ${s.points} points`}>
           <p className="khand text-6xl font-bold tabular-nums max-md:text-4xl">₹{s.wallet}</p>
-          <p className="khand text-lg font-bold">{s.broke !== null ? t("Pay up in {n} seconds", { n: s.broke }) : t("for your fare")}</p>
+          <p className="khand text-lg font-bold max-md:text-base">{s.broke !== null ? t("Pay up in {n} seconds", { n: s.broke }) : t("for your fare")}</p>
           <p className="khand mt-1 border-t-2 border-current/25 pt-1 text-xl font-bold tabular-nums">{t("{n} points", { n: s.points })}</p>
           <p className="khand flex items-center gap-1 text-lg font-bold tabular-nums max-md:text-base"><Gift aria-hidden className="size-5" strokeWidth={2.4} />{t("{n} ladoos safe", { n: s.ladoos })}</p>
-          <p className="khand text-lg font-bold tabular-nums max-md:hidden">{t("Today {time}", { time: today })}</p>
+          <p className="khand text-lg font-bold tabular-nums max-md:hidden [@media(max-height:760px)]:hidden">{t("Today {time}", { time: today })}</p>
         </div>
-        <div className="flex min-w-0 flex-1 justify-center [text-shadow:none] max-md:order-last max-md:basis-full"><Route s={s} /></div>
-        <div className="pointer-events-auto flex flex-wrap justify-end gap-2 [text-shadow:none]">{sound}<button className="btn btn-paper max-md:!px-3" aria-label={t("Pause")} onClick={onPause}><Pause aria-hidden className="size-6" fill="currentColor" /><span className="max-md:hidden">{t("Pause")}</span></button></div>
+        <div data-top className="flex min-w-0 flex-1 justify-center [text-shadow:none] max-md:order-last max-md:basis-full"><Route s={s} /></div>
+        <div className="pointer-events-auto flex max-w-[24rem] flex-wrap justify-end gap-2 [text-shadow:none]">{sound}<button className="btn btn-paper max-md:!px-3" aria-label={t("Pause")} onClick={onPause}><Pause aria-hidden className="size-6" fill="currentColor" /><span className="max-md:hidden">{t("Pause")}</span></button>{sample && <p className="khand w-full text-right"><span className="inline-block rounded-md bg-mauve px-3 py-1 text-lg font-bold text-white max-md:text-sm">{t("Sample ride, no real workout")}</span></p>}</div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-start pt-3 text-center">
-        {sample && <p className="khand mb-2 rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white [text-shadow:none] max-md:text-base">{t("Sample ride, no real workout")}</p>}
-        {s.phase === "warmup" && <p className="khand w-fit rounded-xl bg-ink/85 px-6 py-2 text-3xl font-bold [text-shadow:none] max-md:text-xl">{t("Warm up, {n} seconds", { n: s.left })}</p>}
+        <div data-top className="flex flex-col items-center empty:hidden">
         {showTask && s.task.rush && <p className="khand pop w-fit rounded-md bg-coral px-6 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-2xl">{t("Dhakka! Hold for ₹{n}", { n: RIDE.rush.pay })}</p>}
         {s.inspect && riding && <p role="status" className="khand pop w-fit rounded-md border-3 border-ink bg-paper px-6 py-3 text-4xl font-bold text-stop [text-shadow:none] max-md:text-2xl">{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
+        {form?.risk && riding && <p role="alert" className="khand pop w-fit max-w-2xl rounded-xl border-4 border-white bg-stop px-7 py-3 text-5xl font-bold text-white [text-shadow:none] max-md:text-2xl">{formal(form.risk)}{translated() && formal(form.risk) !== form.risk && <span lang="en" className="block text-2xl max-md:text-base">{form.risk}</span>}</p>}
+        {riding && s.idle >= RIDE.nudge.helpAfter && s.canSkip && <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-xl bg-ink/85 px-6 py-3 [text-shadow:none]"><p className="khand text-3xl font-bold max-md:text-lg">{t("Tired? That's fine.")}</p><button className="btn btn-paper pointer-events-auto" onClick={onSkipTask}><SkipForward aria-hidden className="size-6" strokeWidth={2.4} />{t("Skip this exercise")}</button>{s.task.kind !== "pose" && s.move !== "reach" && <p className="w-full text-xl font-bold max-md:text-base">{t("Far away? Hold both hands up to skip.")}</p>}</div>}
+        </div>
         {s.phase === "countdown" && <div className="-mt-1"><p className="khand mx-auto w-fit rounded-xl bg-ink/85 px-6 py-2 text-4xl font-bold [text-shadow:none] max-md:text-2xl">{t("Get ready:")} {s.next?.text}</p>{s.beat && <p className="mx-auto mt-3 w-fit max-w-2xl rounded-xl bg-ink/85 px-6 py-2 text-2xl font-bold max-md:text-lg">{s.beat}</p>}<p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
         {s.phase === "station" && !talking && <div className="mt-[4vh] max-w-2xl">
           <p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">{STATIONS[s.leg].hi} {STATIONS[s.leg].name}</p>
@@ -122,34 +127,31 @@ export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onP
           {s.beat && <p className="mx-auto mt-2 max-w-xl text-2xl font-bold max-md:text-lg">{s.beat}</p>}
           <p className="mx-auto mt-1 max-w-xl text-xl font-semibold max-md:text-base">{t(s.task.hint)}. {formal(TIPS[s.next.use])}</p>
         </div>}
-        {form?.risk && riding && <p role="alert" className="khand pop w-fit max-w-2xl rounded-xl border-4 border-white bg-stop px-7 py-3 text-5xl font-bold text-white [text-shadow:none] max-md:text-2xl">{formal(form.risk)}{translated() && formal(form.risk) !== form.risk && <span lang="en" className="block text-2xl max-md:text-base">{form.risk}</span>}</p>}
-        {miss && !form?.risk && (riding || s.phase === "warmup") && <div key={miss.id} role="status" className="pop w-fit max-w-2xl rounded-xl border-4 border-ink bg-coral px-7 py-3 text-ink [text-shadow:none]"><p className="khand text-2xl font-bold max-md:text-base">{t("Not counted")}</p><p className="khand text-5xl font-bold max-md:text-2xl">{t(miss.why)}</p>{miss.detail && <p className="khand text-2xl font-bold tabular-nums max-md:text-base">{miss.detail}</p>}</div>}
-        {s.fault && !form?.risk && <p role="status" className="khand w-fit max-w-2xl rounded-xl border-4 border-ink bg-coral px-7 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-xl">{t("The clock is waiting:")} {t(s.fault)}</p>}
-        {riding && s.idle >= RIDE.nudge.helpAfter && s.canSkip && <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-xl bg-ink/85 px-6 py-3 [text-shadow:none]"><p className="khand text-3xl font-bold max-md:text-lg">{t("Tired? That's fine.")}</p><button className="btn btn-paper pointer-events-auto" onClick={onSkipTask}><SkipForward aria-hidden className="size-6" strokeWidth={2.4} />{t("Skip this exercise")}</button></div>}
         {s.phase === "cooldown" && <div><p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">बोरिवली Borivali</p><p className="mt-3 text-2xl font-bold">{t("You made it. Walk slowly and stretch, {n} seconds", { n: s.left })}</p></div>}
         <div aria-hidden className="relative h-0 w-full">{pays.map((p) => <span key={p.id} className={`khand floatpay absolute left-1/2 top-24 ml-[clamp(70px,13vw,210px)] text-6xl font-bold ${p.good ? "text-signal" : "text-[#ffb3a5]"}`}>{p.text}</span>)}</div>
       </div>
 
-      <div className={`flex items-end justify-between gap-3 ${talking && s.phase !== "argue" ? "invisible" : ""}`}>
-        <div className={`min-w-0 max-w-[23rem] max-md:max-w-[11.5rem] ${s.phase === "argue" ? "xl:max-w-[min(23rem,calc(50vw-26rem))]" : ""}`}>
-          {showTask && <div key={s.task.title + s.task.rush} className="pop mb-3">
+      <div className={`flex items-end justify-between gap-3 ${talking ? "invisible" : ""}`}>
+        <div className={`min-w-0 max-w-[23rem] max-md:max-w-[11.5rem]`}>
+          {showTask && <div key={s.task.title + s.task.rush} className="pop mb-3 rounded-xl bg-ink/80 px-4 py-3 [text-shadow:none] max-md:px-3 max-md:py-2">
             {s.task.asked && !s.inspect && <p className="khand mb-1 w-fit rounded bg-signal px-2 py-1 text-lg font-bold text-ink [text-shadow:none]">{t("Your list: {name}", { name: s.task.asked })}{s.task.set && `  ·  ${s.task.set}`}</p>}
             <h2 className="khand task text-6xl font-bold max-md:text-3xl">{t(s.task.title)}</h2>
-            <p className="mt-1 text-2xl font-semibold leading-tight max-md:hidden">{t(s.task.hint)}{s.task.cue && <span className="block text-xl text-signal max-md:text-sm">{formal(s.task.cue)}</span>}</p>
+            {!no && !aunty && <p className="mt-1 text-2xl font-semibold leading-tight max-md:hidden">{t(s.task.hint)}{s.task.cue && <span className="block text-xl text-signal max-md:text-sm">{formal(s.task.cue)}</span>}</p>}
             <Gauge s={s} />
-            {form?.name && <FormReading f={form} />}
+            {no ? <div key={miss?.id ?? "hold"} role="status" className="pop mt-2 rounded-lg bg-coral px-3 py-2 text-ink"><p className="khand text-xl font-bold max-md:text-sm">{miss ? t("Not counted") : t("The clock is waiting:")}</p><p className="khand text-4xl font-bold max-md:text-xl">{t(no)}</p>{miss?.detail && <p className="khand mt-1 text-xl font-bold tabular-nums max-md:text-sm">{miss.detail}</p>}</div>
+              : form?.name && <FormReading f={form} />}
           </div>}
           {showTask && s.task.kind !== "pose" && <><SplitFlap value={s.task.done} label={s.task.title} className="text-[7.5rem] max-md:text-5xl md:[@media(max-height:800px)]:text-[5.5rem]" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t(s.task.kind === "hold" ? "of {n} seconds" : "of {n}", { n: s.task.target })}{s.combo >= RIDE.comboForBoost && riding ? `, ${t("combo {n}", { n: s.combo })}` : ""}</p></>}
           {riding && s.task.kind === "pose" && <><SplitFlap value={s.task.left} label="Seconds left" className="text-[8.5rem] max-md:text-6xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t("seconds to fit in")}</p></>}
         </div>
         <div className="flex flex-col items-end gap-3">
-          {s.phase === "warmup" && <div className="flex flex-col items-end gap-2 [text-shadow:none]"><button className="btn btn-go pointer-events-auto !text-3xl max-md:!text-xl" onClick={onSkip}><SkipForward aria-hidden className="size-7" strokeWidth={2.6} />{t("Skip warm-up")}</button><p className="max-w-72 rounded-lg bg-ink/85 px-4 py-2 text-right text-lg font-bold leading-tight max-md:max-w-40 max-md:text-sm">{t("Far away? Hold both hands up to skip.")}</p></div>}
+          {s.phase === "warmup" && <div className="flex flex-col items-end gap-2 [text-shadow:none]"><p className="khand rounded-xl bg-ink/85 px-5 py-2 text-4xl font-bold tabular-nums max-md:text-xl">{t("Warm up, {n} seconds", { n: s.left })}</p><button className="btn btn-go pointer-events-auto !text-3xl max-md:!text-xl" onClick={onSkip}><SkipForward aria-hidden className="size-7" strokeWidth={2.6} />{t("Skip warm-up")}</button><p className="max-w-72 rounded-lg bg-ink/85 px-4 py-2 text-right text-lg font-bold leading-tight max-md:max-w-40 max-md:text-sm">{t("Far away? Hold both hands up to skip.")}</p></div>}
           {!story && (riding || s.phase === "chai" || s.phase === "rest") && <Speedo speed={s.speed} />}
           {ear.state !== "off" && <div role="status" className="flex max-w-sm items-center gap-3 rounded-xl bg-ink/85 px-4 py-2 text-left [text-shadow:none] max-md:max-w-[12rem]">
             <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full bg-stop ${ear.state === "hearing" ? "hearing" : ""}`}><Mic className="size-5" color="#fff" strokeWidth={2.4} /></span>
             <p className="text-lg font-bold leading-tight max-md:text-sm">{ear.heard ? <>“{ear.heard}”{ear.lang && ENGLISH[ear.lang as Lang] && <span className="mt-1 flex items-center gap-1 text-base text-signal max-md:text-sm"><Languages aria-hidden className="size-4" />{ENGLISH[ear.lang as Lang]}</span>}</> : ear.state === "hearing" ? t("Listening to you") : ear.state === "thinking" ? t("Aunty heard you") : t("Mic is on. Just talk to Aunty.")}</p>
           </div>}
-          <div className="pointer-events-auto flex flex-wrap justify-end gap-3 [text-shadow:none]">
+          <div className="pointer-events-auto flex flex-wrap justify-end gap-3 md:max-w-[min(36rem,38vw)] [text-shadow:none]">
             {(s.phase === "cooldown" || s.phase === "station" || s.phase === "chai" || s.phase === "rest") && <button className="btn btn-paper" onClick={onSkip}>{s.phase === "cooldown" ? t("Finish") : t("Go now")}</button>}
             {s.canSkip && s.phase !== "warmup" && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" aria-label={t("Skip exercise")} onClick={onSkipTask}><SkipForward aria-hidden className="size-6" strokeWidth={2.4} /><span className={riding ? "max-md:hidden" : ""}>{t("Skip exercise")}</span></button>}
             {s.phase === "rest" && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={onTalk}><Mic aria-hidden className="size-6" strokeWidth={2.4} />{t("Talk")}</button>}
@@ -179,33 +181,55 @@ export function Stamp({ mark }: { mark: Mark }) {
   return <div role="status" className="pointer-events-none absolute inset-x-0 top-[17%] z-40 grid place-items-center px-4"><div key={mark.id} className={`stamp max-w-[92vw] rounded-2xl border-[7px] bg-paper px-8 py-4 text-center ${mark.good ? "border-teal text-deep" : "border-stop text-stop"}`}><p className="khand text-7xl font-bold max-md:text-4xl">{mark.big}</p><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{mark.small}</p></div></div>;
 }
 
-/** `low`: a card is in the middle of the screen, so on a phone the bubble goes under it. */
-export function Bubble({ talk, big = false, low = false }: { talk: Talk; big?: boolean; low?: boolean }) {
+/** On a phone the bubble sits beside the wallet, the one free place that is not the player. */
+export function Bubble({ talk }: { talk: Talk }) {
   if (!talk) return null;
   const left = talk.who === "aunty";
   return (
-    <div aria-live="polite" className={`pointer-events-none absolute top-[25%] z-20 w-[min(23rem,72vw)] ${big ? "lg:w-[min(24rem,25vw)] max-md:top-[47%]" : low ? "max-md:top-[62%]" : "max-md:top-[41%]"} ${left ? "left-3 md:left-[3%]" : "right-3 md:right-[3%]"}`}>
-      <div key={talk.text} className="bubble pop p-4"><p className="khand text-xl font-bold text-mauve">{t(WHO_NAME[talk.who])}</p><p className={`mt-1 font-bold leading-tight ${big ? "text-3xl max-md:text-xl" : "text-2xl max-md:text-xl"}`}>{talk.text}</p></div>
+    <div aria-live="polite" className={`pointer-events-none absolute top-[25%] z-20 w-[min(25rem,72vw)] max-md:right-3 max-md:top-3 max-md:w-[58vw] ${left ? "md:left-5" : "md:right-5"}`}>
+      <div key={talk.text} className="bubble pop p-4 max-md:px-3 max-md:py-2"><p className="khand text-xl font-bold text-mauve max-md:text-base">{t(WHO_NAME[talk.who])}</p><p className="mt-1 text-3xl font-bold leading-tight max-md:!text-base max-md:!leading-tight [@media(max-height:760px)]:text-2xl">{talk.text}</p></div>
     </div>
   );
 }
 
-export function ArguePanel({ story, who, level, onPick, onDone }: { story: NonNullable<Story>; who: Who; level: number; onPick: (t: string) => void; onDone: () => void }) {
+/** Talking happens from two metres away, so this panel is a cinema caption: one big thing at a time, a colour for each state, and raised hands instead of taps. */
+export function ArguePanel({ story, talk, raise, squat, who, level, onPick, onDone }: { story: NonNullable<Story>; talk: Talk; raise: Raise; squat: { done: number; target: number } | null; who: Who; level: number; onPick: (t: string) => void; onDone: () => void }) {
+  // What they asked stays on the screen while the player answers.
+  const [asked, setAsked] = useState<Talk>(null);
+  if (story.stage === "speaking" && talk && talk.who !== "player" && talk.text !== asked?.text) setAsked(talk);
+  const { stage, options } = story, open = stage === "listening", mic = open && story.mic, line = talk ?? (open || stage === "thinking" ? asked : null);
+  const two = options.slice(0, 2), more = options.slice(2), look = mic ? "bg-signal text-ink" : open ? "bg-paper text-ink" : "bg-ink text-cream";
   return (
-    <div className="talk absolute inset-x-3 bottom-3 z-30 mx-auto max-w-3xl rounded-2xl border-3 border-ink bg-paper p-5 text-ink md:bottom-5">
-      {story.trust !== null && <div className="mb-4"><div className="khand flex justify-between text-xl font-bold"><span>{t("Aunty Trust Meter")}</span><span>{Math.round(story.trust * 100)}%</span></div><div className="mt-1 h-4 overflow-hidden rounded-full border-2 border-ink bg-white"><div className="h-full w-full origin-left bg-coral transition-transform duration-500" style={{ transform: `scaleX(${story.trust})` }} /></div></div>}
-      {story.title && <p className="khand text-xl font-bold text-mauve">{story.title}</p>}
-      {story.stage === "speaking" && (story.heard ? <p className="text-2xl font-bold">{t("You said:")} “{story.heard}”</p> : <p className="khand text-3xl font-bold">{t("Listen first. The mic is off.")}</p>)}
-      {story.stage === "listening" && story.say && <p className="khand say mb-3 text-5xl font-bold !leading-tight max-md:text-3xl">“{story.say}”</p>}
-      {story.stage === "listening" && story.missed && <p role="alert" className="mb-3 rounded-lg bg-signal px-4 py-2 text-xl font-bold">{story.mic ? t("I didn't catch that. Come closer and say it again.") : t("I still can't hear you. Tap a reply instead.")}</p>}
-      {story.stage === "thinking" && <><p className="khand text-3xl font-bold">{t("{name} is thinking. Stand up and breathe.", { name: t(WHO_NAME[who]) })}</p></>}
-      {story.stage === "listening" && (story.mic
-        ? <><div className="flex items-center gap-5"><span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-stop" style={{ boxShadow: `0 0 0 ${4 + level * 22}px rgba(197,48,31,.25)` }}><Mic className="size-8" color="#fff" strokeWidth={2.2} /></span><div className="flex-1"><p className="khand text-3xl font-bold">{t("Mic is on. Say it out loud!")}</p><p>{t("Sent to Sarvam through our server, not stored by us.")}</p></div><button className="btn btn-paper" onClick={onDone}>{t("Done")}</button></div>
-          <div className="mt-3 flex flex-wrap gap-2">{story.options.slice(0, 3).map((o) => <button type="button" key={o} className="min-h-11 rounded-lg border-2 border-ink px-3 py-1 text-left text-base font-semibold hover:bg-signal max-md:text-sm" onClick={() => onPick(o)}>{o}</button>)}</div></>
-        : <form onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("reply"); if (typeof v === "string" && v.trim()) onPick(v.trim()); }}>
-            <div className="grid gap-2 md:grid-cols-3">{story.options.map((o) => <button type="button" key={o} className="min-h-12 rounded-lg border-3 border-ink px-4 py-2 text-left text-lg font-bold leading-snug hover:bg-signal md:text-base" onClick={() => onPick(o)}>{o}</button>)}</div>
-            <div className="mt-3 flex gap-2"><label className="sr-only" htmlFor="reply">{t("Or type your own")}</label><input id="reply" name="reply" maxLength={200} autoComplete="off" placeholder={t("Or type your own")} className="min-h-12 min-w-0 flex-1 rounded-lg border-3 border-ink bg-white px-4 text-lg" /><button className="btn btn-go !min-h-12 !text-xl">{t("Say it")}</button></div>
-          </form>)}
+    <div data-panel className={`talk absolute inset-x-3 bottom-3 z-30 mx-auto max-w-[88rem] rounded-2xl border-4 border-ink p-5 transition-colors duration-200 max-md:p-3 ${look}`}>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <p className={`khand flex items-center gap-3 rounded-lg px-4 py-1 far-tag font-bold ${mic ? "bg-stop text-white" : open ? "bg-signal text-ink" : "bg-cream text-ink"}`} role="status">
+          {mic && <Mic aria-hidden className="size-[1em]" strokeWidth={2.6} />}{mic ? t("Speak now") : open ? t("Raise a hand") : stage === "thinking" ? t("Stand up and breathe") : t("Listen")}
+        </p>
+        {mic && <div aria-hidden className="h-7 min-w-32 flex-1 overflow-hidden rounded-full border-4 border-ink bg-white max-md:h-5"><div className="h-full w-full origin-left bg-stop transition-transform duration-75" style={{ transform: `scaleX(${Math.max(0.03, level)})` }} /></div>}
+        {story.trust !== null && !mic && <div className="flex min-w-52 flex-1 items-center gap-3"><span className="khand text-2xl font-bold max-md:text-base">{t("Aunty Trust Meter")}</span><div className="h-6 flex-1 overflow-hidden rounded-full border-3 border-ink bg-white"><div className="h-full w-full origin-left bg-coral transition-transform duration-500" style={{ transform: `scaleX(${story.trust})` }} /></div><span className="khand text-3xl font-bold tabular-nums max-md:text-lg">{Math.round(story.trust * 100)}%</span></div>}
+        {squat && stage !== "thinking" && <p className="khand rounded-lg bg-ink px-4 py-1 far-tag font-bold tabular-nums text-cream">{t("Hold the squat")} <span className={squat.done >= squat.target ? "text-[#7df0c0]" : "text-signal"}>{squat.done}/{squat.target}</span></p>}
+        {mic && <button className="btn btn-paper" onClick={onDone}>{t("Done")}</button>}
+      </div>
+      {story.title && !open && stage !== "thinking" && <p className="khand mt-2 text-2xl font-bold text-signal max-md:text-base">{story.title}</p>}
+      {open && story.missed && <p role="alert" className="khand mt-2 text-3xl font-bold text-stop max-md:text-lg">{mic ? t("I didn't catch that. Come closer and say it again.") : t("I can't hear you. Raise a hand to choose.")}</p>}
+      {story.heard && !open && <p className="mt-2 text-2xl font-bold text-signal max-md:text-base">{t("You said:")} “{story.heard}”</p>}
+      {open && story.say ? <p className="khand far-say mt-3 font-bold">“{story.say}”</p>
+        : line ? <p aria-live="polite" key={line.text} className={`${open ? "far-ask" : "far-line pop"} mt-2 font-bold`}><span className={`khand mr-3 ${open ? "opacity-70" : "text-signal"}`}>{t(WHO_NAME[line.who])}:</span>{line.text}</p>
+        : stage === "thinking" && <p className="far-line mt-2 font-bold">{t("{name} is thinking. Stand up and breathe.", { name: t(WHO_NAME[who]) })}</p>}
+      {open && <>
+        {!(mic && story.say) && <div className={`mt-3 grid gap-3 ${two.length > 1 ? "grid-cols-2" : ""}`}>{two.map((o, i) => {
+          const side = i as 0 | 1, up = raise && (raise.side === side || two.length < 2);
+          return <button type="button" key={o} aria-label={o} onClick={() => onPick(o)} className="relative overflow-hidden rounded-xl border-4 border-ink bg-white px-4 py-3 text-left text-ink max-md:px-2 max-md:py-2">
+            <span aria-hidden className="absolute inset-0 origin-left bg-[#7df0c0] transition-transform duration-100 ease-linear" style={{ transform: `scaleX(${up ? raise.fill : 0})` }} />
+            <span className="khand relative flex items-center gap-2 text-2xl font-bold text-mauve max-md:text-base"><Hand aria-hidden className={`size-[1.2em] ${i ? "" : "-scale-x-100"}`} strokeWidth={2.6} />{two.length < 2 ? t("Raise any hand") : i ? t("Raise your right hand") : t("Raise your left hand")}</span>
+            {o !== story.say && <span className={`relative block font-bold leading-tight ${mic ? "text-2xl max-md:text-sm" : "text-3xl max-md:text-base"}`}>{o}</span>}
+          </button>; })}</div>}
+        {!mic && <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.currentTarget).get("reply"); if (typeof v === "string" && v.trim()) onPick(v.trim()); }}>
+          {more.map((o) => <button type="button" key={o} className="min-h-12 rounded-lg border-3 border-ink px-3 text-left text-lg font-bold hover:bg-signal max-md:text-sm" onClick={() => onPick(o)}>{o}</button>)}
+          <label className="sr-only" htmlFor="reply">{t("Or type your own")}</label><input id="reply" name="reply" maxLength={200} autoComplete="off" placeholder={t("Or type your own")} className="min-h-12 min-w-40 flex-1 rounded-lg border-3 border-ink bg-white px-4 text-lg" /><button className="btn btn-go !min-h-12 !text-xl">{t("Say it")}</button>
+        </form>}
+        {mic && <p className="mt-2 text-lg font-semibold max-md:text-sm">{t("Sent to Sarvam through our server, not stored by us.")}</p>}
+      </>}
     </div>
   );
 }

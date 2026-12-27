@@ -5,9 +5,10 @@ import { Angles, goalOf, labels, lift } from "@/core/angles";
 import { WHY, isFull, working } from "@/core/form";
 import { SPECS, buildShape, mix, shapeToBody, visible, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
 import { Fitter } from "@/core/fit";
+import { FLOOR, HandPick, frameFor, glide, panFor, sceneFor, wholePicture, type View } from "@/core/frame";
 import { FIX_LINES, Posture, RISK } from "@/core/posture";
 import { RIDE, STATIONS } from "@/core/config";
-import { LEGS, boardNow, buy, changePlan as swapPlan, newGame, noteAngle, payVoice, ladoosOf, resolveStory, skipPhase, skipTask, speedOf, startScene, step, tune, exerciseOf, type Game, type GameEvent, type Item, type Plan } from "@/core/engine";
+import { LEGS, boardNow, buy, changePlan as swapPlan, newGame, noteAngle, payVoice, ladoosOf, resolveStory, skipPhase, skipTask, canSkip, speedOf, startScene, step, tune, exerciseOf, type Game, type GameEvent, type Item, type Plan } from "@/core/engine";
 import { SQUAT_BAR, hipDrop } from "@/core/moves";
 import { LANGS, lang, lineText, loadLang, t as tr, type Lang } from "@/core/i18n";
 import { LINES, type LineId, type Who } from "@/core/lines";
@@ -20,7 +21,7 @@ import { AudioBar } from "./AudioBar";
 import { argue, command, editPlan, heard, perform, question, roast, shout, talk as ask, type Act, type Claim, type Pain, type Said, type TalkResult, type Ticket, type Turn } from "./api";
 import { PainDialog, PauseDialog, Scorecard, UnwellScreen } from "./Dialogs";
 import { facts } from "./facts";
-import { ArguePanel, Bubble, Express, Hud, Stamp, snap, type Ear, type Form, type Mark, type Miss, type Snap, type Story, type Talk } from "./Hud";
+import { ArguePanel, Bubble, Express, Hud, Stamp, snap, type Ear, type Form, type Mark, type Miss, type Raise, type Snap, type Story, type Talk } from "./Hud";
 import { PoseTracker, TrackerError } from "./pose";
 import { time } from "./Records";
 import { noteText } from "./PlanDialog";
@@ -45,7 +46,15 @@ const ACTS: Record<Act, [LineId, LineId, LineId, string]> = {
 };
 const POOL: Act[] = ["excuse", "hawker", "flatter", "dialogue"];
 const NO_PLAN: Plan = { name: "", items: [] };
+const TAP_WAIT_MS = 25000; // nobody answered: the ride goes on, because the player may be too far away to tap
 const OPEN_MIC_PER_MIN = 8; // so an always-on mic never drains the credits
+/** The free part of the screen: under the station board and its messages, above an open talk panel. */
+function room(): { top: number; bottom: number } {
+  let top = 0, bottom = FLOOR; const H = innerHeight || 1;
+  document.querySelectorAll("[data-top]").forEach((e) => { const r = e.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom / H + 0.015); });
+  const panel = document.querySelector("[data-panel]")?.getBoundingClientRect(); if (panel?.height) bottom = Math.min(bottom, panel.top / H - 0.02);
+  return { top, bottom };
+}
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export default function Play() {
@@ -59,6 +68,7 @@ export default function Play() {
   const [talk, setTalk] = useState<Talk>(null); const [guest, setGuest] = useState<Guest>("conductor");
   const [story, setStory] = useState<Story>(null); const [storyWho, setStoryWho] = useState<Who>("aunty");
   const [trying, setTrying] = useState(false); const [micLevel, setMicLevel] = useState(0); const [micOff, setMicOff] = useState(false);
+  const [raise, setRaise] = useState<Raise>(null);
   const [ticket, setTicket] = useState<Ticket | null>(null); const [, redraw] = useState(0); // redraw once the language has loaded
   const [paused, setPaused] = useState(false); const [pain, setPain] = useState("");
   const [pays, setPays] = useState<{ id: number; text: string; good: boolean }[]>([]);
@@ -73,10 +83,11 @@ export default function Play() {
   const hold = useRef({ paused: false, thinking: false, pain: false, voice: false });
   const run = useRef(0); // changes when a ride ends, so late replies are dropped
   const pick = useRef<((t: string | null) => void) | null>(null), rec = useRef<Recording | null>(null), openRec = useRef<Recording | null>(null);
+  const hands = useRef(new HandPick()), options = useRef<string[]>([]), byTap = useRef(false), stage = useRef<Stage | null>(null);
   const chat = useRef<Turn[]>([]), told = useRef<Turn[]>([]), answered = useRef(false), squatting = useRef(false), sip = useRef(0), tryout = useRef(false), turns = useRef(0);
   const painAnswer = useRef<((real: boolean) => void) | null>(null);
   const emit = useRef<(e: GameEvent[]) => void>(() => {}); // the story scenes report back through this
-  const lastTalk = useRef(0), payId = useRef(0), shopHold = useRef({ item: null as Item | "talk" | null, ms: 0 });
+  const stageView = useRef<View>({ z: 1, y: 0 }), lastTalk = useRef(0), payId = useRef(0), shopHold = useRef({ item: null as Item | "talk" | null, ms: 0 });
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- saved answers only exist in the browser
@@ -101,7 +112,7 @@ export default function Play() {
   const cleanup = useCallback(() => {
     run.current++; hush(); rec.current?.cancel(); openRec.current?.cancel(); pick.current?.(null); painAnswer.current?.(true);
     tracker.current?.close(); tracker.current = null; mic.current?.close(); mic.current = null; beat.current?.stop();
-    setTalk(null); setStory(null); setPain(""); setPaused(false); setTreat(null); setStamp(null); setEar({ state: "off", heard: "" }); hold.current = { paused: false, thinking: false, pain: false, voice: false };
+    live.view = { z: 1, y: 0 }; setRaise(null); setTalk(null); setStory(null); setPain(""); setPaused(false); setTreat(null); setStamp(null); setEar({ state: "off", heard: "" }); hold.current = { paused: false, thinking: false, pain: false, voice: false };
   }, []);
   useEffect(() => cleanup, [cleanup]);
 
@@ -130,18 +141,21 @@ export default function Play() {
   }, [cleanup, sample, progress]);
 
   /** Get one spoken or tapped reply. Null means nothing was said. */
-  const listen = useCallback(async (options: string[], tap = false): Promise<Said | null> => {
+  const listen = useCallback(async (replies: string[], tap = false): Promise<Said | null> => {
     const useMic = !tap && !deaf.current && (!sample || tryout.current) && !!mic.current?.ready;
-    setStory((s) => s && { ...s, stage: "listening", options, mic: useMic });
-    if (useMic) { 
+    options.current = replies; byTap.current = !useMic; hands.current.reset();
+    setStory((s) => s && { ...s, stage: "listening", options: replies, mic: useMic });
+    if (useMic) {
       // The tap replies stay on screen, so a noisy room never blocks the player.
       const r = (rec.current = mic.current!.record(setMicLevel)); let picked: string | null = null;
       pick.current = (v) => { picked = v; r.cancel(); };
       const b = await r.done; if (rec.current === r) rec.current = null; pick.current = null; return picked ?? b;
     }
     return new Promise((res) => {
-      const t = sample ? setTimeout(() => done(options[0]), tryout.current ? 45000 : hold.current.voice ? 3500 : 7000) : undefined; // the sample ride never gets stuck
-      const done = (v: string | null) => { clearTimeout(t); pick.current = null; res(v); };
+      const t = sample ? setTimeout(() => done(replies[0]), tryout.current ? 45000 : hold.current.voice ? 3500 : 7000) : undefined; // the sample ride never gets stuck
+      let waited = 0; const typing = () => { const e = document.querySelector<HTMLInputElement>("#reply"); return !!e && (e === document.activeElement || !!e.value); };
+      const quiet = sample ? undefined : setInterval(() => { const h = hold.current; if (h.paused || h.pain || document.hidden || typing()) { waited = 0; return; } if ((waited += 500) >= TAP_WAIT_MS) done(null); }, 500);
+      const done = (v: string | null) => { clearTimeout(t); clearInterval(quiet); pick.current = null; res(v); };
       pick.current = done;
     });
   }, [sample]);
@@ -171,6 +185,7 @@ export default function Play() {
     const id = run.current;
     for (let tries = 0; tries < 3; tries++) {
       const said = await listen(options, tries > 1); if (id !== run.current) return null;
+      if (!said && byTap.current) return null; // nobody tapped or raised a hand
       const r = said ? await think(ask(said), filler) : null; if (id !== run.current) return null;
       if (r?.heard) { if (!(await checkPain(r.pain, r.heard)) || id !== run.current) return null; if (r.pain === "none") return r; }
       setStory((s) => s && { ...s, heard: "", missed: true });
@@ -338,7 +353,7 @@ export default function Play() {
     const g = game.current; if (!g) return;
     const float = (text: string, good: boolean) => { const id = ++payId.current; setPays((p) => [...p.slice(-4), { id, text, good }]); setTimeout(() => setPays((p) => p.filter((x) => x.id !== id)), 900); };
     for (const e of events) switch (e.type) {
-      case "rep": if (e.good) { posture.current.goodRep(); sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); setMiss(null); } else {
+      case "rep": if (e.good) { posture.current.goodRep(); if (!live.reduced) stage.current?.burst(g.combo); sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); setMiss(null); } else {
         sfx.bad(); const why = e.why ?? "low", goal = goalOf(g.task), angle = goal && g.task.kind === "reps" && e.deg !== null && e.deg !== undefined && !isFull(g.task.move, e.deg, g.level); // a number only when the number is the problem
         setMiss({ id: ++payId.current, why: WHY[why] ?? "Do the full move", detail: angle ? tr(goal.deep === "low" ? "You reached {a}°. It needs {b}° or less" : "You reached {a}°. It needs {b}° or more", { a: e.deg!, b: goal.full[g.level] }) : "" }); posture.current.badRep(why);
         const id = payId.current; setTimeout(() => setMiss((m) => (m?.id === id ? null : m)), 3500);
@@ -445,9 +460,9 @@ export default function Play() {
   // The one loop: read the body, move the game, draw the 2D layer.
   useEffect(() => {
     if (screen !== "calibrate" && screen !== "ride") return;
-    const st = new Stage(canvas.current!), b = (beat.current ??= new Beat());
+    const st = (stage.current = new Stage(canvas.current!)), b = (beat.current ??= new Beat());
     if (screen === "ride") b.start();
-    let raf = 0, last = performance.now(), hudAt = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1, legless = 0, sceneMs = 0;
+    let raf = 0, last = performance.now(), hudAt = 0, beepAt = 0, shown = SPECS.stand, shoppedLeg = -1, legless = 0, sceneMs = 0, free = room(), roomAt = 0, arms = ""; let view: View = screen === "calibrate" ? wholePicture(free.top) : stageView.current;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(100, now - last); last = now;
@@ -455,8 +470,16 @@ export default function Play() {
       const t = tracker.current; let body: Body | null = null;
       if (t) body = t.read(now); else if (sample) body = sampleBody(g, now);
       st.begin();
+      if (now - roomAt > 100) { roomAt = now; free = room(); }
       const aspect = t ? t.aspect : canvas.current!.width / canvas.current!.height;
-      if (t) st.player(t, true);
+      if (sample) live.view = glide(live.view, sceneFor(free.top, free.bottom), dt);
+      else {
+        const s = fit.current.stand, k = g.task, lifted = (k.kind === "reps" && k.move === "reach") || (k.kind === "pose" && k.pose !== "door" && k.pose !== "namaste");
+        const want = screen === "ride" && s ? frameFor(s, free.top, free.bottom, lifted) : wholePicture(free.top); if (s && screen === "ride") want.x = panFor(s, aspect, want.z, canvas.current!.clientWidth / Math.max(1, canvas.current!.clientHeight));
+        view = glide(view, want, dt);
+        live.view = glide(live.view, screen === "ride" ? sceneFor(free.top, free.bottom) : { z: 1, y: 0 }, dt); st.view = stageView.current = view;
+      }
+      if (t) { if (screen === "ride" && body && stand.current && g.task.kind !== "hold") st.ground(stand.current, aspect); st.player(t, true); }
 
       if (screen === "calibrate") {
         const guide: Stand = { cx: aspect / 2, footY: 0.92, kneeY: 0.72, hipY: 0.52, shoY: 0.26, noseY: 0.15, hipW: 0.1, shoW: 0.17, leg: 0.4, torso: 0.26, arm: 0.28, stance: 0.05 };
@@ -477,8 +500,14 @@ export default function Play() {
       if (t) t.loose = planking;
       const low = g.phase === "argue" || g.task.kind === "hold" || jumping || (g.task.kind === "pose" && !!SPECS[g.task.pose].drop), placed = sample ? live.sampleStand : fit.current.follow(planking ? null : body, jumping ? dt * 0.15 : dt, !low); // lying down is not a new size, and a jump is not a step
       angles.current.update(t ? t.world : body && lift(body, SAMPLE_STAND), dt, !sample && !!body && fit.current.calm && !low && standingStraight(body, fit.current.feetIn));
-      const task = g.task
+      const task = g.task;
       if (!sample) stand.current = fit.current.stand;
+      // Too far away to tap: a raised hand picks one of the two replies on the screen.
+      if (pick.current && !sample && !h.paused && !h.pain) {
+        const side = hands.current.next(body, dt);
+        if (side !== null) { sfx.till(); shopHold.current = { item: side ? "express" : "chai", ms: -99999 }; pick.current(options.current[side] ?? options.current[0]); } // the same raised hand must not buy anything afterwards
+      } else hands.current.reset();
+      const up = hands.current.now, mark = up ? `${up.side}${Math.round(up.fill * 12)}` : ""; if (mark !== arms) { arms = mark; setRaise(up); }
       if (!frozen) {
         const ev = step(g, dt, body, stand.current, angles.current.now);
         for (const e of ev) if (e.type === "rep") { const deg = e.deg ?? null, goal = goalOf(task); if (deg !== null && goal && e.good && g.phase !== "warmup" && task.kind === "reps") noteAngle(g, task.move, deg, goal.deep); }
@@ -490,9 +519,10 @@ export default function Play() {
         // The talking-only visit: Seat Fight, a few of the squats it earned, then the ticket checker, then the scorecard.
         if (tryout.current && g.phase === "ride" && g.storyDone && (sceneMs += dt) > 7000) { sceneMs = 0; if (g.leg === 1) handle(startScene(g, 2)); else finish("card"); return; }
         if (sample && !tryout.current && g.phase === "ride" && g.leg !== shoppedLeg && g.wallet >= 100) { shoppedLeg = g.leg; purchase(g.leg === 2 ? "chai" : "express"); } // so the sample shows the shop too
-        if (g.phase === "warmup" && body && !sample) { // hands-free skip: both hands above the head
+        const helped = g.phase === "ride" && g.idleN >= RIDE.nudge.helpAfter && canSkip(g) && !(g.task.kind === "reps" && g.task.move === "reach") && g.task.kind !== "pose";
+        if ((g.phase === "warmup" || helped) && body && !sample) { // hands-free skip: both hands above the head
           const up = body.lWri.y < body.nose.y && body.rWri.y < body.nose.y && body.lWri.v > 0.5 && body.rWri.v > 0.5, s = shopHold.current;
-          if (!up) shopHold.current = { item: null, ms: 0 }; else if ((s.ms += dt) > 1500) { shopHold.current = { item: null, ms: 0 }; handle(skipPhase(g)); }
+          if (!up) shopHold.current = { item: null, ms: 0 }; else if ((s.ms += dt) > 1500) { shopHold.current = { item: null, ms: 0 }; handle(helped ? skipTask(g) : skipPhase(g)); }
         }
         if (g.phase === "station" && body && !sample) { // hands-free: one hand up for 1.2 s to shop, both hands to talk
           const l = body.lWri.y < body.nose.y, r = body.rWri.y < body.nose.y, want = l && r ? "talk" : l ? "chai" : r ? "express" : null;
@@ -513,6 +543,7 @@ export default function Play() {
         shown = mix(shown, target, 1 - Math.exp(-dt / 110));
         st.outline(buildShape(shown, base), aspect, { ok: g.task.kind === "pose" ? g.ok : {}, fill: g.task.kind === "reps" ? 0 : g.task.heldMs / g.task.needMs });
       }
+      const at0 = sample ? live.sampleStand : stand.current; if (at0) st.sparks(at0, aspect, dt);
       const risky = now < warnUntil.current;
       if (body && !sample) st.points(body, aspect, true, risky);
       const shape = sample ? live.sampleStand && shapeToBody(buildShape(sampleSpec(g, now), live.sampleStand)) : body;
@@ -527,7 +558,7 @@ export default function Play() {
     const hide = () => { if (document.hidden && screen === "ride") pause(true); };
     const key = (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement || document.querySelector("[popover]:popover-open")) return; if (e.key === "3") purchase("water"); if (e.key === "1") purchase("chai"); if (e.key === "2") purchase("express"); if (e.key === "v") talkNow(); if (e.key === "p" || e.key === "Escape") pause(true); };
     document.addEventListener("visibilitychange", hide); addEventListener("keydown", key);
-    return () => { cancelAnimationFrame(raf); b.stop(); document.removeEventListener("visibilitychange", hide); removeEventListener("keydown", key); };
+    return () => { cancelAnimationFrame(raf); stage.current = null; b.stop(); document.removeEventListener("visibilitychange", hide); removeEventListener("keydown", key); };
   }, [screen, sample, handle, pause, purchase, say, talkNow, finish, prefs.gentle]);
 
   // The landing page's sample link opens the sample ride straight away.
@@ -542,12 +573,12 @@ export default function Play() {
     <main className="fixed inset-0 overflow-hidden bg-ink">
       {screen !== "loading" && <><RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample} treat={treat} /><canvas ref={canvas} aria-hidden className="absolute inset-0 z-10 size-full" /></>}
       {screen === "ride" && legsLost && <p role="alert" className="khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-ink/85 px-8 py-4 text-center text-5xl font-bold text-cream max-md:text-3xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
-      {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{tr(status)}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button>}</div>}
-      {screen === "ride" && hud && <Hud miss={miss} onSkipTask={() => { if (game.current) { handle(skipTask(game.current)); } }} sound={<AudioBar speakerOnly={sample && !trying} mic={micRef} micOn={!micOff} onMic={(on) => void turnMic(on)} />} s={hud} form={form} today={time(todayOf(progress).ms + (sample ? 0 : hud.rideMs))} talking={!!story} ear={ear} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
+      {(screen === "loading" || screen === "calibrate") && <div className={`absolute inset-x-0 z-20 text-center text-cream ${screen === "loading" ? "top-1/3" : "top-6"}`}><p role="status" data-top={screen === "calibrate" || undefined} className="khand mx-auto w-fit rounded-xl bg-ink/85 px-8 py-4 text-5xl font-bold max-md:text-3xl">{tr(status)}</p>{screen === "calibrate" && <button className="btn btn-paper fixed bottom-5 right-5" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button>}</div>}
+      {screen === "ride" && hud && <Hud miss={miss} onSkipTask={() => { if (game.current) { handle(skipTask(game.current)); } }} sound={<AudioBar speakerOnly={sample && !trying} mic={micRef} micOn={!micOff} onMic={(on) => void turnMic(on)} />} s={hud} form={form} today={time(todayOf(progress).ms + (sample ? 0 : hud.rideMs))} talking={!!story} aunty={talk?.who === "aunty"} ear={ear} pays={pays} sample={sample} onBuy={purchase} onTalk={talkNow} onPause={() => pause(true)} onSkip={() => { if (game.current) handle(skipPhase(game.current)); }} />}
       {screen === "ride" && hud && hud.express > 0 && <Express />}
-      {screen === "ride" && <Bubble talk={talk} big={hud?.phase === "argue" || hud?.phase === "question"} low={hud?.phase === "rest" || hud?.phase === "station"} />}
+      {screen === "ride" && !story && <Bubble talk={talk} />}
       <Stamp mark={stamp} />
-      {story && <ArguePanel story={story} who={storyWho} level={micLevel} onPick={(t) => pick.current?.(t)} onDone={() => rec.current?.stop()} />}
+      {story && <ArguePanel squat={hud?.phase === "argue" ? hud.task : null} talk={talk} raise={raise} story={story} who={storyWho} level={micLevel} onPick={(t) => pick.current?.(t)} onDone={() => rec.current?.stop()} />}
       {paused && <PauseDialog onResume={() => pause(false)} onUnwell={() => finish("unwell", true)} onEnd={() => finish("card")} />}
       {pain && <PainDialog heard={pain} onExcuse={() => painAnswer.current?.(false)} onReal={() => painAnswer.current?.(true)} />}
     </main>

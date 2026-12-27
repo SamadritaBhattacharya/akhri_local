@@ -24,7 +24,10 @@ function Rig({ sample }: { sample: boolean }) {
     camera.position.set(Math.sin(t * 2.3) * 0.007 * k, 1.36 + Math.sin(t * 11) * 0.003 * k, 4.15);
     camera.rotation.set(-0.075, 0, Math.sin(t * 1.9) * 0.0035 * k);
     fov.current = damp(fov.current, 54 + Math.max(0, k - 1) * 6, 2, dt);
-    const c = camera as THREE.PerspectiveCamera; c.fov = fov.current; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const c = camera as THREE.PerspectiveCamera; c.fov = fov.current;
+    const { z: zoom, y: up } = live.view, W = size.width, H = size.height;
+    if (zoom < 0.995) c.setViewOffset(W, H, (W - W / zoom) / 2, (-up * H) / zoom, W / zoom, H / zoom); else if (c.view?.enabled) c.clearViewOffset();
+    c.updateProjectionMatrix(); c.updateMatrixWorld();
     if (!sample) { live.sampleStand = null; return; }
     // Measure the 3D sample player on screen, in the same units as the camera picture (1 = screen height).
     const y = (h: number) => (1 - v.set(0, h, HERO_Z).project(c).y) / 2, a = size.width / size.height;

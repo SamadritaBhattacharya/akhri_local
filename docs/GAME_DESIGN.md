@@ -195,6 +195,9 @@ Clean rep 10, argument 50, pose 20, voice task 20, inspection passed 30, dare of
 | Big Hindi words | Modak | Hand-painted poster feel |
 | Reading text | Mukta | Clear in Hindi and English |
 | Numbers | Split-flap digits | Old station boards, readable from far away |
+| The player | Always whole, between the station board and the bottom of the screen, with a shadow on the floor | A face behind a sign breaks the magic |
+| Talking | A big caption: dark to listen, yellow with a level bar to speak, paper to raise a hand | Each state is clear by colour from two metres |
+| A clean rep | Coins and a ring burst from the player, more with a combo | The reward is where the player is looking |
 | 3D | Smooth clay shapes, all made in code | Friendly, and nothing to download |
 | Landing sound | A 43-second loop, `frontend/public/sounds/landing.mp3`: horns, wheels, a station crowd, dhol-tasha, people counting "ek, do, teen, chaar", the conductor, the Dadar announcement and Aunty. Off until you switch it on | A soft tune did not feel like a local. This is what one sounds like |
 | Sound | Made in the browser: dhol, rails, passengers, horn, station bell, chai, coins, applause | Nothing to download. The beat speeds up with the train, and everything goes silent while the mic is open |

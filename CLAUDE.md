@@ -227,7 +227,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 4. **Scorecard:** clean reps, arguments won, best excuse, streak, share as PDF (`frontend/game/pdf.ts`)
 5. **`/status`:** one small test call per Sarvam product, showing pass or fail
 
-Text must be readable from 2 metres away. Sample mode replays recorded landmarks with typed replies, so a judge can try the game without a camera or mic. Label it clearly as a sample.
+Text must be readable from 2 metres away. Nothing may cover the player: `frontend/core/frame.ts` fits them between everything marked `data-top` and the open `data-panel`, so mark new messages at the top the same way. Every question needs a way to answer from there too: the first two replies are picked by raising the left or right hand (`HandPick`), and an unanswered question lets the ride go on after 25 s. Sample mode replays recorded landmarks with typed replies, so a judge can try the game without a camera or mic. Label it clearly as a sample.
 
 ## Build order
 

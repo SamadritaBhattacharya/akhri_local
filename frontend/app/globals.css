@@ -29,11 +29,15 @@ button:not(:disabled) { cursor: pointer; }
 :root:lang(ur) *, :root:lang(ks) * { unicode-bidi: plaintext; }
 :root:lang(ur) body, :root:lang(ks) body { text-align: left; }
 :root:not([lang^="en"]) .khand { line-height: 1.15; letter-spacing: 0; }
-/* Longer words too, so the voice panel and the task name get smaller and never cover the player. */
-:root:not([lang^="en"]) .talk .khand { font-size: 1.35rem; }
-:root:not([lang^="en"]) .talk .khand.say { font-size: clamp(1.4rem, 2.6vw, 2.1rem); }
-:root:not([lang^="en"]) .talk p:not(.khand) { font-size: 1rem; }
-:root:not([lang^="en"]) .talk .btn { font-size: 1.1rem; padding-inline: 1rem; }
+/* Words to read from two metres away, sized by the smaller side of the screen. */
+.far-say { font-size: clamp(2rem, min(6.2vw, 11vh), 6.5rem); line-height: 1; }
+.far-line { font-size: clamp(1.35rem, min(3.4vw, 6.4vh), 3.6rem); line-height: 1.12; }
+.far-ask { font-size: clamp(1.1rem, min(2.3vw, 4.4vh), 2.4rem); line-height: 1.15; }
+.far-tag { font-size: clamp(1.35rem, min(3vw, 5.6vh), 3rem); }
+/* Longer words in Indian scripts, so a little smaller. */
+:root:not([lang^="en"]) .far-say { font-size: clamp(1.7rem, min(4.6vw, 8.4vh), 5rem); line-height: 1.25; }
+:root:not([lang^="en"]) .far-line { font-size: clamp(1.2rem, min(2.8vw, 5.2vh), 3rem); line-height: 1.3; }
+:root:not([lang^="en"]) .far-ask { line-height: 1.3; }
 :root:not([lang^="en"]) .khand.task { font-size: clamp(1.4rem, 2.6vw, 2.4rem); }
 :root:not([lang^="en"]) .task + p { font-size: clamp(1rem, 1.5vw, 1.25rem); }
 .modak { font-family: var(--font-modak), sans-serif; line-height: 1; font-weight: 400; }
