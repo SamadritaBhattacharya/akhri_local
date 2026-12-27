@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import main  # noqa: E402
 import sarvam  # noqa: E402
-from rules import RateLimiter, clean_plan, command_from, fit_time, is_claim, is_contradiction, edit_plan, lost_numbers, minutes_in, names_new_list, pain_level, plan_seconds, said_it, spoken_language, verdict_from, video_id  # noqa: E402
+from rules import RateLimiter, clean_plan, command_from, fit_time, is_claim, is_contradiction, edit_plan, minutes_in, names_new_list, pain_level, plan_seconds, said_it, spoken_language, verdict_from, video_id  # noqa: E402
 
 
 @pytest.fixture
@@ -269,11 +269,6 @@ def test_changes_to_a_list_are_made_by_the_code():
 def test_a_new_list_is_told_from_a_change():
     assert all(map(names_new_list, ("only 5 squats now", "mujhe 10 squats aur 5 jumps karne hai", "4 platform march, 20sec seat squat, 10sec plank")))
     assert not any(map(names_new_list, ("remove the plank", "make it 10 squats and 5 jumps", "plank 30 second aur squat 10 kar do", "5 punches bhi add karo", "10 seconds instead of 20", "sirf plank hata do")))
-
-
-def test_a_number_that_got_lost_is_noticed():
-    items = clean_plan([{"use": "lunge", "reps": 10}, {"use": "march", "reps": 10}])
-    assert lost_numbers("10 lunges and 20 marches", items, 0) and not lost_numbers("10 lunges, 10 marches, 3 rounds", items, 3)
 
 
 def test_time_is_read_from_what_was_said():

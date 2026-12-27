@@ -5,7 +5,7 @@ import { SQUAT_BAR, count, hipDrop, holding, newCounter, type Counter } from "./
 
 export type Sore = "knees" | "back" | "shoulders";
 export type Task =
-  | { kind: "reps"; move: MoveId; target: number; done: number; asked?: string; own?: boolean } // own: a step of the player's plan
+  | { kind: "reps"; move: MoveId; target: number; done: number; asked?: string; own?: boolean; needMs?: number; heldMs?: number; stillMs?: number } // own: a step of the player's plan. needMs: done by the clock, not by reps
   | { kind: "pose"; pose: PoseId; asked?: string; own?: boolean; heldMs: number; needMs: number; leftMs: number; rush: boolean }
   | { kind: "hold"; hold: HoldId; asked?: string; own?: boolean; heldMs: number; needMs: number };
 export type Phase = "warmup" | "countdown" | "ride" | "rest" | "chai" | "station" | "argue" | "question" | "cooldown" | "won" | "lost";
@@ -71,6 +71,7 @@ export function gentler(use: Use, sore: Sore[]): Use {
 /** Exactly what the player asked for, unless a sore area needs a gentler move. */
 function stepTask(s: Step, g: Pick<Game, "level" | "sore" | "adjust">): Task {
   const asked = s.asked, few = (n: number) => Math.max(1, n + g.adjust), secs = Math.max(1, s.seconds ?? 10), long = Math.max(Math.min(5, secs), secs + g.adjust * 2);
+  if (s.use in MOVES && s.seconds && !s.reps) return { kind: "reps", move: swap(s.use as MoveId, g.sore), target: 0, done: 0, asked, needMs: long * 1000, heldMs: 0, stillMs: RIDE.timedStillS * 1000 }; // the clock starts with the first rep
   if (s.use in MOVES) return { kind: "reps", move: swap(s.use as MoveId, g.sore), target: few(s.reps), done: 0, asked };
   if (s.use in POSES) { const t = toTask(s.use as PoseId, g); return t.kind === "pose" ? { ...t, asked, needMs: (s.seconds ?? RIDE.poseHoldS) * 1000, leftMs: ((s.seconds ?? 0) + RIDE.poseLimitS) * 1000 } : { ...t, asked }; }
   const hold = s.use as HoldId, move = hold === "sit" ? swap("squat", g.sore) : g.sore.includes("back") || g.sore.includes("shoulders") ? "march" : null;
@@ -107,7 +108,7 @@ function nextTask(g: Game) { g.taskNo++; setTask(g, makeTask(g)); }
 
 /** How much of the plan is behind the player, 0 to 1 over the whole ride. The train moves with it. */
 function planProgress(g: Game): number {
-  const t = g.task, part = !t.own ? 0 : t.kind === "reps" ? t.done / t.target : t.heldMs / t.needMs;
+  const t = g.task, part = !t.own ? 0 : t.kind !== "reps" ? t.heldMs / t.needMs : t.needMs ? (t.heldMs ?? 0) / t.needMs : t.done / t.target;
   return g.from.progress + (1 - g.from.progress) * Math.min(1, (g.stepNo - g.from.step + Math.min(0.99, part)) / Math.max(1, g.steps.length - g.from.step));
 }
 /** After a finished exercise, an argument or a penalty: the next thing on the list, a station, or home. */
@@ -137,7 +138,7 @@ export function changePlan(g: Game, plan: Plan) {
   g.from = { progress: Math.min(0.98, progressOf(g)), step: k }; g.plan = plan; g.steps = steps; g.stepNo = k; g.adjust = 0; g.inspect = null;
   if (g.phase === "warmup" || g.phase === "argue" || g.phase === "question" || g.phase === "cooldown") return;
   const now = makeTask(g);
-  if (old.own && old.kind === "reps" && now.kind === "reps" && old.move === now.move) now.done = Math.min(old.done, now.target - 1);
+  if (old.own && old.kind === "reps" && now.kind === "reps" && old.move === now.move) { if (now.needMs) now.heldMs = Math.min(old.heldMs ?? 0, now.needMs - 1000); else if (!old.needMs) now.done = Math.min(old.done, now.target - 1); }
   if (old.own && old.kind === "hold" && now.kind === "hold" && old.hold === now.hold) now.heldMs = Math.min(old.heldMs, now.needMs - 1000);
   if (g.phase === "ride") { g.phase = "rest"; g.phaseMs = 0; g.restMs = 5000; }
   setTask(g, now);
@@ -185,8 +186,9 @@ export function payVoice(g: Game, amount: number): GameEvent[] {
 /** "Easy karo" or "aur tez": change this ride's reps, starting with the task on screen. */
 export function tune(g: Game, by: number) {
   const next = Math.max(-6, Math.min(8, g.adjust + by));
-  if (g.task.kind === "hold" && g.task.own) g.task.needMs = Math.max(Math.min(5000, g.task.needMs), g.task.heldMs + 1000, g.task.needMs + (next - g.adjust) * 2000);
-  if (g.task.kind === "reps" && g.phase !== "warmup") g.task.target = Math.max(g.task.own ? 1 : 4, g.task.done + 1, g.task.target + next - g.adjust);
+  const k = g.task;
+  if ((k.kind === "hold" || k.kind === "reps") && k.own && k.needMs) k.needMs = Math.max(Math.min(5000, k.needMs), (k.heldMs ?? 0) + 1000, k.needMs + (next - g.adjust) * 2000);
+  else if (g.task.kind === "reps" && g.phase !== "warmup") g.task.target = Math.max(g.task.own ? 1 : 4, g.task.done + 1, g.task.target + next - g.adjust);
   g.adjust = next;
 }
 
@@ -290,7 +292,12 @@ export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | nu
     if (g.task.kind === "reps") {
       g.idleMs += dtMs;
       if (g.idleMs > 5000) { g.idleMs = 0; g.combo = 0; mark(g, false); out.push({ type: "slowing" }); }
-      doReps(g, body, stand, out, false);
+      const t = g.task; doReps(g, body, stand, out, false);
+      if (t.needMs && g.task === t) { // "30 sec march": time counts while the player keeps moving
+        t.stillMs = (t.stillMs ?? 0) + dtMs;
+        if (t.stillMs < RIDE.timedStillS * 1000) t.heldMs = Math.min(t.needMs, (t.heldMs ?? 0) + dtMs);
+        if ((t.heldMs ?? 0) >= t.needMs) { earn(g, RIDE.taskBonus, out); out.push({ type: "task_done" }); finished(g, out); }
+      }
     } else if (g.task.kind === "pose") doPose(g, dtMs, body, stand, out);
     else doHold(g, dtMs, body, stand, out);
   }
@@ -346,7 +353,7 @@ function doReps(g: Game, body: Body, stand: Stand, out: GameEvent[], free: boole
     out.push({ type: "rep", good: false, pay: 0 });
     return;
   }
-  t.done++;
+  t.done++; t.stillMs = 0;
   if (free) { out.push({ type: "rep", good: true, pay: 0 }); return; }
   mark(g, true); g.combo++; g.bestCombo = Math.max(g.bestCombo, g.combo); g.stats.cleanReps++; did(g, t.move, 1);
   const pay = MOVES[t.move].pay * (g.combo >= RIDE.comboForBoost ? RIDE.boostPay : 1);
@@ -358,7 +365,7 @@ function doReps(g: Game, body: Body, stand: Stand, out: GameEvent[], free: boole
     endInspection(g); g.stats.inspections++; earn(g, RIDE.inspect.pay, out); out.push({ type: "inspect_ok" }); nextTask(g);
     return;
   }
-  if (t.done >= t.target) {
+  if (!t.needMs && t.done >= t.target) {
     earn(g, RIDE.taskBonus, out);
     out.push({ type: "task_done" });
     finished(g, out);

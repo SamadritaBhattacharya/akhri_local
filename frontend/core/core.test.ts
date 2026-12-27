@@ -330,6 +330,14 @@ describe("the player's own workout", () => {
     expect(asked).toEqual(["4 march", "20s sit", "10s plank", "3 jump", "4 squat"]); expect(g.phase).toBe("won");
     expect(g.stats.did).toEqual({ march: 4, sit: 20, plank: 10, jump: 3, squat: 4 });
   });
+  it("runs a timed move by the clock, and only while the player keeps moving", () => {
+    const g = newGame("normal", [], 0, { name: "Mine", rounds: 1, items: [{ asked: "march", use: "march", reps: 0, seconds: 30 }, { asked: "plank", use: "plank", reps: 0, seconds: 20 }] });
+    g.phase = "ride"; g.task = makeTask(g); expect(g.task).toMatchObject({ kind: "reps", move: "march", needMs: 30000, heldMs: 0 });
+    for (let i = 0; i < 300; i++) step(g, 33, at(SPECS.stand), S); // ten seconds of standing still
+    expect(g.task).toMatchObject({ heldMs: 0 });
+    let t = 0; while (g.stepNo === 0 && t < 60000) { step(g, 33, sampleBody(g, t), S); t += 33; }
+    expect(t).toBeGreaterThan(29000); expect(t).toBeLessThan(36000); expect(g.stats.did.march).toBeGreaterThan(10); expect(g.task).toMatchObject({ kind: "hold", hold: "plank", needMs: 20000 });
+  });
   it("repeats a short list for a full ride, past every station and both arguments", () => {
     const g = newGame("normal", [], 0, { ...mine, rounds: undefined }), seen = new Set<string>(), legs = new Set<number>(); const { asked } = follow(g, (x) => { seen.add(x.phase); legs.add(x.leg); });
     expect(roundsOf({ ...mine, rounds: undefined })).toBe(2); expect(asked.slice(0, 5)).toEqual(asked.slice(5)); expect(asked).toHaveLength(10); expect(legs.size).toBe(5); expect(seen).toContain("rest");

@@ -110,6 +110,7 @@ def spoken_language(text: str, chosen: str, detected: str = "", sure: float = 0.
 # The most reps one step may have, and about how many seconds one rep takes.
 MOVES = {"march": (100, 1.0), "reach": (40, 2.5), "squat": (40, 3.0), "lunge": (40, 3.0), "punch": (80, 1.2), "jump": (30, 1.5)}
 HOLDS = {"sit": 120, "plank": 120}  # the longest hold in seconds
+TIMED = 300  # the longest a move such as marching may go on by the clock
 POSES = ("handles", "door", "pakad", "patli", "namaste")
 
 
@@ -136,9 +137,11 @@ def clean_plan(items: object, coach: bool = False) -> list[dict]:
         seconds, sets = _whole(i.get("seconds"), 0, 600, 0), _whole(i.get("sets"), 1, 6, 1)
         item = {"asked": clean_line(i.get("asked"), 40), "use": use, "reps": 1}
         if use in MOVES:
-            most, pace = MOVES[use]
+            most = MOVES[use][0]
             reps = _whole(i.get("reps"), 0, most, 0)
-            item["reps"] = reps or (max(1, min(most, round(seconds / pace))) if seconds else 10)  # "30 seconds of marching" is about 30 steps
+            item["reps"] = reps or (0 if seconds else 10)
+            if seconds and not reps:  # "30 seconds of marching" goes by the clock, so there are no reps to reach
+                item["seconds"] = min(TIMED, seconds)
         elif use in HOLDS:
             item["seconds"] = min(HOLDS[use], seconds or 15)
         elif seconds > 2:
@@ -146,13 +149,13 @@ def clean_plan(items: object, coach: bool = False) -> list[dict]:
         if sets > 1:
             item["sets"] = sets
         if coach or i.get("rest"):
-            item["rest"] = _whole(i.get("rest"), 10, 60, 25)
+            item["rest"] = _whole(i.get("rest"), 10, 60, 25) if coach else _whole(i.get("rest"), 5, 180, 25)
         out.append(item)
     return out[:12]
 
 
 def plan_seconds(items: list[dict]) -> float:
-    return sum((i["reps"] * MOVES[i["use"]][1] if i["use"] in MOVES else i.get("seconds", 2) + 6) * i.get("sets", 1) + i.get("rest", 8) * i.get("sets", 1) for i in items)
+    return sum((i["reps"] * MOVES[i["use"]][1] if i["use"] in MOVES and i["reps"] else i.get("seconds", 2) + 6) * i.get("sets", 1) + i.get("rest", 8) * i.get("sets", 1) for i in items)
 
 
 AROUND = 210  # warm-up, stations, the two arguments and the cool-down
@@ -194,20 +197,18 @@ def edit_plan(now: list[dict], out: dict) -> list[dict]:
     for n, item in enumerate(now, 1):
         if n in gone:
             continue
-        if n in new and (new[n].get("seconds") or (item["use"] in MOVES and new[n].get("reps"))):
-            item = {**item, **{k: v for k, v in clean_plan([{**item, "reps": new[n].get("reps"), "seconds": new[n].get("seconds")}])[0].items() if k in ("reps", "seconds")}}
+        if n in new:
+            c = new[n]
+            if c.get("seconds") or (item["use"] in MOVES and c.get("reps")):
+                item = {**{k: v for k, v in item.items() if k != "seconds"}, **{k: v for k, v in clean_plan([{**item, "reps": c.get("reps"), "seconds": c.get("seconds")}])[0].items() if k in ("reps", "seconds")}}
+            if c.get("sets"):
+                item = {**item, "sets": _whole(c["sets"], 1, 6, 1)}
         items.append(item)
     return (items + add)[:12]
 
 
 _adjust = re.compile(r"\b(add|also|remove|delete|skip|drop|without|make|change|increase|decrease|reduce|more|less|fewer|instead of|bhi|hata\w*|nikaa?l\w*|nahi karn\w*|kar do|badha\w*|kam)\b|भी|हटा|निकाल|कर दो|बढ़ा|कम", re.I)
 _only = re.compile(r"\b(only|just|sirf|bas|new (list|workout))\b|सिर्फ|केवल", re.I)
-
-
-def lost_numbers(said: str, items: list[dict], rounds: int) -> bool:
-    """Did a number the player said not make it into the plan? "20 marches" sometimes came back as 10."""
-    kept = {rounds, *(i[k] for i in items for k in ("reps", "seconds", "sets") if i.get(k))}
-    return any(int(n) not in kept for n in re.findall(r"\d+", said.translate(_digits)))
 
 
 def names_new_list(text: str) -> bool:

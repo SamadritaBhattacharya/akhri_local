@@ -71,6 +71,7 @@ export const RIDE = {
   poseLimitS: 12,
   posePay: 20,
   holdPay: 2, // for each second held
+  timedStillS: 4, // "30 sec march": the clock stops after this long without a rep
   planRestS: 8, // time to get ready for the next exercise on the player's own list
   rush: { everyS: 26, limitS: 8, pay: 35, fine: 10 },
   argueBonus: 50,

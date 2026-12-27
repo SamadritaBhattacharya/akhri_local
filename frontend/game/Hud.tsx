@@ -21,7 +21,8 @@ export function snap(g: Game): Snap {
   const k = g.task;
   const asked = (k.own && k.asked) || "", step = k.own || g.phase === "rest" ? g.steps[g.stepNo] : undefined;
   const set = !step ? "" : step.of > 1 ? t("Set {n} of {of}", { n: step.set, of: step.of }) : step.rounds > 1 ? t("Round {n} of {of}", { n: step.round, of: step.rounds }) : "";
-  const task = k.kind === "reps" ? { title: MOVES[k.move].name, hint: MOVES[k.move].hint, done: k.done, target: k.target, kind: "reps", left: 0, rush: false, fill: 0 }
+  const task = k.kind === "reps" && k.needMs ? { title: MOVES[k.move].name, hint: MOVES[k.move].hint, done: Math.floor((k.heldMs ?? 0) / 1000), target: k.needMs / 1000, kind: "hold", left: 0, rush: false, fill: 0 }
+    : k.kind === "reps" ? { title: MOVES[k.move].name, hint: MOVES[k.move].hint, done: k.done, target: k.target, kind: "reps", left: 0, rush: false, fill: 0 }
     : k.kind === "pose" ? { title: POSES[k.pose].name, hint: POSES[k.pose].hint, done: 0, target: 1, kind: "pose", left: Math.ceil(k.leftMs / 1000), rush: k.rush, fill: k.heldMs / k.needMs }
     : { title: k.own ? HOLDS[k.hold].name : "Hold the squat", hint: k.own ? HOLDS[k.hold].hint : "Stay low for bonus money. Stand up any time.", done: Math.floor(k.heldMs / 1000), target: k.needMs / 1000, kind: "hold", left: 0, rush: false, fill: k.heldMs / k.needMs };
   const total = { warmup: RIDE.warmupSeconds, countdown: RIDE.countdownSeconds, station: RIDE.stationSeconds, chai: RIDE[g.treat].seconds, rest: g.restMs / 1000, cooldown: RIDE.cooldownSeconds }[g.phase as "warmup"] ?? 0;
@@ -55,7 +56,7 @@ function Route({ s }: { s: Snap }) {
 }
 
 /** What the next exercise is, in the player's own words. */
-export const stepText = (s: Step) => `${s.use in HOLDS || (s.use in POSES && s.seconds) ? t("{n} seconds", { n: s.seconds ?? 10 }) : s.use in POSES ? "" : s.reps} ${s.asked || t(({ ...MOVES, ...HOLDS, ...POSES } as Record<string, { name: string }>)[s.use].name)}`.trim();
+export const stepText = (s: Step) => `${s.use in HOLDS || (s.seconds && !(s.use in MOVES && s.reps)) ? t("{n} seconds", { n: s.seconds ?? 10 }) : s.use in POSES ? "" : s.reps} ${s.asked || t(({ ...MOVES, ...HOLDS, ...POSES } as Record<string, { name: string }>)[s.use].name)}`.trim();
 
 function FormReading({ f }: { f: NonNullable<Form> }) {
   const full = (d: number) => (f.deep === "low" ? d <= f.good : d >= f.good);

@@ -62,18 +62,22 @@ CAN_COUNT = (
 PLAN = (
     "You turn what somebody wants to do into a workout for a camera game. " + CAN_COUNT +
     "Read `player_said` and `video_title`. `items`: every exercise the player named, in exactly their order. Never add, drop, merge or reorder anything they said, even if the list is short. "
+    "`quote` is copied letter for letter from `player_said`: the words for this one exercise together with its own number and unit, for example '20 sec plank' or '3 sets of 10 squats'. Never put two exercises in one quote, and never translate or correct it. "
     "`asked` is the exercise in the player's words at most four words, without the number, in the language they used; for a video use the usual name of the exercise. `use` is the closest thing above. "
     "Copy their numbers exactly, even very small ones: 4 march = reps 4. A time such as '20 sec' goes in `seconds` and `reps` is then 0; a squat with a time is `sit`. Without any number choose a sensible one for a beginner. `seconds` is 0 when only reps were said. `sets` is 1 unless they said sets. "
     "`rounds` is how many times they want to repeat the whole list, or 0 if they did not say. "
     "If only a video title is given, build 4 to 8 items of that style, easier ones first; you have not watched the video. What the player said always comes before the video. If they named no exercise at all and there is no video, return no items. "
+    "`unclear`: words, copied from `player_said`, that sound like an exercise or an instruction but that you cannot understand or match. Never guess those into `items`. Leave it empty when all is clear. Politeness and small talk are not unclear. "
+    "If `problems` is given, your last answer in `last_answer` was wrong in those ways: repair exactly that and keep the rest. "
     "`name` is a short fun name for this workout, at most four words. "
     "`text` is one funny line from Aunty about this plan; never promise weight loss or results. Say tum or aap, never tu. " + SAFE
 )
 EDIT = (
     "The player is doing the workout in `current_list` for a camera game and says how to change it. " + CAN_COUNT +
     "Work out only what they asked for. `remove`: the `number` and `use` of every exercise they want gone, skipped or taken out ('plank hata do' = the plank). "
-    "`change`: exercises already in the list that get another amount: their `number`, their `use` and the new `reps` or `seconds` (the other one 0). "
-    "`add`: exercises they want that are not in the list. `asked` is the exercise in the player's words, at most four words, without the number; `use` is the closest thing above; copy their numbers exactly, a time goes in `seconds` with `reps` 0. "
+    "`change`: exercises already in the list that get another amount: their `number`, their `use` and the new `reps` or `seconds` (the other one 0). For '5 more squats' give the new total. `quote` is the player's words for this change, copied letter for letter from `player_said` with the number. "
+    "`add`: exercises they want that are not in the list. `asked` is the exercise in the player's words, at most four words, without the number; `use` is the closest thing above; copy their numbers exactly, a time goes in `seconds` with `reps` 0; `quote` is their words for it, copied letter for letter with the number and unit. "
+    "If you cannot tell what they want, leave every list empty. Never guess. If `problems` is given, your last answer in `last_answer` was wrong in those ways: repair exactly that. "
     "`rounds`: how many times to repeat the list, or 0 if they did not say. Leave a list empty when nothing fits it. "
     "`text` is one funny line from Aunty that says what has changed. Say tum or aap, never tu. " + SAFE
 )
@@ -109,12 +113,13 @@ def _items(more: dict) -> dict:
     return {"type": "array", "items": {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}}
 
 
-PLAN_LINE = {"name": {"type": "string"}, "items": _items({}), "rounds": {"type": "integer"}, **LINE}
+_quote = {"quote": {"type": "string"}}
+PLAN_LINE = {"name": {"type": "string"}, "items": _items(_quote), "rounds": {"type": "integer"}, "unclear": {"type": "array", "items": {"type": "string"}}, **LINE}
 _whole = {"type": "integer"}
 EDIT_LINE = {
     "remove": {"type": "array", "items": {"type": "object", "properties": {"number": _whole, "use": {"type": "string", "enum": USES}}, "required": ["number", "use"], "additionalProperties": False}},
-    "change": {"type": "array", "items": {"type": "object", "properties": {"number": _whole, "use": {"type": "string", "enum": USES}, "reps": _whole, "seconds": _whole}, "required": ["number", "use", "reps", "seconds"], "additionalProperties": False}},
-    "add": _items({}), "rounds": _whole, **LINE,
+    "change": {"type": "array", "items": {"type": "object", "properties": {"number": _whole, "use": {"type": "string", "enum": USES}, "quote": {"type": "string"}, "reps": _whole, "seconds": _whole}, "required": ["number", "use", "quote", "reps", "seconds"], "additionalProperties": False}},
+    "add": _items(_quote), "rounds": _whole, **LINE,
 }
 COACH_LINE = {"equipment": {"type": "string"}, "name": {"type": "string"}, "items": _items({"rest": _whole}), **LINE}
 LINES = {"lines": {"type": "array", "items": {"type": "object", "properties": LINE, "required": ["text", "speech"], "additionalProperties": False}}}

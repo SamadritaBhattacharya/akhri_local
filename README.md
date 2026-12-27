@@ -58,6 +58,9 @@ At the end, **Share PDF** sends your scorecard as a PDF, or saves it if your dev
 
 Type or say a list, such as "4 platform march, 20 sec seat squat, 10 sec plank, 3 free jumps and 4 squats". The ride then asks for exactly those, in that order, with those numbers, and ends when the list is done. Aunty still argues with you on the way.
 
+- **Your numbers stay yours.** "20 sec plank" is a 20-second plank, "3 sets of 10 squats" is three sets, and "30 sec march" runs on a clock that stops when you do. The code reads each number from your own words, so the AI can't change it.
+- **If Aunty is not sure, she says so.** She shows what she did not understand and every number she had to choose, before the ride starts.
+
 - **Change it while riding.** Say "plank hata do" or "make it 10 squats" and the rest of the ride changes.
 - **Let Aunty coach you.** Say your time and equipment, such as "15 minutes, one resistance band", and she builds sets with rests and leads you through them.
 - The camera can count six moves, two holds and five poses, so burpees become marching. The game shows you every swap before you start. If something is sore, it picks the gentler move.

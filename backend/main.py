@@ -14,7 +14,8 @@ from fastapi.staticfiles import StaticFiles
 
 import prompts
 import sarvam
-from rules import NEAR, RateLimiter, clean_line, clean_plan, edit_plan, fit_time, lost_numbers, minutes_in, names_new_list, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
+from rules import NEAR, RateLimiter, clean_line, clean_plan, fit_time, minutes_in, names_new_list, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
+from workout import ground, ground_edit, read_list
 
 ROOT = Path(__file__).parent
 for env_file in (ROOT.parent / ".env.local", ROOT.parent / ".env", ROOT / ".env"):
@@ -347,21 +348,41 @@ async def plan(request: Request, text: str = Form(""), audio: UploadFile | None 
     now = _list(current)
     if now and await _new_list(said, english, now):
         now = []
-    if now:
-        numbered = [{"number": n, **i} for n, i in enumerate(now, 1)]
-        out = await sarvam.write_json(prompts.voice(prompts.EDIT, lang), {"player_said": said, "player_said_english": english, "current_list": numbered}, "workout_change", prompts.EDIT_LINE, max_tokens=1200, temperature=0.2)
-        items = edit_plan(now, out)
-    else:
-        for heat in (0.1, 0.4, 0.2):
-            out = await sarvam.write_json(prompts.voice(prompts.PLAN, lang), {"player_said": said, "video_title": title}, "workout", prompts.PLAN_LINE, max_tokens=1200, temperature=heat)
-            items = clean_plan(out.get("items"))
-            if vid or not items or not lost_numbers(said, items, _rounds(out)):
-                break
-    rounds = _rounds(out)
-    done = {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "lang": lang, **({"rounds": rounds} if rounds else {})}
-    if speak and items:
+    if title and read_list(said)[0]:  # what they said comes before the video
+        title = ""
+    out, items, notes, rounds, changed = await _checked(said, english, title, now, lang)
+    done = {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "notes": notes, "changed": changed, "lang": lang, **({"rounds": rounds} if rounds else {})}
+    if speak and items and changed:
         return {**done, "reply": await _say(out, "aunty", lang)}
-    return {**done, "line": await _shown(out, lang)}
+    return {**done, "line": await _shown(out, lang) if changed else ""}
+
+
+async def _checked(said: str, english: str, title: str, now: list[dict], lang: str) -> tuple[dict, list[dict], list[dict], int, bool]:
+    """Ask 105B, check its answer against the player's own words, and let it repair a wrong answer once."""
+    system, name, shape = (prompts.EDIT, "workout_change", prompts.EDIT_LINE) if now else (prompts.PLAN, "workout", prompts.PLAN_LINE)
+    ask = {"player_said": said, **({"player_said_english": english, "current_list": [{"number": n, **i} for n, i in enumerate(now, 1)]} if now else {"video_title": title})}
+    best = None
+    for _ in range(2):
+        try:
+            out = await sarvam.write_json(prompts.voice(system, lang), ask, name, shape, max_tokens=1800, temperature=0.1)
+        except sarvam.SarvamError as e:
+            if best:
+                break
+            if now or title:
+                raise
+            log.warning("read the list without the AI: %s", e)
+            items, notes, rounds, _problems = ground(said, *read_list(said))
+            return {}, items, [{"kind": "no_ai", "said": ""}, *notes], rounds, bool(items)
+        if title:  # nothing was said, so there are no words to check the list against
+            return out, clean_plan(out.get("items")), [], _rounds(out), True
+        items, notes, rounds, problems = ground_edit(said, now, out, english) if now else ground(said, out.get("items"), out.get("unclear"), english)
+        changed = items != now or bool(rounds) if now else bool(items)
+        if best is None or len(problems) < best[0]:
+            best = (len(problems), (out, items, notes, rounds, changed))
+        if not problems:
+            break
+        ask = {**ask, "problems": problems[:8], "last_answer": {k: out.get(k) for k in ("items", "remove", "change", "add") if out.get(k)}}
+    return best[1]
 
 
 async def _shown(out: dict, lang: str) -> str:
