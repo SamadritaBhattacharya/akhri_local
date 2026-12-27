@@ -78,6 +78,8 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Measure relative to the player's own standing position, not fixed pixel values.
 - The outline must fit the player, never a fixed spot. `frontend/core/fit.ts` slides it onto them at camera setup, measures only when they stand still, follows their feet during the ride, and measures again when they stand tall and still. A held squat must never become the new standing size.
 - Counting is strict. `frontend/core/moves.ts` sees that the body went out and came back, and `frontend/core/form.ts` decides if the rep was clean: far enough in degrees, both arms, back not folded, knees not falling in, no leaning sideways, not dropped. A rep with a fault earns nothing, and the screen says why.
+- `faults()` in `form.ts` refuses a rep: back folding or leaning back, knees falling in (both in a squat, the bent one in a lunge), bent arms, leaning sideways, dropping. `advice()` only points out what one camera is less sure about: heels up, hips off centre, feet too close, the other leg bending in a lunge, and arms or legs in a plank.
+- `frontend/core/fix.ts` has, for every fault, what went wrong, how to fix it (`TELL`) and where on the body (`markOf`). A new fault needs all of these plus two teasing lines and a gentle one.
 - The angle limits are `FULL` in `config.ts`. The screen shows the same number that decides. If a joint is hidden, the flat picture decides alone.
 - Lean and knees are judged only when they can be seen: sideways lean and knees need a player facing the camera.
 - `frontend/core/steady.ts` smooths the points: calm at rest, quick when they move.
@@ -204,6 +206,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 - Next ride: 2 more reps after a clean ride, 2 fewer after a struggle. Never add reps after a pain report.
 - Habit loop: points, titles, dare of the day, streak that counts rest days, time to beat, last 14 days, scorecard (clean reps, arguments won, best excuse). All in `frontend/core/save.ts`.
 - Own workout: `/api/plan` never uses Sarvam. Code reads the list (`backend/workout.py`), Gemini's free tier (`backend/gemini.py`, optional `GEMINI_API_KEY`) helps only when the code is stuck or with a YouTube video, and the player edits and confirms it in a popup (`frontend/game/PlanDialog.tsx`). Numbers always come from the player's own words. The ride follows the list exactly, in order, and ends with it. Never guess in silence: say what was not clear.
+- An exercise the camera cannot count (crunches, curls) becomes the closest one it can (`_near` in `workout.py`), always with a note. "Leg day" gets a suggested workout, also with a note.
 - Sore area "Something else" is matched on the device (`frontend/core/sore.ts`) and never sent anywhere.
 
 ## Safety
@@ -228,7 +231,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 4. **Scorecard:** clean reps, arguments won, best excuse, streak, share as PDF (`frontend/game/pdf.ts`)
 5. **`/status`:** one small test call per Sarvam product, showing pass or fail
 
-Text must be readable from 2 metres away. The camera picture never zooms or moves: `viewFor` in `frontend/core/frame.ts` gives it one fixed place, so the player keeps the same size all ride. Keep cards at the sides, the route at the top and the one coaching pill at the bottom, so nothing covers the player. No effects may come out of the player: pay shows beside the fare. The outline is a light row of dots (`frontend/core/contour.ts`). The ride uses the realistic coach in `frontend/three/landing/`, shared with the landing page. Styles for the game screens live under `.play` in `globals.css`. Every question needs a way to answer from there too: the first two replies are picked by raising the left or right hand (`HandPick`), and an unanswered question lets the ride go on after 25 s. Sample mode replays recorded landmarks with typed replies, so a judge can try the game without a camera or mic. Label it clearly as a sample.
+Text must be readable from 2 metres away. The camera picture never zooms or moves: `viewFor` in `frontend/core/frame.ts` gives it one fixed place, so the player keeps the same size all ride. Keep cards at the sides, the route at the top and the one coaching pill at the bottom, so nothing covers the player. No effects may come out of the player: pay shows beside the fare. The outline is a light row of dots (`frontend/core/contour.ts`). The ride uses the realistic coach in `frontend/three/landing/`, shared with the landing page. Styles for the game screens live under `.play` in `globals.css`. Every question needs a way to answer from there too: the first two replies are picked by raising the left or right hand (`HandPick`), and an unanswered question lets the ride go on after 25 s. Sample mode replays recorded landmarks with typed replies, so a judge can try the game without a camera or mic. Label it clearly as a sample. The sample player gets the first march and first squat wrong on purpose (`slipSpec`), to show how a mistake is caught.
 
 ## Build order
 

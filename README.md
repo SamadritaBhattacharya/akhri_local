@@ -68,6 +68,7 @@ Type or say a list, such as "4 platform march, 20 sec seat squat, 10 sec plank, 
 - **Change it while riding.** Say "plank hata do" or "make it 10 squats" and the rest of the ride changes.
 - **Let Aunty coach you.** Say your time and equipment, such as "15 minutes, one resistance band", and you get sets with rests, and she leads you through them.
 - The camera can count six moves, two holds and five poses, so burpees become marching. The game shows you every swap before you start. If something is sore, it picks the gentler move.
+- If the camera cannot count an exercise, such as crunches, the game picks the closest one it can and tells you.
 - You can also paste a YouTube workout link. With a free Gemini key, Gemini watches the video and lists its exercises. Without one, only the title is read and the popup says that the list is a guess.
 - Building a workout uses no Sarvam credits. Plain code reads your list. Google Gemini's free tier is optional and is asked only when the code is stuck, or for a video.
 
@@ -78,6 +79,8 @@ A bar fills as you go down and turns green when the rep is deep enough. A rep ea
 We played a clip of a real person squatting to the game as its camera: three full squats counted as three, and three half squats as none. The other moves have been tested only with drawn figures so far.
 
 The game measures your knee, hip, arm and elbow angles and draws the number next to the joint. It keeps the deepest angle of each rep and puts your average on the scorecard. On film of a real person squatting side-on, it was within about 3° between 70° and 130°. One camera has to guess depth, so treat it as a good guide, not a medical measurement. If a joint is hidden, the flat picture decides alone.
+
+The part of your body that is wrong turns red, and an arrow shows which way to move it. A card says how to fix it. All of this runs in your browser, without any AI call. The scorecard then shows how many reps were clean and your three most common mistakes.
 
 If your back folds, your knees fall in, you drop too fast or your hips sag in a plank, you see a warning at once and Aunty tells you the fix: "Chest upar, peeth seedhi! Aisi form ko toh partner bhi 'seen' pe chhod dega." After three warnings she makes the set shorter. This can lower the risk. It can't promise you won't get hurt.
 

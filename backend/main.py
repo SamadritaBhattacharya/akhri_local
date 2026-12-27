@@ -336,7 +336,7 @@ async def plan(request: Request, text: str = Form(""), url: str = Form(""), curr
     This never calls Sarvam. The code reads the list. Gemini's free tier helps only where the code is stuck, or with a video."""
     _guard(talk_limit, request)
     _lang(lang)
-    said, vid = text.strip()[:MAX_TEXT], video_id(url[:300])
+    said, vid = text.strip()[:MAX_TEXT], video_id(url[:300]) or video_id(text[:MAX_TEXT])  # a link may also be pasted between the words
     if url.strip() and not vid:
         raise HTTPException(422, "That is not a YouTube link.")
     empty = {"heard": said, "pain": "none", "items": [], "notes": [], "changed": False}
@@ -350,10 +350,10 @@ async def plan(request: Request, text: str = Form(""), url: str = Form(""), curr
         return {**empty, **await _edited(said, now)}
     if vid and not read_list(said)[0]:  # a list they give counts for more than the video
         return {**empty, **await _from_video(vid, said, level)}
-    return {**empty, **await _from_words(said)} if said else empty
+    return {**empty, **await _from_words(said, level)} if said else empty
 
 
-async def _from_words(said: str) -> dict:
+async def _from_words(said: str, level: str = "normal") -> dict:
     """The code reads the list first. Gemini is asked only when something is left over, and its answer is checked the same way."""
     items, notes, rounds, problems = ground(said, *read_list(said))
     if problems and gemini.has_key():
@@ -366,6 +366,8 @@ async def _from_words(said: str) -> dict:
                 items, notes, rounds, _ = second
         except gemini.GeminiError as e:
             log.warning("kept the code's own reading: %s", e)
+    if not items and (items := from_title(said, level)):  # "leg day" or "10 minute abs": a kind of workout, without exercises
+        notes = [{"kind": "style", "said": said[:60]}]
     return {"items": items, "notes": notes, "rounds": rounds, "changed": bool(items)}
 
 

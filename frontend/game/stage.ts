@@ -1,6 +1,7 @@
 // The 2D layer over the 3D train: the player's cut-out and the dotted outline to fill.
 import type { Body, Shape, Joint, Stand } from "@/core/body";
 import { contour, smooth, spaced } from "@/core/contour";
+import type { Mark } from "@/core/fix";
 import type { View } from "@/core/frame";
 import type { PoseTracker } from "./pose";
 
@@ -58,16 +59,31 @@ export class Stage {
   }
 
   /** Every point the tracker has found, so the player can see what the game sees. Hollow red means it is not sure. */
-  points(b: Body, aspect: number, small: boolean, bad = false) {
+  points(b: Body, aspect: number, small: boolean) {
     const c = this.el.getContext("2d")!, { k, x, y } = this.map(aspect), r = Math.max(2, k * (small ? 0.0042 : 0.007));
     const at = (j: Joint) => [x + b[j].x * k, y + b[j].y * k] as const;
     c.save(); c.lineCap = "round"; c.beginPath();
     for (const [p, q] of BONES) if (b[p].v >= 0.5 && b[q].v >= 0.5) { c.moveTo(...at(p)); c.lineTo(...at(q)); }
-    for (const [colour, width] of [["rgba(16,38,43,.4)", r * 1.5], [bad ? "#ff6b57" : "rgba(160,245,212,.85)", r * 0.6]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.stroke(); } // a dark edge keeps the lines clear on any shirt
+    for (const [colour, width] of [["rgba(16,38,43,.4)", r * 1.5], ["rgba(160,245,212,.85)", r * 0.6]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.stroke(); } // a dark edge keeps the lines clear on any shirt
     for (const j of Object.keys(b) as Joint[]) {
       const sure = b[j].v >= 0.5; if (small && !sure) continue;
       c.beginPath(); c.arc(...at(j), r, 0, 7); c.fillStyle = "#10262b"; c.fill();
       c.lineWidth = r * 0.5; c.strokeStyle = sure ? GREEN : "#ff6b57"; if (sure) { c.fillStyle = GREEN; c.fill(); } c.stroke();
+    }
+    c.restore();
+  }
+
+  /** Where the mistake is, in red, and an arrow for the way that part should move. */
+  mark(m: Mark, b: Body, aspect: number, now: number) {
+    const c = this.el.getContext("2d")!, { k, x, y } = this.map(aspect), w = Math.max(5, k * 0.013), beat = 0.5 + 0.5 * Math.sin(now / 170);
+    const at = (p: { x: number; y: number }) => [x + p.x * k, y + p.y * k] as const, seen = m.bones.filter(([p, q]) => b[p].v >= 0.4 && b[q].v >= 0.4);
+    c.save(); c.lineCap = c.lineJoin = "round"; c.beginPath(); for (const [p, q] of seen) { c.moveTo(...at(b[p])); c.lineTo(...at(b[q])); }
+    c.strokeStyle = `rgba(255,70,48,${0.22 + beat * 0.2})`; c.lineWidth = w * 2.6; c.stroke(); c.strokeStyle = "#ff4630"; c.lineWidth = w; c.stroke();
+    const long = k * 0.075, head = k * 0.026;
+    for (const { at: p, to } of m.arrows) { // starts a little away from the joint and slides the way to go
+      const [px, py] = at(p), gap = k * (0.022 + beat * 0.012), ax = px + to.x * gap, ay = py + to.y * gap, ex = ax + to.x * long, ey = ay + to.y * long;
+      c.beginPath(); c.moveTo(ax, ay); c.lineTo(ex, ey); c.moveTo(ex - to.x * head - to.y * head, ey - to.y * head + to.x * head); c.lineTo(ex, ey); c.lineTo(ex - to.x * head + to.y * head, ey - to.y * head - to.x * head);
+      c.strokeStyle = "rgba(16,38,43,.85)"; c.lineWidth = w * 1.9; c.stroke(); c.strokeStyle = "#ffc61a"; c.lineWidth = w; c.stroke();
     }
     c.restore();
   }

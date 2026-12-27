@@ -46,6 +46,11 @@ export function sampleSpec(g: Game, t: number): Spec {
   if (g.phase === "cooldown") return mix(SPECS.stand, SPECS.handles, 0.5 - 0.5 * Math.cos(t / 1600));
   return SPECS.stand;
 }
+/** The sample player gets the first march and the first squat wrong on purpose, so a judge without a camera sees how a mistake is caught and fixed. */
+export function slipSpec(g: Game, t: number): Spec {
+  const m = g.phase === "ride" && !g.inspect && g.task.kind === "reps" ? g.task.move : null, s = sampleSpec(g, t);
+  return (m === "march" && !g.stats.slips.march) || (m === "squat" && !g.stats.slips.low) ? mix(homeSpec(m), s, m === "march" ? 0.42 : 0.55) : s;
+}
 /** The figure beside the player also shows the next exercise during the break before it. */
 export const coachSpec = (g: Game, t: number): Spec => (g.phase === "rest" || g.phase === "countdown" ? sampleSpec({ ...g, phase: "ride" }, t) : sampleSpec(g, t));
-export const sampleBody = (g: Game, t: number): Body => shapeToBody(buildShape(sampleSpec(g, t), SAMPLE_STAND));
+export const sampleBody = (g: Game, t: number, spec = sampleSpec): Body => shapeToBody(buildShape(spec(g, t), SAMPLE_STAND));

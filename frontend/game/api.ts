@@ -17,7 +17,7 @@ export type Action = "chai" | "water" | "express" | "easier" | "harder" | "pause
 export type CommandResult = { heard: string; pain: Pain; action: Action };
 export type TalkResult = CommandResult & { reply?: Reply; lang?: string };
 /** Something Aunty was not sure about. `said` is in the player's words, `n` is what she chose. */
-export type PlanNote = { kind: "unclear" | "how_many" | "how_long" | "as_seconds" | "most" | "longest" | "sets" | "rounds" | "two_numbers" | "distance" | "reps_not_time" | "unsure" | "too_long" | "gear" | "video" | "title" | "not_workout"; said: string; n?: number };
+export type PlanNote = { kind: "unclear" | "how_many" | "how_long" | "as_seconds" | "most" | "longest" | "sets" | "rounds" | "two_numbers" | "distance" | "reps_not_time" | "unsure" | "too_long" | "gear" | "video" | "title" | "style" | "swap" | "not_workout"; said: string; n?: number };
 export type PlanResult = { notes?: PlanNote[]; changed?: boolean; heard: string; pain: Pain; video?: string; name?: string; items: PlanItem[]; rounds?: number; coach?: { minutes: number; gear: string } };
 export type Turn = { who: string; said: string };
 export type Ticket = { from: string; to: string };

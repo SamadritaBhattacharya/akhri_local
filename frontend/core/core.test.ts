@@ -7,15 +7,16 @@ import { pdfFromJpeg } from "../game/pdf";
 import { Fitter } from "./fit";
 import { USES, beat, minutesOf, storyOf } from "./story";
 import { count, hipDrop, newCounter, plank } from "./moves";
-import { holdFault, judge, newWatch, working, type Fault } from "./form";
+import { advice, holdFault, judge, newWatch, working, type Fault } from "./form";
 import { SteadyBody } from "./steady";
 import { LINES } from "./lines";
 import { Angles, angleAt, lift, measureAngles, straighten, type P3 } from "./angles";
 import { FIX_LINES, Posture, RISK } from "./posture";
+import { TELL, markOf } from "./fix";
 import { lineText, setWords, t } from "./i18n";
 import { VAD, VAD_OPEN, Vad } from "./vad";
 import { PROGRESS, afterRide, challengeDone, challengeOf, rankOf, streakNow } from "./save";
-import { moveSpec, sampleBody } from "./sample";
+import { moveSpec, sampleBody, slipSpec } from "./sample";
 import { ENGLISH, LANGS, borrowedVoice } from "./i18n";
 import { tidy } from "../game/devices";
 
@@ -244,7 +245,16 @@ describe("Aunty corrects the posture", () => {
     const g = newGame("normal"); g.phase = "ride"; g.task = { kind: "reps", move, target: 10, done: 0 };
     expect(see(g, new Posture(), (t) => at(moveSpec(move, t)), 12000)).toEqual([]);
   });
-  it("has a line for everything she can say", () => { expect(FIX_LINES).toHaveLength(44); });
+  it("has a line for everything she can say", () => { 
+    const every = [...new Set(FIX_LINES.map((k) => k.split("_")[1]))].filter((k) => k !== "ease" && k !== "done"); expect(every.sort()).toEqual(Object.keys(TELL).sort());
+    for (const f of every) for (const n of ["1", "2", "g"]) expect(LINES[`fix_${f}_${n}` as keyof typeof LINES]?.speech).toMatch(/[\u0900-\u097f]/);
+  });
+  it("can point at the place of every mistake", () => {
+    for (const f of Object.keys(TELL) as Fault[]) { const m = markOf(f, at(SPECS.squatB), S, "l"); expect(m.bones.length).toBeGreaterThan(0); for (const a of m.arrows) expect(Math.hypot(a.to.x, a.to.y)).toBeCloseTo(1); }
+    const knees = markOf("knees", at(SPECS.squatB), S).arrows; expect(knees.map((a) => a.to.x)).toEqual([-1, 1]); // apart, never together
+    const crooked = at(SPECS.stand); crooked.lSho.x += 0.1; crooked.rSho.x += 0.1; expect(markOf("tilt", crooked, S).arrows[0].to.x).toBe(-1); // back over the hips
+    expect(markOf("up", at(SPECS.pakad), S).arrows[0].at).toMatchObject({ x: at(SPECS.pakad).rWri.x }); // the arm that stayed low
+  });
 });
 
 describe("listening", () => {
@@ -380,6 +390,9 @@ describe("the player's own workout", () => {
   it("counts a plank only when it is flat and straight", () => {
     expect(holdFault("plank", planked(), S, "normal", {})).toBeNull(); expect(holdFault("plank", at(SPECS.stand), S, "normal", {})).toBe("shape");
     const b = planked(); b.lHip.y = b.rHip.y = 0.86; expect(holdFault("plank", b, S, "normal", {})).toBe("sag"); expect(plank(b)!.sag).toBe(true);
+    const high = planked(); high.lHip.y = high.rHip.y = 0.58; expect(holdFault("plank", high, S, "normal", {})).toBe("pike"); expect(advice("plank", planked(), S, {})).toBeNull(); expect(advice("plank", planked(), S, { lKne: 120, rKne: 120 })).toBe("legs");
+    const far = planked(); for (const k of ["l", "r"] as const) { far[`${k}Wri`].x = 0.25; far[`${k}Elb`].x = 0.32; } expect(advice("plank", far, S, {})).toBe("hands");
+    const elbows = planked(); for (const k of ["l", "r"] as const) { elbows[`${k}Elb`] = { x: 0.4, y: 0.92, v: 1 }; elbows[`${k}Wri`] = { x: 0.24, y: 0.94, v: 1 }; } expect(advice("plank", elbows, S, {})).toBeNull(); // on the elbows, the hands lie in front
     const flat = planked(); for (const k of ["l", "r"] as const) flat[`${k}Wri`] = flat[`${k}Elb`] = { x: 0.35, y: 0.72, v: 1 };
     expect(holdFault("plank", flat, S, "normal", {})).toBe("shape"); // lying on the floor
   });
@@ -442,6 +455,37 @@ describe("only clean reps count", () => {
     expect(judged("squat", "normal", { deg: (d) => ({ ...d, lean: 60 }) })).toEqual({ ok: 0, why: Array(6).fill("lean") });
     expect(judged("squat", "normal", { spoil: (b) => { const m = (b.lAnk.x + b.rAnk.x) / 2; b.lKne.x = m - 0.015; b.rKne.x = m + 0.015; } })).toEqual({ ok: 0, why: Array(6).fill("knees") });
     expect(judged("reach", "normal", { deg: (d) => ({ ...d, lElb: 95, rElb: 95 }) }).ok).toBe(0); expect(judged("reach", "normal", { deg: (d) => ({ ...d, lSho: 100 }) }).ok).toBe(0);
+  });
+  it("checks the form of a lunge, a march, a reach and a punch too", () => {
+    expect(judged("lunge", "normal", { deg: (d) => ({ ...d, lean: 55 }) })).toEqual({ ok: 0, why: Array(12).fill("lean") }); expect(judged("lunge", "normal", { deg: (d) => ({ ...d, lean: 35 }) }).ok).toBe(12); // a lunge may lean a little
+    expect(judged("lunge", "normal", { spoil: (b) => { b.lKne.x = Math.max(b.lKne.x, b.lAnk.x + S.leg * 0.2); b.rKne.x = Math.min(b.rKne.x, b.rAnk.x - S.leg * 0.2); }, deg: (d) => ({ ...d, lKne: 110, rKne: 110 }) })).toEqual({ ok: 0, why: Array(12).fill("knee") });
+    expect(judged("march", "normal", { deg: (d) => ({ ...d, lean: -40 }) })).toEqual({ ok: 0, why: Array(12).fill("back") }); expect(judged("reach", "normal", { deg: (d) => ({ ...d, lean: -40 }) })).toEqual({ ok: 0, why: Array(6).fill("back") });
+    expect(judged("reach", "normal", { deg: (d) => ({ ...d, lElb: 95, rElb: 95 }) }).why[0]).toBe("elbow");
+    const crooked = (b: Body) => { for (const j of ["lSho", "rSho", "lElb", "rElb", "lWri", "rWri", "nose"] as const) b[j].x += S.torso * 0.4; }; expect(judged("punch", "normal", { spoil: crooked }).ok).toBe(0); expect(judged("reach", "normal", { spoil: crooked }).why[0]).toBe("tilt");
+  });
+  it("points out smaller mistakes without refusing the rep", () => {
+    const low = () => at(SPECS.squatB), off = low(); for (const j of ["lHip", "rHip"] as const) off[j].x += S.leg * 0.2; expect(advice("squat", off, S, {})).toBe("shift");
+    const close = low(); close.lAnk.x = S.cx - 0.02; close.rAnk.x = S.cx + 0.02; expect(advice("squat", close, S, {})).toBe("feet");
+    const side = low(); for (const j of Object.keys(side) as (keyof Body)[]) side[j].x = S.cx + (j.startsWith("l") ? -0.01 : 0.01); expect(advice("squat", side, S, {})).toBeNull();
+    for (const k of ["l", "r"] as const) side[`${k}Hee`].y -= S.leg * 0.06; expect(advice("squat", side, S, {})).toBe("heels");
+    for (const k of ["l", "r"] as const) side[`${k}Hee`].y = side[`${k}Toe`].y; expect(advice("squat", side, S, {})).toBeNull();
+    expect(advice("squat", low(), S, {})).toBeNull(); expect(advice("squat", at(SPECS.stand), S, {})).toBeNull();
+    expect(advice("lunge", low(), S, { lKne: 110, rKne: 115 }, "l")).toBe("trail"); expect(advice("lunge", low(), S, { lKne: 110, rKne: 168 }, "l")).toBeNull();
+  });
+  it("never says stand up before the angle agrees, even with few pictures", () => {
+    const c = newCounter(), w = newWatch(); judge("squat", c, w, at(SPECS.stand), S, "normal", { lKne: 178, rKne: 178 }, 230);
+    for (const knee of [108, 107]) { judge("squat", c, w, at(SPECS.squatB), S, "normal", { lKne: knee, rKne: knee }, 230); expect(c.hit).toBe(false); }
+    judge("squat", c, w, at(SPECS.squatB), S, "normal", { lKne: 100, rKne: 100 }, 230); expect(c.hit).toBe(true);
+  });
+  it("shows a mistake while it lasts, sooner than Aunty speaks, and takes the mark away after", () => {
+    const g = newGame("normal"), p = new Posture(); g.phase = "ride"; g.task = { kind: "reps", move: "squat", target: 10, done: 0 }; const see = (lean: number, ms: number) => { for (let t = 0; t < ms; t += 33) p.watch(g, at(SPECS.squatB), S, 33, false, false, { lean }); return p.live; };
+    expect(see(10, 1000)).toBeNull(); expect(see(62, 200)).toBeNull(); expect(see(62, 300)).toBe("lean"); expect(see(10, 200)).toBe("lean"); expect(see(10, 600)).toBeNull();
+  });
+  it("the sample player gets one march and one squat wrong, then does them well", () => {
+    for (const [move, f] of [["march", "march"], ["squat", "low"]] as const) {
+      const g = newGame("normal"); g.phase = "ride"; g.storyDone = true; g.rushInMs = 1e9; g.inspectCoolMs = Infinity; g.wallet = 500; g.task = { kind: "reps", move, target: 40, done: 0 };
+      for (let t = 0; t < 12000; t += 33) { g.distance = 5; step(g, 33, sampleBody(g, t, slipSpec), S); } expect(g.stats.slips).toEqual({ [f]: 1 }); expect(g.stats.cleanReps).toBeGreaterThan(2);
+    }
   });
   it("counts a squat filmed from the side, where the body leans forward and the hips go back", () => {
     const side = (b: Body) => { const x = 0.667, drop = Math.max(0, hipDrop(b, S)); for (const j of Object.keys(b) as (keyof Body)[]) b[j].x = x + (j.startsWith("l") ? -0.01 : 0.01); for (const k of ["l", "r"] as const) { b[`${k}Hip`].x += drop * 0.3; b[`${k}Sho`].x -= drop * 0.2; b[`${k}Kne`].x -= drop * 0.3; } };

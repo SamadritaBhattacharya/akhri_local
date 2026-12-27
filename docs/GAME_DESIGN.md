@@ -72,7 +72,7 @@ AI never counts reps. MediaPipe finds the joints in the browser, and a small sta
 
 - Everything is measured against your own standing position. The outline follows you and measures again when you move closer or further back and stand still.
 - "Down" and "up" have separate limits, so a shaky camera does not count twice.
-- Then `form.ts` judges the whole rep. It earns nothing if it was too small, if the back folded more than 50°, the knees fell in, the body leaned sideways, the arms stayed bent, or it was dropped in under 0.6 s. A big card says what to fix, with the degrees.
+- Then `form.ts` judges the whole rep. It earns nothing if it was too small, if the back folded more than 50° (45° in a lunge, 30° in a march) or leaned back more than 25° in a march or reach, the knees fell in, the body leaned sideways, the arms stayed bent, or it was dropped in under 0.6 s. A big card says what to fix, with the degrees.
 - A fault must last 40% of the rep, so one shaky moment is forgiven.
 - A bar fills while you go down and turns green when the rep is deep enough.
 - Half squats earn nothing on Fast local and Virar fast.
@@ -115,6 +115,8 @@ They roast effort only. Body, weight, looks, religion, caste, region and gender 
 
 She spots eleven mistakes, teases you once and says how to fix it. For example: "Haath upar, beta! Khana nahi khaya kya aaj?" If you correct it, she admits it.
 
+- The wrong part turns red on the body, with an arrow for the way to move. This comes after 0.3 s, before Aunty speaks. The three most common mistakes are on the scorecard.
+- She also points out smaller things without refusing the rep: heels lifting, hips off centre, feet too close, the other leg bending in a lunge, and arms or legs out of place in a plank.
 - She notices arms too low, not wide enough, outside the outline or shaking; hips too high or too low; leaning; knees falling inwards; low marching knees; short lunges; half punches.
 - A mistake must last 1.5 seconds, so she leaves you alone while you move into a pose. She does not repeat the same complaint within 14 seconds.
 - She only gives advice. Whether a rep counts is decided separately. Gentle Aunty has kind versions.

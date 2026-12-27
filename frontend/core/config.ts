@@ -29,11 +29,15 @@ export const FULL: Record<Exclude<MoveId, "jump"> | "sit", Record<Level, number>
 };
 /** Form that stops a rep from counting. */
 export const FORM = {
-  lean: 50, marchLean: 30, // the back, in degrees from upright
+  lean: 50, marchLean: 30, lungeLean: 45, back: 25, // the back, in degrees from upright. back: leaning backwards
   tilt: 0.27, // shoulders sideways from the hips, as a share of the torso
   angleWins: 0.7, // a squat whose knee angle is deep enough needs only this share of the hip drop
   straightKnee: 165, // this straight is standing up
+  lungeTilt: 0.5, // a side lunge leans a little by itself
   kneesIn: 0.7, // knee gap divided by ankle gap
+  lungeBent: 145, kneeInside: 0.14, trailBent: 130, // a side lunge: bent this far, the knee may be this share of the leg inside its foot, and the other knee stays straighter than this
+  shift: 0.13, feetClose: 0.5, heelUp: 0.07, // a squat: hips off centre and heels up as a share of the leg, feet as a share of the shoulders
+  handsOff: 0.35, legsBent: 145, // a plank: arms away from the shoulders as a share of the torso, and the knee angle
   armsStraight: 130, // elbows at the top of a reach
   faultShare: 0.4, faultMs: 150, // a fault must last this share of the rep, so one shaky moment is forgiven
   minMs: { squat: 600, lunge: 600, reach: 350 } as Partial<Record<MoveId, number>>, // faster than this is dropping, not lowering

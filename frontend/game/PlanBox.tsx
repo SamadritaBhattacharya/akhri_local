@@ -25,10 +25,10 @@ export function PlanBox({ plan, onPlan, quiet, level, sore }: { plan: Plan; onPl
     return () => { alive.current = false; ear.current?.stop(); };
   }, []);
 
-  const make = async (words: string) => {
+  const make = async (words: string, link = url) => {
     setState("busy");
     try {
-      const r = await (coach ? coachMe(words, mins, [...gear, more.trim()].filter(Boolean).join(", "), level) : makePlan(words, url.trim(), level)); if (!alive.current) return;
+      const r = await (coach ? coachMe(words, mins, [...gear, more.trim()].filter(Boolean).join(", "), level) : makePlan(words, link.trim(), level)); if (!alive.current) return;
       if (r.pain !== "none") return setState("pain");
       if (r.coach) setMins(r.coach.minutes);
       setDraft({ plan: { name: r.name || t("My own workout"), items: r.items, rounds: r.rounds ?? 1, coach: r.coach }, notes: r.notes ?? [] }); setState("");
@@ -58,7 +58,7 @@ export function PlanBox({ plan, onPlan, quiet, level, sore }: { plan: Plan; onPl
             <label htmlFor="more" className="mb-1 mt-3 block font-bold">{t("Something else")}</label><input id="more" maxLength={80} autoComplete="off" value={more} onChange={(e) => setMore(e.target.value)} onKeyDown={enter} className={field} /></div>
         </> : <>
           <div><label htmlFor="plan" className="mb-1 block font-bold">{t("Your exercises")}</label><textarea id="plan" rows={2} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={enter} placeholder="20 sec plank, 3 sets of 10 squats, 30 sec march…" className={field} /></div>
-          <div><label htmlFor="yt" className="mb-1 block font-bold">{t("Or a YouTube workout link")}</label><input id="yt" type="url" inputMode="url" maxLength={300} value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={enter} placeholder="https://youtu.be/…" className={field} /></div>
+          <div><label htmlFor="yt" className="mb-1 block font-bold">{t("Or a YouTube workout link")}</label><input id="yt" type="text" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={300} value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={enter} onPaste={(e) => { const link = e.clipboardData.getData("text").trim(); if (/^\S*youtu\S+$/i.test(link) && !url && !busy && state !== "mic") { e.preventDefault(); setUrl(link); void make(text, link); } }} placeholder="https://youtu.be/…" className={field} /></div>
         </>}
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn btn-go" disabled={busy || state === "mic" || !ready} onClick={() => void make(coach ? "" : text)}>{busy ? t("Making your plan") : t("Make my plan")}</button>

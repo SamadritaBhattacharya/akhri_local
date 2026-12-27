@@ -57,7 +57,7 @@ _each = re.compile(_word("each|har ek|sab|sabhi|dono|teeno|हर एक|सब|
 _not = re.compile(_word("no|not|without|except|skip|nahi|nahin|mat|bina|hata\\w*|नहीं|मत|बिना|हटा\\w*"), re.I)
 
 # Words around a list that are not exercises: "mujhe ... karna hai", "please".
-_filler = re.compile(_word("i|we|me|my|want|need|to|do|the|a|please|today|now|workout|exercises?|start|with|my|list|is|for|lets?|give|ok(?:ay)?|hello|hi|aunty|mujhe|mera|meri|aaj|ab|karna|karni|karne|karo|kar|karwa\\w*|karenge|hai|he|h|chahiye|bhi|sirf|bas|ke|ka|ki|mein|main|मुझे|आज|अब|करना|करनी|करने|करो|है|चाहिए|भी|सिर्फ") + r"|[\s!?.,:'\"()-]+", re.I)
+_filler = re.compile(_word("tabata|emom|amrap|i|we|me|my|want|need|to|do|the|a|please|today|now|workout|exercises?|start|with|my|list|is|for|lets?|give|ok(?:ay)?|hello|hi|aunty|mujhe|mera|meri|aaj|ab|karna|karni|karne|karo|kar|karwa\\w*|karenge|hai|he|h|chahiye|bhi|sirf|bas|ke|ka|ki|mein|main|मुझे|आज|अब|करना|करनी|करने|करो|है|चाहिए|भी|सिर्फ") + r"|[\s!?.,:'\"()-]+", re.I)
 
 # Names we are sure about, checked in this order. They read a list when the AI is away, and spot an exercise the model left out.
 _names = [(use, re.compile(_word(words), re.I)) for use, words in (
@@ -72,9 +72,17 @@ _names = [(use, re.compile(_word(words), re.I)) for use, words in (
     ("squat", r"(?:seat |free |half |full )?squats?|(?:uthak|uthhak)[\s-]?baithak|(?:स्क्वॉट|स्क्वाट|स्क्वैट)(?:्स)?|उठक[\s-]?बैठक"),
     ("march", r"(?:platform )?march(?:es|ing)?|high knees?|burpees?|(?:mountain )?climbers?|walk(?:ing)?|jog(?:ging)?|run(?:ning)?|cycling|cardio|hiit|मार्च|बर्पी(?:ज़|ज़|ज)?|हाई नी(?:ज़|ज़|ज)?|वॉक|रनिंग|जॉगिंग"),
 )]
+# Exercises one camera cannot count. The closest one it can count takes their place, and the player is told.
+_near = [(use, re.compile(_word(words), re.I)) for use, words in (
+    ("plank", r"crunch(?:es)?|(?:bicycle|reverse) crunch(?:es)?|sit[\s-]?ups?|(?:flutter|scissor) kicks?|leg raises?|russian twists?|v[\s-]?ups?|dead ?bugs?|bird ?dogs?|hollow holds?|supermans?|क्रंच(?:ेस)?|सिट[\s-]?अप(?:्स)?"),
+    ("squat", r"(?:romanian )?dead ?lifts?|glute bridges?|hip (?:thrusts?|bridges?)|calf raises?|leg press"),
+    ("march", r"step[\s-]?ups?|butt kicks?|(?:front |high )?kicks?|knee raises?|skaters?|stairs?|(?:zumba|dance|dancing)"),
+    ("reach", r"(?:bicep |hammer )?curls?|arm circles?|toe touch(?:es)?|shoulder (?:rolls?|shrugs?)|surya ?namaskar|sun salutations?|सूर्य ?नमस्कार"),
+    ("punch", r"(?:tricep |bench )?dips?|(?:bent[\s-]over )?rows?|chest (?:press|fl(?:y|ies|yes))|bench press"),
+)]
 
 _spelled = {"squat": "squat", "squats": "squat", "plank": "plank", "planks": "plank", "lunge": "lunge", "lunges": "lunge", "march": "march", "marching": "march", "burpees": "march", "jumps": "jump", "jumping": "jump", "punches": "punch"}
-_real = {"plant", "plants", "match", "lunch", "patch", "jumpy", "bench", "marsh"}  # close to an exercise, but words of their own
+_real = {"plant", "plants", "match", "lunch", "patch", "jumpy", "bench", "marsh", "crunch", "crunches", "lunches", "watch", "reach", "march", "jumper"}  # close to an exercise, but words of their own
 
 
 @dataclass
@@ -94,6 +102,11 @@ def _digits(text: str) -> str:
 
 def _tidy(said: str) -> str:
     """Take the "1." and "2)" out of a numbered list. They are places in the list, not amounts."""
+    said = re.sub(r"https?://\S+|(?:www\.)?youtu\.?be\S*", " ", said, flags=re.I)  # a link is not an exercise
+    said = re.sub(_word(r"(?:day|week|din|दिन)\s*\d{1,2}") + r"\s*[:.)\-–]?", ",", said, flags=re.I)  # "Day 1: 10 squats"
+    said = re.sub(rf"(?:({_num})\s+)?" + _word("dozen|darjan|दर्जन"), lambda m: str(int(12 * (_value(m[1]) if m[1] else 1))), said, flags=re.I)
+    said = re.sub(r"(\d+)\s*(?:s|secs?|seconds?)?\s*(?:on|work)\b[\s,/&-]*(?:and\s+)?(\d+)\s*(?:s|secs?|seconds?)?\s*(?:off|rest)\b", r"tabata \1 sec \2 sec rest", said, flags=re.I)  # "20 on, 10 off"
+    said = re.sub(r"\bemom\s*(?:for\s*)?(\d+)\s*(?:m|mins?|minutes?)\b", r"\1 rounds", said, flags=re.I)  # one round every minute
     nth = 1
     for m in re.finditer(r"(?<!\d)(\d{1,2})[.)](?=\s)", _digits(said)):
         if int(m[1]) == nth and (nth > 1 or not said[:m.start()].strip()):
@@ -159,9 +172,14 @@ def _segments(said: str) -> list[tuple[int, int]]:
     return [(a[1], b[0]) for a, b in pairwise(marks) if said[a[1]:b[0]].strip()]
 
 
+def _is_near(name: str) -> bool:
+    """Is this an exercise the camera cannot count, so that another one stands in for it?"""
+    return any(x.search(name) for _, x in _near) and not any(x.search(name) for _, x in _names)
+
+
 def _exercises(said: str) -> list[tuple[int, int, str]]:
     found: list[tuple[int, int, str]] = []
-    for use, name in _names:
+    for use, name in [*_names, *_near]:
         found += [(*m.span(), use) for m in name.finditer(said) if not any(m.start() < e and s < m.end() for s, e, _ in found)]
     for m in re.finditer(r"[a-z]{4,}", said, re.I):  # typing mistakes: "sqats", "plnk"
         word = m[0].lower()
@@ -240,7 +258,7 @@ def ground(said: str, raw: object, unclear: object = (), english: str = "") -> t
         before = [n for n, s in enumerate(spans) if s and s[0] < a.start]
         if before and not any(x.kind == "sets" for x in own[max(before, key=lambda n: spans[n][0])]):
             own[max(before, key=lambda n: spans[n][0])] += claim([a])
-    each = _each.search(said)
+    each, drill = _each.search(said), re.search(r"\btabata\b|\bamrap\b", said, re.I)
     shared = min((a for a in numbers if a.kind in ("reps", "seconds") and not a.weak), key=lambda a: abs(a.start - each.start()), default=None) if each else None
 
     made: list[tuple[int, dict, list[dict]]] = []
@@ -270,7 +288,7 @@ def ground(said: str, raw: object, unclear: object = (), english: str = "") -> t
             if seconds:
                 told.append(_note("reps_not_time", name, reps.value))
         elif seconds:
-            item["seconds"], item["use"] = seconds.value, "sit" if use == "squat" else use  # a squat with a time is held
+            item["seconds"], item["use"] = seconds.value, "sit" if use == "squat" and not drill else use  # a squat with a time is held, unless the clock is for repeating it
         elif reps:
             item["seconds"] = reps.value
             told.append(_note("as_seconds", name, reps.value))
@@ -289,6 +307,8 @@ def ground(said: str, raw: object, unclear: object = (), english: str = "") -> t
         for key, kind in (("reps", "most"), ("seconds", "longest"), ("sets", "sets")):
             if item[key] > (done.get(key) or 1) and not (key == "reps" and done["use"] not in MOVES):
                 told.append(_note(kind, name, done.get(key) or 1))
+        if done["use"] == r["use"] and _is_near(name):
+            told.append(_note("swap", name))
         if any(a.two for a in mine):
             told.append(_note("two_numbers", name, done.get("seconds") or done["reps"]))
         if not span and not mine:
@@ -446,11 +466,22 @@ def coach_plan(said: str, minutes: int, level: str) -> tuple[list[dict], list[di
     return fit_time(clean_plan(items, coach=True), minutes), [_note("gear", x) for x in odd], minutes, ", ".join(tools)
 
 
+# What a kind of workout is mostly made of.
+_styles = [(re.compile(_word(words), re.I), uses) for words, uses in (
+    (r"abs?|core|belly|tummy|six ?pack", ("plank", "march", "punch", "sit")), (r"legs?|glutes?|booty|thighs?|lower body", ("squat", "lunge", "sit", "march")),
+    (r"arms?|upper body|chest|shoulders?|back workout|biceps?|triceps?", ("punch", "reach", "plank", "door")), (r"cardio|hiit|fat burn\w*|zumba|danc\w+|aerobics?|tabata|jump rope", ("march", "jump", "punch", "squat")),
+    (r"yoga|stretch\w*|mobility|warm[\s-]?up|cool[\s-]?down|योग", ("reach", "patli", "march", "namaste")),
+)]
+_workout = re.compile(r"work ?out|exercis|fitness|training|\bgym\b|full body|(?:leg|arm|push|pull|chest|back)s? day|कसरत|व्यायाम|वर्कआउट|kasrat", re.I)
+
+
 def from_title(title: str, level: str) -> list[dict]:
-    """Nobody watched the video, so this is a workout in the style of its title: the exercises it names, then the usual ones."""
+    """Nobody watched the video, so this is a workout in the style of its title: the exercises it names, then the ones that suit it."""
     named = list(dict.fromkeys(k[2] for k in _exercises(title)))[:4]
-    if not named and not re.search(r"work ?out|exercis|fitness|training|\bgym\b|\babs\b|\bcore\b|full body|stretch|yoga|zumba|aerobic|tabata|कसरत|व्यायाम|वर्कआउट|योग|kasrat", title, re.I):
+    style = next((uses for words, uses in _styles if words.search(title)), ())
+    if not named and not style and not _workout.search(title):
         return []  # not a workout, so nothing is made up
     usual = coach_plan("", 10, level)[0]
-    items = [_usual(u, next(title[s:e] for s, e, x in _exercises(title) if x == u), level) for u in named] + [i for i in usual if i["use"] not in named]
-    return fit_time(clean_plan(items[:6], coach=True), max(5, min(30, minutes_in(title) or 10)))
+    items = [_usual(u, next(title[s:e] for s, e, x in _exercises(title) if x == u), level) for u in named] + [_usual(u, "", level) for u in style if u not in named]
+    items += [i for i in usual if i["use"] not in named and i["use"] not in style]
+    return fit_time(clean_plan(items[:6 if not style else max(4, len(named))], coach=True), max(5, min(30, minutes_in(title) or 10)))

@@ -122,7 +122,7 @@ POSES = ("handles", "door", "pakad", "patli", "namaste")
 
 def video_id(url: str) -> str:
     """Only the id is taken out of the link, so our server never opens an address a stranger typed."""
-    m = re.search(r"(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})(?![\w-])", url)
+    m = re.search(r"(?i:youtube(?:-nocookie)?\.com/(?:watch\?(?:[^#\s]*&)?v=|watch/|shorts/|embed/|live/|v/)|youtu\.be/)([\w-]{11})(?![\w-])", url)
     return m.group(1) if m else ""
 
 

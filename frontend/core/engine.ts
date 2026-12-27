@@ -40,7 +40,7 @@ export type Game = {
   treat: "chai" | "water"; watered: boolean; voiced: boolean; plan: Plan | null; steps: Step[]; stepNo: number; from: { progress: number; step: number }; restMs: number;
   form: boolean[]; inspect: { leftMs: number; got: number } | null; inspectCoolMs: number; // inspectCoolMs is Infinity when the checker must not come
   match: number; ok: Record<string, boolean>; inFrame: boolean; lostMs: number; extra: number; storyDone: boolean; rushes: number;
-  stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; voiceWins: number; inspections: number; skipped: number; rideMs: number; bestExcuse: string; did: Partial<Record<Use, number>>; deg: Partial<Record<MoveId, { n: number; sum: number; best: number }>> }; // did: reps of each move, seconds of each hold
+  stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; voiceWins: number; inspections: number; skipped: number; rideMs: number; bestExcuse: string; did: Partial<Record<Use, number>>; deg: Partial<Record<MoveId, { n: number; sum: number; best: number }>>; slips: Partial<Record<Fault, number>> }; // did: reps of each move, seconds of each hold
 };
 
 export const LEGS = STATIONS.length - 1;
@@ -96,7 +96,7 @@ export function newGame(level: Level, sore: Sore[] = [], adjust = 0, plan: Plan 
   const g = {
     level, adjust: plan ? 0 : adjust, sore, plan, steps: plan ? stepsOf(plan) : [], stepNo: 0, from: { progress: 0, step: 0 }, restMs: 0, treat: "chai", watered: false, voiced: false, form: [], inspect: null, inspectCoolMs: 0, phase: "warmup", phaseMs: 0, leg: 0, distance: 0, push: 0.2, expressMs: 0, wallet: RIDE.startWallet, brokeMs: null, combo: 0, bestCombo: 0,
     taskNo: 0, counter: newCounter(), watch: newWatch(), depth: 0, fault: null, idleMs: 0, idleN: 0, rushInMs: RIDE.rush.everyS * 1000, match: 0, ok: {}, inFrame: true, lostMs: 0, extra: 0, storyDone: false, rushes: 0,
-    stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, voiceWins: 0, inspections: 0, skipped: 0, rideMs: 0, bestExcuse: "", did: {}, deg: {} },
+    stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, voiceWins: 0, inspections: 0, skipped: 0, rideMs: 0, bestExcuse: "", did: {}, deg: {}, slips: {} },
   } as unknown as Game;
   g.task = { kind: "reps", move: "march", target: 12, done: 0 };
   return g;
@@ -368,6 +368,9 @@ function arrive(g: Game, out: GameEvent[]) {
   setTask(g, makeTask(g));
 }
 
+/** Remember a mistake, so the scorecard can say what to work on. */
+export const slip = (g: Game, f: Fault) => { g.stats.slips[f] = (g.stats.slips[f] ?? 0) + 1; };
+
 function doReps(g: Game, dtMs: number, body: Body, stand: Stand, deg: Deg, out: GameEvent[], free: boolean) {
   const t = g.task;
   if (t.kind !== "reps") return;
@@ -376,7 +379,7 @@ function doReps(g: Game, dtMs: number, body: Body, stand: Stand, deg: Deg, out: 
   if (!e) return;
   g.idleMs = 0; g.idleN = 0;
   if (e.why) {
-    if (!free) { g.combo = 0; g.stats.badReps++; mark(g, false); }
+    if (!free) { g.combo = 0; g.stats.badReps++; slip(g, e.why); mark(g, false); }
     out.push({ type: "rep", good: false, pay: 0, why: e.why, deg: e.deg });
     return;
   }

@@ -31,6 +31,8 @@ export function noteText({ kind, said, n = 0 }: PlanNote): string {
     case "gear": return t("I can't plan with “{said}” yet, so I left it out.", { said });
     case "video": return t("This comes from the video “{said}”. AI can miss things, so check the numbers.", { said });
     case "not_workout": return t("“{said}” doesn't look like a workout video to me.", { said });
+    case "style": return t("You didn't name exercises in “{said}”, so this is my idea. Change what doesn't fit.", { said });
+    case "swap": return t("The camera can't count “{said}”, so I chose the closest one it can.", { said });
     case "title": return t("I only read the title, “{said}”. The exercises are my guess, so change what doesn't fit.", { said });
   }
 }

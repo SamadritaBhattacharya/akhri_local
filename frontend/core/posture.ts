@@ -2,26 +2,27 @@
 // It only gives advice. form.ts decides what counts. Form that can hurt somebody comes first, before any other remark.
 import { SPECS, visible, type Body, type Stand } from "./body";
 import type { Deg } from "./angles";
-import { FORM } from "./config";
-import { kneesIn, sideways, type Fault } from "./form";
+import { advice, faults, holdFault, sideways, type Fault } from "./form";
 import type { Game } from "./engine";
 import { LINES, type LineId } from "./lines";
-import { PLANK_LINE, hipDrop, plank } from "./moves";
+import { hipDrop } from "./moves";
 
 /** Form that can cause an injury, with the plain instruction for the screen. Drafts: these need a trainer's review. */
 export const RISK: Partial<Record<Fault, string>> = {
-  knees: "Careful: push your knees out, over your toes", lean: "Careful: chest up, back straight", fast: "Careful: go down slowly, count to three", sag: "Careful: lift your hips into one straight line",
+  knees: "Careful: push your knees out, over your toes", knee: "Careful: push your knees out, over your toes", lean: "Careful: chest up, back straight", fast: "Careful: go down slowly, count to three", sag: "Careful: lift your hips into one straight line",
 };
-const RISK_MS: Partial<Record<Fault, number>> = { knees: 300, lean: 350, sag: 800 }; // a squat is only low for a moment
+const RISK_MS: Partial<Record<Fault, number>> = { knees: 300, knee: 350, lean: 350, sag: 800 }; // a squat is only low for a moment
+const SOON_MS: Partial<Record<Fault, number>> = { shift: 600, heels: 600, trail: 600, feet: 600, back: 600, still: 200 }; // these also show only while the player is low
+const SHOW_MS = 300, FADE_MS = 500; // the red mark on the body comes sooner than the voice, and stays long enough to be seen
 const FAST_MS = 150; // from the start of a squat to three quarters down
-const REP: Fault[] = ["low", "march", "up", "lunge", "punch", "lean", "knees", "tilt", "fast"]; // a clean rep proves these are fixed
+const REP: Fault[] = ["low", "march", "up", "elbow", "lunge", "punch", "hop", "lean", "knees", "knee", "back", "tilt", "fast"]; // a clean rep proves these are fixed
 const LAST_MS = 1500; // a mistake must last this long, so a player on the way into a pose is left alone
 const AGAIN_MS = 14000; // do not nag about the same thing
 
 /** What is wrong right now, or null. */
 export function look(g: Game, b: Body, s: Stand, deg: Deg = {}): Fault | null {
   const t = g.task;
-  if (t.kind === "hold" && t.hold === "plank") { const p = plank(b); return p && p.flat && p.sag && p.line < PLANK_LINE ? "sag" : null; }
+  if (t.kind === "hold" && t.hold === "plank") { const f = holdFault("plank", b, s, g.level, deg); return f === "shape" ? null : f ?? advice("plank", b, s, deg); }
   if (!visible(b)) return null;
   const tilt = sideways(b, s);
   if (t.kind === "pose") {
@@ -30,15 +31,14 @@ export function look(g: Game, b: Body, s: Stand, deg: Deg = {}): Fault | null {
     if (!g.ok.hips) return spec.drop ? "low" : hipDrop(b, s) > 0.12 ? "tall" : null;
     for (const [arm, upper, fore] of [[spec.armL, "armLu", "armLf"], [spec.armR, "armRu", "armRf"]] as const) {
       if (g.ok[upper] && g.ok[fore]) continue;
+      if (g.ok[upper] && Math.abs(arm[0] - arm[1]) < 30) return "elbow"; // the arm is in the right place, only not straight
       return arm[0] >= 150 ? "up" : arm[0] >= 70 && arm[0] <= 110 ? "side" : "shape";
     }
     return tilt ? "tilt" : null;
   }
-  const squat = t.kind === "hold" || t.move === "squat";
-  if (squat && hipDrop(b, s) > 0.12 && (deg.lean ?? 0) > FORM.lean) return "lean";
-  if (squat && kneesIn(b, s)) return "knees";
-  if (t.kind !== "reps" || t.move === "lunge") return null;
-  return tilt ? "tilt" : null;
+  const move = t.kind === "hold" ? "squat" : t.move, side = g.counter.side;
+  if (move === "lunge" && g.counter.phase !== "out") return null; // walking into place
+  return faults(move, b, s, deg, side)[0] ?? advice(move, b, s, deg, side);
 }
 
 export class Posture {
@@ -54,6 +54,8 @@ export class Posture {
   private warned = 0; private dropAt = 0; private quick = 0; private high = true;
   /** The risk that was just spoken about, for the screen. */
   risk: Fault | null = null;
+  /** The mistake to show on the body right now. */
+  live: Fault | null = null; private liveAt = 0;
 
   /** Two squats in a row that fall instead of being lowered. */
   private falling(g: Game, b: Body, s: Stand): boolean {
@@ -69,8 +71,8 @@ export class Posture {
   watch(g: Game, b: Body | null, s: Stand | null, dt: number, free: boolean, gentle: boolean, deg: Deg = {}): LineId | null {
     this.clock += dt;
     if (b !== this.seen) { this.gap += (Math.min(500, this.clock - this.seenAt) - this.gap) * 0.3; this.seen = b; this.seenAt = this.clock; }
-    if (!b || !s || (g.phase !== "ride" && g.phase !== "warmup")) { this.ms = 0; return null; }
-    if (this.task !== g.task) { this.task = g.task; this.ms = 0; this.flips = 0; this.matched = false; this.fault = null; }
+    if (!b || !s || (g.phase !== "ride" && g.phase !== "warmup")) { this.ms = 0; this.live = null; return null; }
+    if (this.task !== g.task) { this.task = g.task; this.ms = 0; this.flips = 0; this.matched = false; this.fault = this.live = null; }
     let now = look(g, b, s, deg);
     if (this.falling(g, b, s)) { this.quick = 0; this.rep = { fault: "fast", until: this.clock + 3000 }; }
     if (g.task.kind === "pose") { // in and out of the outline means shaky arms
@@ -80,6 +82,7 @@ export class Posture {
       if (this.flips >= 2 && !m && now !== "low" && now !== "tall") now = "still";
     }
     this.ms = now && now === this.fault ? this.ms + dt : 0; this.fault = now;
+    if (now && this.ms > (g.task.kind === "pose" ? LAST_MS / 2 : SHOW_MS)) { this.live = now; this.liveAt = this.clock; } else if (this.clock - this.liveAt > FADE_MS) this.live = null;
 
     if (this.waiting) {
       if (this.clock > this.waiting.until) { this.waiting = null; this.praise = false; }
@@ -87,7 +90,7 @@ export class Posture {
     }
     if (this.rep && this.clock > this.rep.until) this.rep = null;
     const risky = now && RISK_MS[now] && this.ms > RISK_MS[now]! ? now : null;
-    const bad = risky ?? this.rep?.fault ?? (this.ms > (now === "still" ? 200 : (now && RISK_MS[now]) ?? LAST_MS) ? now : null);
+    const bad = risky ?? this.rep?.fault ?? (this.ms > ((now && (RISK_MS[now] ?? SOON_MS[now])) ?? LAST_MS) ? now : null);
     if (!bad || !free || this.clock - (this.told[bad] ?? -Infinity) < AGAIN_MS) return null;
     this.rep = null; this.told[bad] = this.clock; this.praise = false; this.waiting = { fault: bad, until: this.clock + 9000 };
     this.risk = RISK[bad] ? bad : null;

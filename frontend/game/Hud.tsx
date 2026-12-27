@@ -1,10 +1,11 @@
 "use client";
-import { Check, Coffee, FastForward, Flame, Gift, GlassWater, Hand, Languages, Mic, Pause, SkipForward, TicketCheck, WifiOff, type LucideIcon } from "lucide-react";
+import { Check, Coffee, FastForward, Flame, Gift, GlassWater, Hand, Languages, type LucideIcon, Mic, Pause, SkipForward, TicketCheck, TriangleAlert, WifiOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { HOLDS, MOVES, POSES, RIDE, type Level, type MoveId, STATIONS, TIPS } from "@/core/config";
 import type { Game, Item, Step, Use } from "@/core/engine";
 import { LEGS, canSkip, ladoosOf, exerciseOf, pointsOf, progressOf, speedOf } from "@/core/engine";
-import { WHY } from "@/core/form";
+import { TELL } from "@/core/fix";
+import type { Fault } from "@/core/form";
 import { CHAPTERS, beat } from "@/core/story";
 import { ENGLISH, formal, t, translated, type Lang } from "@/core/i18n";
 import { WHO_NAME, type Who } from "@/core/lines";
@@ -14,11 +15,11 @@ export type Story = { stage: "speaking" | "listening" | "thinking"; heard: strin
 /** The hand that is up while a question is open, and how long it has been held, 0 to 1. */
 export type Raise = { side: 0 | 1; fill: number } | null;
 /** A plain copy of what the screen needs, taken ten times a second. */
-export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; beat: string; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: { text: string; use: Use } | null; depth: number | null; deep: boolean; move: MoveId | null; fault: string; canSkip: boolean; idle: number; ladoos: number; level: Level; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
+export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; beat: string; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: { text: string; use: Use } | null; depth: number | null; deep: boolean; move: MoveId | null; fault: Fault | null; canSkip: boolean; idle: number; ladoos: number; level: Level; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
 /** The joint angle that matters now, and what the last rep reached. */
-export type Form = { name: string; now: number | null; good: number; deep: "low" | "high"; risk: string } | null;
+export type Form = { name: string; now: number | null; good: number; deep: "low" | "high"; risk: string; live: Fault | null } | null;
 /** A rep that did not count, and why. Stays until the next one is judged. */
-export type Miss = { id: number; why: string; detail: string } | null;
+export type Miss = { id: number; why: Fault; detail: string } | null;
 /** The mic during the workout. */
 export type Ear = { state: "off" | "on" | "hearing" | "thinking"; heard: string; lang?: string };
 
@@ -32,7 +33,7 @@ export function snap(g: Game): Snap {
     : { title: k.own ? HOLDS[k.hold].name : "Hold the squat", hint: k.own ? HOLDS[k.hold].hint : "Stay low for bonus money. Stand up any time.", done: Math.floor(k.heldMs / 1000), target: k.needMs / 1000, kind: "hold", left: 0, rush: false, fill: k.heldMs / k.needMs };
   const total = { warmup: RIDE.warmupSeconds, countdown: RIDE.countdownSeconds, station: RIDE.stationSeconds, chai: RIDE[g.treat].seconds, rest: g.restMs / 1000, cooldown: RIDE.cooldownSeconds }[g.phase as "warmup"] ?? 0;
   return { phase: g.phase, left: Math.max(0, Math.ceil(total - g.phaseMs / 1000)), leg: g.leg, progress: Math.min(1, progressOf(g)), speed: speedOf(g), wallet: Math.floor(g.wallet), broke: g.brokeMs === null ? null : Math.ceil(g.brokeMs / 1000), combo: g.combo, express: Math.ceil(g.expressMs / 1000), beat: g.steps[g.stepNo] ? beat(g.steps[g.stepNo], g.stepNo, g.sore) : "", task: { ...task, asked, set, cue: step && g.plan?.coach ? TIPS[step.use] : "" }, next: g.phase === "rest" || g.phase === "countdown" ? { text: step && k.own ? stepText(step) : task.kind === "pose" ? t(task.title) : task.kind === "hold" ? `${t("{n} seconds", { n: task.target })} ${t(task.title)}` : `${task.target} ${t(task.title)}`, use: exerciseOf(k) } : null,
-    depth: k.kind === "reps" && (g.phase === "ride" || g.phase === "warmup") ? Math.round(g.depth * 100) / 100 : null, deep: g.counter.hit, move: k.kind === "reps" ? k.move : null, fault: k.kind === "hold" && g.phase === "ride" && g.fault ? (g.fault === "shape" ? "Get into the pose" : g.fault === "sag" ? "Lift your hips" : WHY[g.fault] ?? "") : "", canSkip: canSkip(g), idle: g.idleN, ladoos: ladoosOf(g), level: g.level,
+    depth: k.kind === "reps" && (g.phase === "ride" || g.phase === "warmup") ? Math.round(g.depth * 100) / 100 : null, deep: g.counter.hit, move: k.kind === "reps" ? k.move : null, fault: k.kind === "hold" && g.phase === "ride" && g.fault ? g.fault : null, canSkip: canSkip(g), idle: g.idleN, ladoos: ladoosOf(g), level: g.level,
     inFrame: g.inFrame, points: pointsOf(g), rideMs: g.stats.rideMs, treat: g.treat, watered: g.watered, inspect: g.inspect && { left: Math.ceil(g.inspect.leftMs / 1000), need: RIDE.inspect.need - g.inspect.got } };
 }
 
@@ -58,8 +59,10 @@ const CUE: Record<MoveId, [string, string]> = { squat: ["Go lower", "Now stand u
 function Cue({ s, form, miss }: { s: Snap; form: Form; miss: Miss }) {
   const riding = s.phase === "ride";
   if (form?.risk && riding) return <div role="alert" className="cue pop bg-stop text-white"><p className="khand">{formal(form.risk)}</p>{translated() && formal(form.risk) !== form.risk && <span lang="en" className="mt-1 block text-lg leading-tight max-md:text-sm">{form.risk}</span>}</div>;
-  const no = miss && (riding || s.phase === "warmup") ? miss.why : s.fault;
-  if (no) return <div key={miss?.id ?? "hold"} role="status" className="cue pop bg-coral text-ink"><p className="khand"><span className="opacity-75">{miss ? t("Not counted") : t("The clock is waiting:")}</span> {t(no)}</p>{miss?.detail && <p className="mt-1 text-base font-bold leading-tight tabular-nums max-md:text-xs">{miss.detail}</p>}</div>;
+  const no = miss && (riding || s.phase === "warmup") ? miss.why : s.fault, live = form?.live;
+  if (no) return <div key={miss?.id ?? "hold"} role="status" className="cue pop bg-coral text-ink"><p className="khand"><span className="opacity-75">{miss ? t("Not counted") : t("The clock is waiting:")}</span> {t(no === "shape" && s.task.kind === "hold" ? "Get into the pose" : TELL[no].fix)}</p>{!(no === "shape" && s.task.kind === "hold") && <p className="mt-1 text-xl font-bold leading-tight tabular-nums max-md:text-xs">{miss?.detail || t(TELL[no].wrong)}</p>}</div>;
+  // Seen while it happens, so there is still time to put this rep right.
+  if (live && (riding || s.phase === "warmup")) return <div key={live} role="status" className="cue pop bg-signal text-ink"><p className="khand flex items-center justify-center gap-2"><TriangleAlert aria-hidden className="size-[1em] shrink-0" strokeWidth={2.8} />{t(TELL[live].fix)}</p><p className="mt-1 text-xl font-bold leading-tight max-md:text-xs">{t(TELL[live].wrong)}</p></div>;
   if (s.depth !== null && s.move) return <div className={`cue relative overflow-hidden ${s.deep ? "bg-[#7df0c0]" : "bg-ink/85"}`}>
     <span aria-hidden className="absolute inset-0 origin-left bg-signal transition-transform duration-75 ease-linear" style={{ transform: `scaleX(${s.deep ? 0 : s.depth})` }} />
     <p className={`khand relative flex items-center justify-center gap-2 ${s.deep ? "text-ink" : "text-cream"}`}>{s.deep && <Check aria-hidden className="size-[1em]" strokeWidth={3.5} />}{t(CUE[s.move][s.deep ? 1 : 0])}</p>

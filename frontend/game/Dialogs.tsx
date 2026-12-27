@@ -1,4 +1,6 @@
 "use client";
+import { TELL } from "@/core/fix";
+import type { Fault } from "@/core/form";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Game } from "@/core/engine";
 import { LEGS, pointsOf } from "@/core/engine";
@@ -54,7 +56,7 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
   const stats: [string, string][] = [[`${points}`, t("points")], [`₹${Math.round(s.earned)}`, t("earned")], [`₹${Math.round(s.spent)}`, t("spent on comfort")], [`${s.argumentsWon}`, t("arguments won")], [`${s.voiceWins}`, t("voice tasks won")], [`${s.poses}`, t("outlines filled")], [`${g.bestCombo}`, t("best combo")], ...(sample ? [] : [[`${progress.streak}`, t("day streak")] as [string, string]])];
   const squat = s.deg.squat;
   if (squat) stats.push([`${Math.round(squat.sum / squat.n)}°`, t("average knee angle")], [`${squat.best}°`, t("deepest squat")]);
-  const said = s.bestExcuse;
+  const said = s.bestExcuse, judged = s.cleanReps + s.badReps, slips = (Object.entries(s.slips) as [Fault, number][]).sort((a, b) => b[1] - a[1]).slice(0, 3);
 
   // Aunty's last word, written from this ride's real numbers.
   useEffect(() => {
@@ -103,6 +105,11 @@ export function Scorecard({ g, progress, before, sample, gentle, onAgain }: { g:
           {squat && <p className="text-lg md:col-span-2">{t("180° is standing straight and 90° is a chair-deep squat. One camera can only estimate this, so expect it to be a few degrees off.")}</p>}
           {said && <p className="border-t-2 border-dashed border-ink/40 pt-6 text-2xl max-md:text-lg font-bold md:col-span-2"><span className="khand block text-xl text-mauve">{t("Best excuse")}</span>“{said}”{meaning && <span lang="en" className="mt-2 block text-xl font-normal">{meaning}</span>}</p>}
         </div>
+        {judged > 0 && <section aria-labelledby="form" className="mt-6 rounded-3xl border border-cream/12 bg-ink/75 p-5 md:p-7">
+          <h2 id="form" className="khand text-4xl font-bold max-md:text-2xl"><span className="tabular-nums text-signal">{Math.round((s.cleanReps / judged) * 100)}%</span> {t("of your reps were clean")}</h2>
+          {slips.length > 0 ? <><p className="mt-1 text-lg">{t("Work on this next time:")}</p>
+            <ol className="mt-3 grid gap-3 md:grid-cols-3">{slips.map(([f, n]) => <li key={f} className="rounded-xl bg-cream/10 p-4"><p className="text-lg leading-snug">{t(TELL[f].wrong)} <b className="tabular-nums text-signal">× {n}</b></p><p className="khand mt-1 text-2xl font-bold leading-tight text-[#7df0c0] max-md:text-xl">{t(TELL[f].fix)}</p></li>)}</ol></> : <p className="mt-1 text-lg">{t("Every rep counted. Aunty is speechless.")}</p>}
+        </section>}
         {!sample && <Today p={progress} />}
         <div className="mt-8 flex flex-wrap gap-3"><button className="btn btn-go" onClick={onAgain}>{won ? t("Ride again") : t("Catch the next one")}</button><button className="btn btn-paper" disabled={!pdf} onClick={() => void share()}>{t("Share PDF")}</button><button className="btn btn-paper" disabled={!pdf} onClick={download}>{t("Download PDF")}</button></div>
         <p role="status" className="mt-4 min-h-8 text-xl">{note}</p>

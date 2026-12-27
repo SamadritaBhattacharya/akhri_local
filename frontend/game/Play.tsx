@@ -2,7 +2,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Angles, goalOf, labels, lift } from "@/core/angles";
-import { WHY, isFull, working } from "@/core/form";
+import { markOf } from "@/core/fix";
+import { isFull, working, type Fault } from "@/core/form";
 import { SPECS, buildShape, mix, shapeToBody, visible, standingStraight, SAMPLE_STAND, type Body, type Stand } from "@/core/body";
 import { Fitter } from "@/core/fit";
 import { HandPick, viewFor } from "@/core/frame";
@@ -12,7 +13,7 @@ import { LEGS, boardNow, buy, changePlan as swapPlan, newGame, noteAngle, payVoi
 import { SQUAT_BAR, hipDrop } from "@/core/moves";
 import { LANGS, lang, lineText, loadLang, t as tr, type Lang } from "@/core/i18n";
 import { LINES, type LineId, type Who } from "@/core/lines";
-import { coachSpec, sampleBody, sampleSpec, targetSpec } from "@/core/sample";
+import { coachSpec, sampleBody, slipSpec, targetSpec } from "@/core/sample";
 import { PREFS, PROGRESS, afterRide, load, save, soreOf, todayOf, type Prefs, type Progress } from "@/core/save";
 import { EXAMPLES } from "@/core/example";
 import { signal } from "@/core/signal";
@@ -74,7 +75,7 @@ export default function Play() {
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const tracker = useRef<PoseTracker | null>(null), mic = useRef<Mic | null>(null), beat = useRef<Beat | null>(null);
-  const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter()), posture = useRef(new Posture()), angles = useRef(new Angles()), warnUntil = useRef(0);
+  const game = useRef<Game | null>(null), stand = useRef<Stand | null>(null), fit = useRef(new Fitter()), posture = useRef(new Posture()), angles = useRef(new Angles()), warnUntil = useRef(0), missed = useRef<{ fault: Fault; side: "l" | "r" | null; until: number } | null>(null);
   const deaf = useRef(false); // the player muted the mic
   const hold = useRef({ paused: false, thinking: false, pain: false, voice: false });
   const run = useRef(0); // changes when a ride ends, so late replies are dropped
@@ -372,9 +373,9 @@ export default function Play() {
     const g = game.current; if (!g) return;
     const float = (text: string, good: boolean) => { const id = ++payId.current; setPays((p) => [...p.slice(-4), { id, text, good }]); setTimeout(() => setPays((p) => p.filter((x) => x.id !== id)), 900); };
     for (const e of events) switch (e.type) {
-      case "rep": if (e.good) { posture.current.goodRep(); sfx.coin(g.combo); if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); setMiss(null); } else {
+      case "rep": if (e.good) { posture.current.goodRep(); sfx.coin(g.combo); missed.current = null; if (e.pay) float(`+₹${Math.round(e.pay * 10) / 10}`, true); setMiss(null); } else {
         sfx.bad(); const why = e.why ?? "low", goal = goalOf(g.task), angle = goal && g.task.kind === "reps" && e.deg !== null && e.deg !== undefined && !isFull(g.task.move, e.deg, g.level); // a number only when the number is the problem
-        setMiss({ id: ++payId.current, why: WHY[why] ?? "Do the full move", detail: angle ? tr(goal.deep === "low" ? "You reached {a}°. It needs {b}° or less" : "You reached {a}°. It needs {b}° or more", { a: e.deg!, b: goal.full[g.level] }) : "" }); posture.current.badRep(why);
+        setMiss({ id: ++payId.current, why, detail: angle ? tr(goal.deep === "low" ? "You reached {a}°. It needs {b}° or less" : "You reached {a}°. It needs {b}° or more", { a: e.deg!, b: goal.full[g.level] }) : "" }); posture.current.badRep(why); missed.current = { fault: why, side: g.counter.side, until: performance.now() + 3500 };
         const id = payId.current; setTimeout(() => setMiss((m) => (m?.id === id ? null : m)), 3500);
       } break;
       case "task_done": sfx.win(); break;
@@ -463,7 +464,7 @@ export default function Play() {
       const g = newGame(prefs.level, soreOf(prefs), isSample ? 0 : progress.adjust, !isSample && plan.items.length ? plan : null);
       if (prefs.gentle || isSample) g.inspectCoolMs = Infinity; // Gentle Aunty keeps the ticket checker away too
       if (isSample) { g.leg = Math.min(LEGS - 1, Math.max(0, Number(new URLSearchParams(location.search).get("leg")) || 0)); boardNow(g, scenes ? 60 : 7); stand.current = SAMPLE_STAND; } else { stand.current = null; fit.current = new Fitter(); posture.current = new Posture(); angles.current = new Angles(); preload(FIX_LINES.filter((k) => prefs.gentle ? k.endsWith("_g") : !k.endsWith("_g"))); }
-      warnUntil.current = 0; setForm(null); setMiss(null);
+      warnUntil.current = 0; missed.current = null; setForm(null); setMiss(null);
       if (!isSample && prefs.skipWarmup) boardNow(g);
       game.current = g; live.broke = false; live.mood = 0; live.speed = 0;
       setGuest("coach"); setHud(snap(g)); setScreen(isSample ? "ride" : "calibrate");
@@ -487,7 +488,7 @@ export default function Play() {
       const dt = Math.min(100, now - last); last = now;
       const g = game.current; if (!g || !canvas.current) return;
       const t = tracker.current; let body: Body | null = null;
-      if (t) body = t.read(now); else if (sample) body = sampleBody(g, now);
+      if (t) body = t.read(now); else if (sample) body = sampleBody(g, now, slipSpec);
       st.begin();
       const aspect = t ? t.aspect : canvas.current!.width / canvas.current!.height;
       if (!sample) st.view = viewFor(canvas.current!.clientWidth, canvas.current!.clientHeight);
@@ -544,7 +545,7 @@ export default function Play() {
       if (game.current !== g) return;
       live.speed += ((frozen ? 0 : speedOf(g)) - live.speed) * (1 - Math.exp(-dt / 450));
       live.broke = g.brokeMs !== null; b.speed = frozen ? 0 : speedOf(g); b.combo = g.combo; b.on = g.phase === "ride";
-      live.coach = sample ? sampleSpec(g, now) : coachSpec(g, now);
+      live.coach = sample ? slipSpec(g, now) : coachSpec(g, now);
       if (body && stand.current) squatting.current = hipDrop(body, stand.current) > SQUAT_BAR.easy;
       live.treatLeft = g.phase === "chai" ? 1 - g.phaseMs / (RIDE[g.treat].seconds * 1000) : g.phase === "station" ? 1 - Math.max(0, g.phaseMs) / (RIDE.stationSeconds * 1000) : Math.max(0, (sip.current - now) / 8000);
       const urgent = g.brokeMs !== null ? g.brokeMs : g.task.kind === "pose" && g.phase === "ride" ? g.task.leftMs : g.phase === "countdown" ? 1000 : g.phase === "rest" && g.restMs - g.phaseMs < 3200 ? 1000 : Infinity;
@@ -556,13 +557,17 @@ export default function Play() {
         st.outline(buildShape(shown, base), aspect, { ok: g.task.kind === "pose" ? g.ok : {}, fill: g.task.kind === "reps" ? 0 : g.task.heldMs / g.task.needMs });
       }
       const risky = now < warnUntil.current;
-      if (body && !sample) st.points(body, aspect, true, risky);
-      const shape = sample ? live.sampleStand && shapeToBody(buildShape(sampleSpec(g, now), live.sampleStand)) : body;
+      if (body && !sample) st.points(body, aspect, true);
+      // Where the mistake is: this rep's last one, what stops the hold, or what is wrong right now.
+      const shape = sample ? live.sampleStand && shapeToBody(buildShape(slipSpec(g, now), live.sampleStand)) : body;
+      const slip = missed.current && now < missed.current.until ? missed.current : null, watching = !frozen && (g.phase === "ride" || g.phase === "warmup"), size = sample ? live.sampleStand : stand.current;
+      const wrong = !watching ? null : slip?.fault ?? (g.task.kind === "hold" && g.phase === "ride" ? g.fault : null) ?? posture.current.live;
+      if (shape && size && wrong && !(wrong === "shape" && g.task.kind === "hold")) st.mark(markOf(wrong, shape, size, slip ? slip.side : g.counter.side, g.ok), shape, aspect, now);
       if (body && shape && !frozen && (g.phase === "ride" || g.phase === "warmup" || g.phase === "argue")) st.angles(shape, aspect, labels(angles.current, g.task, sample ? shape : body, g.level), risky);
       legless = body && !sample && !frozen && !planking && !visible(body, ["lHip", "rHip", "lKne", "rKne"]) ? legless + dt : 0;
       if (now - hudAt > 100) { hudAt = now; setHud(snap(g)); setLegsLost(legless > 1200);
-        const goal = goalOf(g.task), at = goal && working(g.task.kind === "reps" ? g.task.move : "sit", angles.current.now, g.counter.side), risk = risky && posture.current.risk ? RISK[posture.current.risk]! : "";
-        setForm(goal ? { name: goal.name, now: at === null ? null : Math.round(at), good: goal.full[g.level], deep: goal.deep, risk } : risk ? { name: "", now: null, good: 0, deep: "low", risk } : null);
+        const goal = goalOf(g.task), at = goal && working(g.task.kind === "reps" ? g.task.move : "sit", angles.current.now, g.counter.side), risk = risky && posture.current.risk ? RISK[posture.current.risk]! : "", live = watching ? posture.current.live : null;
+        setForm(goal ? { name: goal.name, now: at === null ? null : Math.round(at), good: goal.full[g.level], deep: goal.deep, risk, live } : risk || live ? { name: "", now: null, good: 0, deep: "low", risk, live } : null);
       }
     };
     raf = requestAnimationFrame(frame);

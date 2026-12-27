@@ -32,14 +32,14 @@ export function hipDrop(b: Body, s: Stand): number {
 export const SQUAT_BAR: Record<Level, number> = { easy: 0.13, normal: 0.25, beast: 0.29 };
 
 /** A plank seen from the side. `line` is the angle at the hip: 180 is one straight line. */
-export function plank(b: Body): { flat: boolean; line: number; sag: boolean; up: boolean } | null {
+export function plank(b: Body): { side: "l" | "r"; flat: boolean; line: number; sag: boolean; up: boolean } | null {
   const sure = (k: "l" | "r") => Math.min(b[`${k}Sho`].v, b[`${k}Hip`].v, b[`${k}Kne`].v), k = sure("l") >= sure("r") ? "l" : "r";
   if (sure(k) < 0.4) return null;
   const s = b[`${k}Sho`], h = b[`${k}Hip`], n = b[`${k}Kne`], dx = n.x - s.x, dy = n.y - s.y;
   const a = Math.atan2(s.y - h.y, s.x - h.x) - Math.atan2(n.y - h.y, n.x - h.x), line = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * (180 / Math.PI);
   // Held up by the arms, not lying on the floor: the shoulder is well above the hand or the elbow.
   const arm = [b[`${k}Wri`], b[`${k}Elb`]].filter((p) => p.v >= 0.4), up = !arm.length || Math.max(...arm.map((p) => p.y)) - s.y > Math.abs(h.x - s.x) * 0.25;
-  return { up, flat: Math.abs(dy) < Math.abs(dx) * 0.6, line, sag: Math.abs(dx) > 0.01 && h.y > s.y + (dy * (h.x - s.x)) / dx };
+  return { side: k, up, flat: Math.abs(dy) < Math.abs(dx) * 0.6, line, sag: Math.abs(dx) > 0.01 && h.y > s.y + (dy * (h.x - s.x)) / dx };
 }
 export const PLANK_LINE = 155;
 

@@ -114,8 +114,8 @@ def screen_text() -> tuple[set[str], set[str], set[str]]:
     plain |= {m for m in re.findall(string, (FRONT / "core" / "story.ts").read_text(encoding="utf-8")) if " " in m and "{" in m}
     cfg = (FRONT / "core" / "config.ts").read_text(encoding="utf-8")
     plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|jump|sit|plank|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
-    hud, form = ((FRONT / x).read_text(encoding="utf-8") for x in ("game/Hud.tsx", "core/form.ts"))
-    for block in (re.search(r"const CUE\b.*?= (\{.*?\});", hud), re.search(r"const WHY\b.*?= (\{.*?\});", form, re.S)):  # what to fix, picked by code and so not inside t("...")
+    hud, form = ((FRONT / x).read_text(encoding="utf-8") for x in ("game/Hud.tsx", "core/fix.ts"))
+    for block in (re.search(r"const CUE\b.*?= (\{.*?\});", hud), re.search(r"const TELL\b.*?= (\{.*?\n\});", form, re.S)):  # what to fix, picked by code and so not inside t("...")
         hints |= set(re.findall(string, block[1]))
     hints |= {"Get into the pose", "Lift your hips"}
     plain |= {"You reached {a}°. It needs {b}° or less", "You reached {a}°. It needs {b}° or more", "Do the full move"} | set(re.findall(r"(?:title|text): " + string, (FRONT / "core" / "story.ts").read_text(encoding="utf-8")))

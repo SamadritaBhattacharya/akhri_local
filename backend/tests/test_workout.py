@@ -7,7 +7,7 @@ import gemini
 import main
 import sarvam
 from test_backend import client  # noqa: F401
-from workout import amounts, ground, ground_edit, read_edit, read_list
+from workout import amounts, from_title, ground, ground_edit, read_edit, read_list
 
 
 def short(items):
@@ -56,6 +56,10 @@ LISTS = [
     ("10 sqats, 20 sec plnk, 5 luges", [("squat", "10"), ("plank", "20s"), ("lunge", "5")]),
     ("no plank, 10 squats", [("squat", "10")]),
     ("10 squats, plank nahi", [("squat", "10")]),
+    ("Day 1: 10 squats, 20 lunges, 30 sec plank", [("squat", "10"), ("lunge", "20"), ("plank", "30s")]),
+    ("2 dozen squats and half minute plank", [("squat", "24"), ("plank", "30s")]),
+    ("10 squats https://youtu.be/gC_L9qAHVJ8", [("squat", "10")]),
+    ("tabata squats 20 sec on 10 sec off", [("squat", "20s")]),
     ("10 plank and 10 squats and 10 sec plank", [("plank", "10s"), ("squat", "10"), ("plank", "10s")]),
 ]
 
@@ -274,3 +278,30 @@ def test_the_gemini_request(monkeypatch):
     monkeypatch.setattr(gemini._client, "post", post)
     assert asyncio.run(gemini.ask("rules", {"player_said": "x"}, main.prompts.VIDEO_LINE, video="gC_L9qAHVJ8")) == {"items": []}
     assert seen["store"] is False and seen["input"][1]["uri"].endswith("gC_L9qAHVJ8") and "test" not in json.dumps(seen)
+
+
+def test_an_exercise_the_camera_cannot_count_is_swapped_and_the_player_is_told():
+    items, notes, _, problems = ground("20 crunches, 15 bicep curls, 10 squats", *read_list("20 crunches, 15 bicep curls, 10 squats"))
+    assert short(items) == [("plank", "20s"), ("reach", "15"), ("squat", "10")] and not problems
+    assert [n["said"] for n in notes if n["kind"] == "swap"] == ["crunches", "bicep curls"]
+
+
+def test_a_kind_of_workout_gets_a_suggestion_that_suits_it():
+    first = lambda title: [i["use"] for i in from_title(title, "normal")]  # noqa: E731
+    assert first("20 Min Abs")[0] == "plank" and first("Leg day at home")[:2] == ["squat", "lunge"] and first("Yoga for beginners")[0] == "reach"
+    assert first("Lo-fi beats to study") == [] and "squat" in first("10 min HIIT with squats")
+
+
+@pytest.mark.parametrize("text,kind", [("leg day", "style"), ("lunch with my sister", "unclear")])
+def test_words_without_exercises(client, text, kind):  # noqa: F811
+    r = client.post("/api/plan", data={"text": text}).json()
+    assert kinds(r["notes"]) == [kind] and bool(r["items"]) == (kind == "style")
+
+
+def test_a_link_between_the_words_is_found(client, monkeypatch):  # noqa: F811
+    async def title(vid):
+        assert vid == "gC_L9qAHVJ8"
+        return "10 Min Abs Workout"
+    monkeypatch.setattr(sarvam, "video_title", title)
+    r = client.post("/api/plan", data={"text": "do this one https://youtu.be/gC_L9qAHVJ8?si=x please"}).json()
+    assert r["video"] == "10 Min Abs Workout" and r["items"][0]["use"] == "plank" and kinds(r["notes"]) == ["title"]
