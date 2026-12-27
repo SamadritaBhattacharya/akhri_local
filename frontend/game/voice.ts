@@ -12,6 +12,17 @@ const cache = new Map<string, Promise<string>>();
 const loud = (a: HTMLAudioElement) => { a.volume = sound().volume; a.muted = sound().muted; };
 onSound((s, changed) => { if (current) { loud(current); if ("speaker" in changed) void route(current, s.speaker); } });
 
+/** The browser's own voices load late, so ask for them early. */
+if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
+/** A free voice from the browser. Without a Hindi one, an Indian English voice reads the Hinglish spelling. */
+function deviceVoice(speech: string, roman?: string): { v: SpeechSynthesisVoice; text: string } | null {
+  if (typeof speechSynthesis === "undefined") return null;
+  const all = speechSynthesis.getVoices(), l = lang(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find(l === "hinglish" ? "hi" : l.split("-")[0]);
+  if (v) return { v, text: speech };
+  const en = l === "hinglish" && roman ? find("en-IN") : undefined;
+  return en ? { v: en, text: roman! } : null;
+}
+
 function lineUrl(id: LineId): Promise<string> {
   const l = lang(), key = `${l}/${id}`; let p = cache.get(key);
   if (!p) {
@@ -21,7 +32,7 @@ function lineUrl(id: LineId): Promise<string> {
   }
   return p;
 }
-export const preload = (ids: LineId[]) => { for (const id of ids) void lineUrl(id).catch(() => {}); };
+export const preload = (ids: LineId[]) => { for (const id of ids) if (!LINES[id].device) void lineUrl(id).catch(() => {}); };
 export const isSpeaking = () => live.speaking !== null;
 export function hush() {
   token++; current?.pause(); current = null; live.speaking = null; duck(false);
@@ -29,7 +40,7 @@ export function hush() {
 }
 
 /** Speak and resolve when the line ends. Falls back to a browser voice in the same language, then to silence with the text on screen. */
-async function play(who: Who, src: Promise<string> | null, speech: string): Promise<void> {
+async function play(who: Who, src: Promise<string> | null, speech: string, roman?: string): Promise<void> {
   hush();
   const mine = ++token;
   live.speaking = who; duck(true);
@@ -43,14 +54,14 @@ async function play(who: Who, src: Promise<string> | null, speech: string): Prom
       await new Promise<void>((res, rej) => { a.onended = () => res(); a.onpause = () => res(); a.onerror = () => rej(new Error("audio")); a.play().catch(rej); });
     } catch {
       if (mine !== token) return;
-      const want = lang() === "hinglish" ? "hi" : lang().split("-")[0], v = typeof speechSynthesis === "undefined" ? undefined : speechSynthesis.getVoices().find((x) => x.lang.startsWith(want));
-      if (!v) { await readTime(); return; }
-      const u = new SpeechSynthesisUtterance(speech); u.voice = v; u.lang = v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85;
+      const d = deviceVoice(speech, roman);
+      if (!d) { await readTime(); return; }
+      const u = new SpeechSynthesisUtterance(d.text); u.voice = d.v; u.lang = d.v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85;
       await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, 7000))]);
     }
   } finally { if (mine === token) { live.speaking = null; current = null; duck(false); } }
 }
-export const sayLine = (id: LineId) => play(LINES[id].who, lineUrl(id), lineSpeech(id));
+export const sayLine = (id: LineId) => play(LINES[id].who, LINES[id].device ? null : lineUrl(id), lineSpeech(id), LINES[id].text);
 export const sayReply = (who: Who, r: { text: string; audio: string | null }) => play(who, r.audio ? Promise.resolve(`data:audio/mpeg;base64,${r.audio}`) : null, r.text);
 
 export type Recording = { stop: () => void; cancel: () => void; talking: () => boolean; done: Promise<Blob | null> };

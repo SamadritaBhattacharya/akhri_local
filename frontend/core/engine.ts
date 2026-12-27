@@ -1,7 +1,9 @@
 // The ride rules: money, speed, tasks, stations. Plain data and functions, no camera, no 3D, no network.
 import { LEVELS, MOVES, POINTS, POSES, RIDE, STATIONS, type HoldId, type Level, type MoveId, type PoseId } from "./config";
 import { SPECS, isMatch, matchPose, type Body, type Stand } from "./body";
-import { SQUAT_BAR, count, hipDrop, holding, newCounter, type Counter } from "./moves";
+import type { Deg } from "./angles";
+import { depth, holdFault, judge, newWatch, type Fault, type Watch } from "./form";
+import { SQUAT_BAR, hipDrop, newCounter, type Counter } from "./moves";
 
 export type Sore = "knees" | "back" | "shoulders";
 export type Task =
@@ -11,12 +13,12 @@ export type Task =
 export type Phase = "warmup" | "countdown" | "ride" | "rest" | "chai" | "station" | "argue" | "question" | "cooldown" | "won" | "lost";
 
 export type GameEvent =
-  | { type: "rep"; good: boolean; pay: number } | { type: "task_done" } | { type: "pose_ok"; rush: boolean } | { type: "pose_missed"; rush: boolean }
-  | { type: "streak" } | { type: "slowing" } | { type: "broke" } | { type: "saved" } | { type: "lost" } | { type: "won" }
+  | { type: "rep"; good: boolean; pay: number; why?: Fault; deg?: number | null } | { type: "task_done" } | { type: "pose_ok"; rush: boolean } | { type: "pose_missed"; rush: boolean }
+  | { type: "streak" } | { type: "slowing"; n: number } | { type: "broke" } | { type: "saved" } | { type: "lost" } | { type: "won" }
   | { type: "station"; index: number } | { type: "leg"; index: number } | { type: "argue" } | { type: "question" }
   | { type: "bought"; item: Item } | { type: "too_poor"; item: Item } | { type: "chai_over" } | { type: "rush" } | { type: "cooldown" }
   | { type: "inspect" } | { type: "inspect_ok" } | { type: "inspect_fail" } | { type: "voice" }
-  | { type: "rest"; ms: number } | { type: "set"; last: boolean } | { type: "held"; pay: number } | { type: "half" };
+  | { type: "rest"; ms: number; fresh: boolean } | { type: "next" } | { type: "set"; last: boolean } | { type: "held"; pay: number } | { type: "half" };
 export type Item = "express" | "chai" | "water";
 /** The player's own workout. `asked` is their name for it, `use` is the move the camera can count. */
 export type Use = MoveId | PoseId | HoldId;
@@ -33,11 +35,12 @@ export function stepsOf(p: Plan): Step[] {
 
 export type Game = {
   level: Level; adjust: number; sore: Sore[]; phase: Phase; phaseMs: number; leg: number; distance: number; push: number; expressMs: number;
-  wallet: number; brokeMs: number | null; combo: number; bestCombo: number; task: Task; taskNo: number; counter: Counter; idleMs: number; rushInMs: number;
+  wallet: number; brokeMs: number | null; combo: number; bestCombo: number; task: Task; taskNo: number; counter: Counter; watch: Watch; depth: number; fault: Fault | null; idleMs: number; idleN: number; // depth: how full this rep is, 0 to 1. fault: what stops the hold from counting. idleN: nudges since the last rep
+  rushInMs: number;
   treat: "chai" | "water"; watered: boolean; voiced: boolean; plan: Plan | null; steps: Step[]; stepNo: number; from: { progress: number; step: number }; restMs: number;
   form: boolean[]; inspect: { leftMs: number; got: number } | null; inspectCoolMs: number; // inspectCoolMs is Infinity when the checker must not come
   match: number; ok: Record<string, boolean>; inFrame: boolean; lostMs: number; extra: number; storyDone: boolean; rushes: number;
-  stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; voiceWins: number; inspections: number; rideMs: number; bestExcuse: string; did: Partial<Record<Use, number>>; deg: Partial<Record<MoveId, { n: number; sum: number; best: number }>> }; // did: reps of each move, seconds of each hold
+  stats: { cleanReps: number; badReps: number; earned: number; spent: number; argumentsWon: number; poses: number; voiceWins: number; inspections: number; skipped: number; rideMs: number; bestExcuse: string; did: Partial<Record<Use, number>>; deg: Partial<Record<MoveId, { n: number; sum: number; best: number }>> }; // did: reps of each move, seconds of each hold
 };
 
 export const LEGS = STATIONS.length - 1;
@@ -92,8 +95,8 @@ function reps(move: MoveId, g: Pick<Game, "level" | "sore" | "adjust">): Task {
 export function newGame(level: Level, sore: Sore[] = [], adjust = 0, plan: Plan | null = null): Game {
   const g = {
     level, adjust: plan ? 0 : adjust, sore, plan, steps: plan ? stepsOf(plan) : [], stepNo: 0, from: { progress: 0, step: 0 }, restMs: 0, treat: "chai", watered: false, voiced: false, form: [], inspect: null, inspectCoolMs: 0, phase: "warmup", phaseMs: 0, leg: 0, distance: 0, push: 0.2, expressMs: 0, wallet: RIDE.startWallet, brokeMs: null, combo: 0, bestCombo: 0,
-    taskNo: 0, counter: newCounter(), idleMs: 0, rushInMs: RIDE.rush.everyS * 1000, match: 0, ok: {}, inFrame: true, lostMs: 0, extra: 0, storyDone: false, rushes: 0,
-    stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, voiceWins: 0, inspections: 0, rideMs: 0, bestExcuse: "", did: {}, deg: {} },
+    taskNo: 0, counter: newCounter(), watch: newWatch(), depth: 0, fault: null, idleMs: 0, idleN: 0, rushInMs: RIDE.rush.everyS * 1000, match: 0, ok: {}, inFrame: true, lostMs: 0, extra: 0, storyDone: false, rushes: 0,
+    stats: { cleanReps: 0, badReps: 0, earned: 0, spent: 0, argumentsWon: 0, poses: 0, voiceWins: 0, inspections: 0, skipped: 0, rideMs: 0, bestExcuse: "", did: {}, deg: {} },
   } as unknown as Game;
   g.task = { kind: "reps", move: "march", target: 12, done: 0 };
   return g;
@@ -102,9 +105,15 @@ export function newGame(level: Level, sore: Sore[] = [], adjust = 0, plan: Plan 
 export const speedOf = (g: Game) => (g.phase === "station" || g.phase === "warmup" || g.phase === "countdown" ? 0 : RIDE.minSpeed + g.push + (g.expressMs > 0 ? RIDE.express.speed : 0));
 export const progressOf = (g: Game) => (g.leg + g.distance / RIDE.legDistance) / LEGS;
 
-function setTask(g: Game, t: Task) { g.task = t; g.counter = newCounter(); g.match = 0; g.ok = {}; g.idleMs = 0; }
+function setTask(g: Game, t: Task) { g.task = t; g.counter = newCounter(); g.watch = newWatch(); g.depth = 0; g.fault = null; g.match = 0; g.ok = {}; g.idleMs = 0; g.idleN = 0; }
 export const pointsOf = (g: Game) => { const s = g.stats; return s.cleanReps * POINTS.rep + s.argumentsWon * POINTS.argument + s.poses * POINTS.pose + s.voiceWins * POINTS.voice + s.inspections * POINTS.inspection; };
-function nextTask(g: Game) { g.taskNo++; setTask(g, makeTask(g)); }
+export const exerciseOf = (t: Task): Use => (t.kind === "reps" ? t.move : t.kind === "pose" ? t.pose : t.hold);
+function nextTask(g: Game, out: GameEvent[]) { g.taskNo++; introduce(g, makeTask(g), RIDE.introSeconds, out); }
+/** A short break that shows and says what comes next, so an exercise never starts by surprise. `fresh` is a different exercise from the last one. */
+function introduce(g: Game, t: Task, seconds: number, out: GameEvent[]) {
+  const fresh = exerciseOf(t) !== exerciseOf(g.task);
+  setTask(g, t); g.phase = "rest"; g.phaseMs = 0; g.restMs = seconds * 1000; out.push({ type: "rest", ms: g.restMs, fresh });
+}
 
 /** How much of the plan is behind the player, 0 to 1 over the whole ride. The train moves with it. */
 function planProgress(g: Game): number {
@@ -113,18 +122,17 @@ function planProgress(g: Game): number {
 }
 /** After a finished exercise, an argument or a penalty: the next thing on the list, a station, or home. */
 function moveOn(g: Game, out: GameEvent[], rest = 0) {
-  if (!g.steps.length) return nextTask(g);
+  if (!g.steps.length) return nextTask(g, out);
   g.task = { ...g.task, own: false }; // it is done, so it must not count twice
   const done = g.stepNo >= g.steps.length, leg = done ? LEGS : Math.floor(planProgress(g) * LEGS + 1e-6);
   if (leg > g.leg) { g.leg = Math.min(LEGS, leg) - 1; return arrive(g, out); }
-  setTask(g, makeTask(g));
-  if (rest > 0) { g.phase = "rest"; g.phaseMs = 0; g.restMs = rest * 1000; out.push({ type: "rest", ms: g.restMs }); }
+  introduce(g, makeTask(g), Math.max(RIDE.introSeconds, rest), out);
 }
 /** One exercise is complete. */
 function finished(g: Game, out: GameEvent[]) {
   const t = g.task;
   if (!g.steps.length) {
-    if (storyDue(g) && (g.taskNo >= 1 || (t.kind === "reps" && (t.move === "squat" || t.move === "lunge")))) startStory(g, out); else nextTask(g);
+    if (storyDue(g) && (g.taskNo >= 1 || (t.kind === "reps" && (t.move === "squat" || t.move === "lunge")))) startStory(g, out); else nextTask(g, out);
     return;
   }
   const rest = t.own ? g.steps[g.stepNo]?.rest ?? RIDE.planRestS : 0;
@@ -163,13 +171,25 @@ export function buy(g: Game, item: Item): GameEvent[] {
 }
 
 export function skipPhase(g: Game): GameEvent[] {
-  if (g.phase === "warmup") { g.phase = "countdown"; g.phaseMs = 0; setTask(g, makeTask(g)); return []; }
+  if (g.phase === "warmup") { g.phase = "countdown"; g.phaseMs = 0; setTask(g, makeTask(g)); return [{ type: "next" }]; }
   if (g.phase === "cooldown") { g.phase = "won"; return [{ type: "won" }]; }
-  if (g.phase === "station") { g.phase = "countdown"; g.phaseMs = 0; return []; }
+  if (g.phase === "station") { g.phase = "countdown"; g.phaseMs = 0; return [{ type: "next" }]; }
   if (g.phase === "chai") { g.phase = "ride"; return [{ type: "chai_over" }]; }
   if (g.phase === "rest") return startSet(g);
   return [];
 }
+
+/** "Not this one today." The exercise is dropped with no pay and no fine, and the next one comes. */
+export function canSkip(g: Game): boolean { return (g.phase === "ride" || g.phase === "rest") && !g.inspect && !(g.task.kind === "pose" && g.task.rush); }
+export function skipTask(g: Game): GameEvent[] {
+  const out: GameEvent[] = []; if (!canSkip(g)) return out;
+  g.phase = "ride"; g.combo = 0; g.stats.skipped++; finished(g, out);
+  return out;
+}
+/** Skip the warm-up: begin at the first platform, with the story and a moment to get ready. */
+export function boardNow(g: Game, seconds = 8) { g.phase = "station"; g.phaseMs = (RIDE.stationSeconds - seconds) * 1000; setTask(g, makeTask(g)); }
+/** Sweets still whole in the box. Only reps in bad form crush them, and one always arrives. */
+export const ladoosOf = (g: Game) => Math.max(1, RIDE.ladoos - Math.floor(g.stats.badReps / RIDE.ladooPerBad));
 
 function startSet(g: Game): GameEvent[] {
   g.phase = "ride"; g.phaseMs = 0;
@@ -199,7 +219,7 @@ export function resolveStory(g: Game, r: { won: boolean; extra: number; move: Mo
   if (r.excuse && r.excuse.length > g.stats.bestExcuse.length) g.stats.bestExcuse = r.excuse.slice(0, 140);
   g.phase = "ride"; g.storyDone = true;
   const add = Math.max(0, Math.min(r.extra, RIDE.extraRepCap - g.extra));
-  if (add) { g.extra += add; setTask(g, { kind: "reps", move: swap(r.move, g.sore), target: add, done: 0 }); } else moveOn(g, out);
+  if (add) { g.extra += add; introduce(g, { kind: "reps", move: swap(r.move, g.sore), target: add, done: 0 }, RIDE.introSeconds, out); } else moveOn(g, out);
   return out;
 }
 
@@ -210,7 +230,7 @@ export function noteAngle(g: Game, move: MoveId, deg: number, deep: "low" | "hig
 }
 
 /** Advance the ride. `body` is null when nobody is in the picture. The caller stops calling this while paused. */
-export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | null): GameEvent[] {
+export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | null, deg: Deg = {}): GameEvent[] {
   const out: GameEvent[] = [];
   if (g.phase === "won" || g.phase === "lost") return out;
   g.lostMs = body ? 0 : g.lostMs + dtMs;
@@ -219,8 +239,8 @@ export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | nu
   g.phaseMs += dtMs;
 
   if (g.phase === "warmup") {
-    if (body && stand) doReps(g, body, stand, out, true);
-    if (g.phaseMs >= RIDE.warmupSeconds * 1000) skipPhase(g);
+    if (body && stand) { idle(g, dtMs, out); doReps(g, dtMs, body, stand, deg, out, true); }
+    if (g.phaseMs >= RIDE.warmupSeconds * 1000) out.push(...skipPhase(g));
     return out;
   }
   if (g.phase === "countdown") {
@@ -228,7 +248,7 @@ export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | nu
     return out;
   }
   if (g.phase === "station") {
-    if (g.phaseMs >= RIDE.stationSeconds * 1000) { g.phase = "countdown"; g.phaseMs = 0; }
+    if (g.phaseMs >= RIDE.stationSeconds * 1000) out.push(...skipPhase(g));
     return out;
   }
   if (g.phase === "cooldown") {
@@ -279,7 +299,7 @@ export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | nu
     g.inspect.leftMs -= dtMs;
     if (g.inspect.leftMs <= 0) { // a small fine, then fewer reps, so nobody is stuck on a move that is too hard today
       endInspection(g); g.wallet = Math.max(Math.min(g.wallet, RIDE.escapeWallet), g.wallet - RIDE.inspect.fine); tune(g, -2);
-      out.push({ type: "inspect_fail" }); nextTask(g);
+      out.push({ type: "inspect_fail" }); nextTask(g, out);
     }
   } else if (!g.steps.length && g.inspectCoolMs === 0 && g.task.kind === "reps" && !storyDue(g) && g.form.filter((x) => !x).length >= RIDE.inspect.bad) {
     g.inspect = { leftMs: RIDE.inspect.limitS * 1000, got: 0 };
@@ -290,16 +310,15 @@ export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | nu
 
   if (body && stand) {
     if (g.task.kind === "reps") {
-      g.idleMs += dtMs;
-      if (g.idleMs > 5000) { g.idleMs = 0; g.combo = 0; mark(g, false); out.push({ type: "slowing" }); }
-      const t = g.task; doReps(g, body, stand, out, false);
+      if (idle(g, dtMs, out)) { g.combo = 0; mark(g, false); }
+      const t = g.task; doReps(g, dtMs, body, stand, deg, out, false);
       if (t.needMs && g.task === t) { // "30 sec march": time counts while the player keeps moving
         t.stillMs = (t.stillMs ?? 0) + dtMs;
         if (t.stillMs < RIDE.timedStillS * 1000) t.heldMs = Math.min(t.needMs, (t.heldMs ?? 0) + dtMs);
         if ((t.heldMs ?? 0) >= t.needMs) { earn(g, RIDE.taskBonus, out); out.push({ type: "task_done" }); finished(g, out); }
       }
     } else if (g.task.kind === "pose") doPose(g, dtMs, body, stand, out);
-    else doHold(g, dtMs, body, stand, out);
+    else doHold(g, dtMs, body, stand, deg, out);
   }
 
   g.rushInMs -= dtMs;
@@ -312,6 +331,13 @@ export function step(g: Game, dtMs: number, body: Body | null, stand: Stand | nu
   return out;
 }
 
+/** Nobody is moving. True when it is time to say so: soon at first, then less often. */
+function idle(g: Game, dtMs: number, out: GameEvent[]): boolean {
+  g.idleMs += dtMs;
+  if (g.idleMs < (g.idleN ? RIDE.nudge.againS : RIDE.nudge.firstS) * 1000) return false;
+  g.idleMs = 0; out.push({ type: "slowing", n: ++g.idleN });
+  return true;
+}
 /** Remember how the last few reps went. */
 function mark(g: Game, good: boolean) { g.form = [...g.form, good].slice(-RIDE.inspect.window); }
 function endInspection(g: Game) { g.inspect = null; g.form = []; g.inspectCoolMs = RIDE.inspect.coolS * 1000; }
@@ -342,27 +368,28 @@ function arrive(g: Game, out: GameEvent[]) {
   setTask(g, makeTask(g));
 }
 
-function doReps(g: Game, body: Body, stand: Stand, out: GameEvent[], free: boolean) {
+function doReps(g: Game, dtMs: number, body: Body, stand: Stand, deg: Deg, out: GameEvent[], free: boolean) {
   const t = g.task;
   if (t.kind !== "reps") return;
-  const e = count(t.move, g.counter, body, stand, g.level);
+  const e = judge(t.move, g.counter, g.watch, body, stand, g.level, deg, dtMs);
+  g.depth = depth(t.move, g.counter, deg, g.level);
   if (!e) return;
-  g.idleMs = 0;
-  if (e === "rep_bad") {
+  g.idleMs = 0; g.idleN = 0;
+  if (e.why) {
     if (!free) { g.combo = 0; g.stats.badReps++; mark(g, false); }
-    out.push({ type: "rep", good: false, pay: 0 });
+    out.push({ type: "rep", good: false, pay: 0, why: e.why, deg: e.deg });
     return;
   }
   t.done++; t.stillMs = 0;
-  if (free) { out.push({ type: "rep", good: true, pay: 0 }); return; }
+  if (free) { out.push({ type: "rep", good: true, pay: 0, deg: e.deg }); return; }
   mark(g, true); g.combo++; g.bestCombo = Math.max(g.bestCombo, g.combo); g.stats.cleanReps++; did(g, t.move, 1);
   const pay = MOVES[t.move].pay * (g.combo >= RIDE.comboForBoost ? RIDE.boostPay : 1);
   g.push = Math.min(RIDE.maxPush, g.push + MOVES[t.move].push);
   earn(g, pay, out);
-  out.push({ type: "rep", good: true, pay });
+  out.push({ type: "rep", good: true, pay, deg: e.deg });
   if (g.combo === RIDE.comboForBoost) out.push({ type: "streak" });
   if (g.inspect && ++g.inspect.got >= RIDE.inspect.need) {
-    endInspection(g); g.stats.inspections++; earn(g, RIDE.inspect.pay, out); out.push({ type: "inspect_ok" }); nextTask(g);
+    endInspection(g); g.stats.inspections++; earn(g, RIDE.inspect.pay, out); out.push({ type: "inspect_ok" }); nextTask(g, out);
     return;
   }
   if (!t.needMs && t.done >= t.target) {
@@ -372,12 +399,13 @@ function doReps(g: Game, body: Body, stand: Stand, out: GameEvent[], free: boole
   }
 }
 
-function doHold(g: Game, dtMs: number, body: Body, stand: Stand, out: GameEvent[]) {
+function doHold(g: Game, dtMs: number, body: Body, stand: Stand, deg: Deg, out: GameEvent[]) {
   const t = g.task;
   if (t.kind !== "hold") return;
-  if (!holding(t.hold, body, stand, g.level)) {
+  g.fault = holdFault(t.hold, body, stand, g.level, deg);
+  if (g.fault) {
     g.idleMs += dtMs;
-    if (g.idleMs > 9000) { g.idleMs = 0; out.push({ type: "slowing" }); }
+    if (g.idleMs > 9000) { g.idleMs = 0; out.push({ type: "slowing", n: ++g.idleN }); }
     return; // coming up for a moment pauses the clock, it does not start again
   }
   const was = t.heldMs; g.idleMs = 0; t.heldMs = Math.min(t.needMs, was + dtMs);
@@ -399,11 +427,11 @@ function doPose(g: Game, dtMs: number, body: Body, stand: Stand, out: GameEvent[
     earn(g, pay, out);
     out.push({ type: "pose_ok", rush: t.rush });
     did(g, t.pose, Math.round(t.needMs / 1000));
-    if (g.steps.length) finished(g, out); else nextTask(g);
+    if (g.steps.length) finished(g, out); else nextTask(g, out);
   } else if (t.leftMs <= 0) {
     if (t.rush) g.wallet = Math.max(0, g.wallet - RIDE.rush.fine);
     g.combo = 0;
     out.push({ type: "pose_missed", rush: t.rush });
-    if (g.steps.length) finished(g, out); else nextTask(g);
+    if (g.steps.length) finished(g, out); else nextTask(g, out);
   }
 }

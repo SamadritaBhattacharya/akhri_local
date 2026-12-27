@@ -1,6 +1,7 @@
 // The camera and its tracker. Everything runs in this browser: the video never leaves the device.
-import { smooth, type Body } from "@/core/body";
+import type { Body } from "@/core/body";
 import type { World } from "@/core/angles";
+import { SteadyBody } from "@/core/steady";
 import type { FromWorker, ToWorker } from "./pose.worker";
 
 export class TrackerError extends Error {}
@@ -13,7 +14,7 @@ export class PoseTracker {
   /** Going down into a plank moves the hips a long way, so then the nearest-to-last rule must not lose the player. */
   loose = false;
   private video = document.createElement("video"); private worker: Worker | null = null; private stream: MediaStream | null = null;
-  private last = -1; private at = 0; private busy = false; private closed = false;
+  private steady = new SteadyBody(); private last = -1; private at = 0; private busy = false; private closed = false;
 
   async open(onStep: (s: string) => void) {
     onStep("Asking for the camera");
@@ -35,9 +36,10 @@ export class PoseTracker {
   private take(r: Extract<FromWorker, { type: "result" }>) {
     this.busy = false; this.frame?.close(); this.mask?.close();
     this.frame = r.frame; this.mask = r.mask; this.aspect = r.frame.width / r.frame.height;
-    const now = performance.now(), dt = Math.min(200, now - this.at); this.at = now;
+    const now = performance.now(), dt = now - this.at;
     this.world = r.world;
-    this.body = r.body && smooth(this.body, r.body, 1 - 0.45 ** (dt / 33)); // same feel on fast and slow devices
+    if (r.body) this.at = now; // the time since the last picture with a player in it
+    this.body = r.body && this.steady.next(r.body, dt); // same feel on fast and slow devices
   }
 
   /** Hand over the newest camera frame if the worker is free, and return the latest smoothed body. */

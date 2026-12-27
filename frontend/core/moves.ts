@@ -1,16 +1,18 @@
 // Rep counters. One small state machine per move: landmarks in, events out. No camera needed to test them.
 import { type Body, type Stand, mid, visible } from "./body";
-import type { HoldId, Level, MoveId } from "./config";
+import type { Level, MoveId } from "./config";
 
 export type RepEvent = "rep_ok" | "rep_bad" | null;
-export type Counter = { phase: "ready" | "out"; peak: number; hit: boolean; side: "l" | "r" | null; low?: number };
+export type Counter = { phase: "ready" | "out"; peak: number; hit: boolean; side: "l" | "r" | null; low?: number; at?: number; armed?: boolean }; // at: 1 is far enough. armed: seen at rest once, so a move already under way is not judged
 export const newCounter = (): Counter => ({ phase: "ready", peak: 0, hit: false, side: null });
 
 /** `amount` is how far into the move the player is: 0 at rest, 1 at a full rep.
- * A slow phone sees few frames and can miss the moment of standing tall. So coming up past `turn` (about a quarter of a deep squat) and going down again also ends a full rep. */
+ * A slow phone sees few frames and can miss the moment of standing tall. Only then is `turn` given: coming up past it and going down again also ends a full rep. */
 function cycle(c: Counter, amount: number, start: number, end: number, bar: number, turn = 0): RepEvent {
+  c.at = amount / bar;
   if (c.phase === "ready") {
-    if (amount > start) { c.phase = "out"; c.peak = c.low = amount; }
+    if (!c.armed) c.armed = amount <= start;
+    else if (amount > start) { c.phase = "out"; c.peak = c.low = amount; }
     return null;
   }
   if (c.peak >= bar && (c.low ?? 1) < Math.max(turn, turn * 2 * c.peak) && amount > c.low! + 0.05) { c.peak = c.low = amount; c.hit = amount >= bar; return "rep_ok"; }
@@ -30,32 +32,30 @@ export function hipDrop(b: Body, s: Stand): number {
 export const SQUAT_BAR: Record<Level, number> = { easy: 0.13, normal: 0.25, beast: 0.29 };
 
 /** A plank seen from the side. `line` is the angle at the hip: 180 is one straight line. */
-export function plank(b: Body): { flat: boolean; line: number; sag: boolean } | null {
+export function plank(b: Body): { flat: boolean; line: number; sag: boolean; up: boolean } | null {
   const sure = (k: "l" | "r") => Math.min(b[`${k}Sho`].v, b[`${k}Hip`].v, b[`${k}Kne`].v), k = sure("l") >= sure("r") ? "l" : "r";
   if (sure(k) < 0.4) return null;
   const s = b[`${k}Sho`], h = b[`${k}Hip`], n = b[`${k}Kne`], dx = n.x - s.x, dy = n.y - s.y;
   const a = Math.atan2(s.y - h.y, s.x - h.x) - Math.atan2(n.y - h.y, n.x - h.x), line = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * (180 / Math.PI);
-  return { flat: Math.abs(dy) < Math.abs(dx) * 0.6, line, sag: Math.abs(dx) > 0.01 && h.y > s.y + (dy * (h.x - s.x)) / dx };
+  // Held up by the arms, not lying on the floor: the shoulder is well above the hand or the elbow.
+  const arm = [b[`${k}Wri`], b[`${k}Elb`]].filter((p) => p.v >= 0.4), up = !arm.length || Math.max(...arm.map((p) => p.y)) - s.y > Math.abs(h.x - s.x) * 0.25;
+  return { up, flat: Math.abs(dy) < Math.abs(dx) * 0.6, line, sag: Math.abs(dx) > 0.01 && h.y > s.y + (dy * (h.x - s.x)) / dx };
 }
 export const PLANK_LINE = 155;
-export function holding(hold: HoldId, b: Body, s: Stand, level: Level): boolean {
-  if (hold === "sit") return visible(b) && hipDrop(b, s) > SQUAT_BAR[level] * 0.85; // a little rise near the end is fine
-  const p = plank(b);
-  return !!p && p.flat && p.line >= PLANK_LINE;
-}
 
-export function count(move: MoveId, c: Counter, b: Body, s: Stand, level: Level): RepEvent {
+export function count(move: MoveId, c: Counter, b: Body, s: Stand, level: Level, slow = false, straight = false): RepEvent {
   switch (move) {
     case "squat": {
       if (!visible(b)) return null;
-      return cycle(c, hipDrop(b, s), 0.1, 0.06, SQUAT_BAR[level], 0.13);
+      const up = straight ? 0.06 : 0; // straight knees are standing, even if the hips settle a little lower than at the start
+      return cycle(c, hipDrop(b, s), 0.1 + up, 0.06 + up, SQUAT_BAR[level], slow ? 0.13 : 0);
     }
     case "march": {
       if (!visible(b, ["lHip", "rHip", "lKne", "rKne"])) return null;
       // Knee height above its standing place: 0 at rest, 1 at the hip joint. On camera, a thigh held level reads about 0.65.
       const lift = (k: "lKne" | "rKne") => (s.kneeY - b[k].y) / Math.max(0.05, s.kneeY - s.hipY);
       const l = lift("lKne"), r = lift("rKne");
-      if (c.phase === "ready") { if (Math.max(l, r) > 0.28) { c.phase = "out"; c.side = l > r ? "l" : "r"; c.peak = Math.max(l, r); } return null; }
+      if (c.phase === "ready" && c.armed && Math.max(l, r) > 0.28) c.side = l > r ? "l" : "r";
       const now = c.side === "l" ? l : r;
       return cycle(c, now, 0.28, 0.18, level === "easy" ? 0.32 : 0.45);
     }

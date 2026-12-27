@@ -1,21 +1,20 @@
 // Aunty's eye: works out what is wrong with the player's posture, so she can tease and tell them how to fix it.
-// It only gives advice. It never takes money or reps away. Form that can hurt somebody comes first, before any other remark.
-import { SPECS, feetSeen, mid, visible, type Body, type Stand } from "./body";
+// It only gives advice. form.ts decides what counts. Form that can hurt somebody comes first, before any other remark.
+import { SPECS, visible, type Body, type Stand } from "./body";
 import type { Deg } from "./angles";
-import type { MoveId } from "./config";
+import { FORM } from "./config";
+import { kneesIn, sideways, type Fault } from "./form";
 import type { Game } from "./engine";
 import { LINES, type LineId } from "./lines";
 import { PLANK_LINE, hipDrop, plank } from "./moves";
 
-export type Fault = "up" | "side" | "shape" | "still" | "low" | "tall" | "tilt" | "knees" | "march" | "lunge" | "punch" | "lean" | "fast" | "sag";
 /** Form that can cause an injury, with the plain instruction for the screen. Drafts: these need a trainer's review. */
 export const RISK: Partial<Record<Fault, string>> = {
   knees: "Careful: push your knees out, over your toes", lean: "Careful: chest up, back straight", fast: "Careful: go down slowly, count to three", sag: "Careful: lift your hips into one straight line",
 };
 const RISK_MS: Partial<Record<Fault, number>> = { knees: 300, lean: 350, sag: 800 }; // a squat is only low for a moment
 const FAST_MS = 150; // from the start of a squat to three quarters down
-const LEAN = 50; // degrees forward
-const BAD_REP: Partial<Record<MoveId, Fault>> = { squat: "low", march: "march", reach: "up", lunge: "lunge", punch: "punch" };
+const REP: Fault[] = ["low", "march", "up", "lunge", "punch", "lean", "knees", "tilt", "fast"]; // a clean rep proves these are fixed
 const LAST_MS = 1500; // a mistake must last this long, so a player on the way into a pose is left alone
 const AGAIN_MS = 14000; // do not nag about the same thing
 
@@ -24,7 +23,7 @@ export function look(g: Game, b: Body, s: Stand, deg: Deg = {}): Fault | null {
   const t = g.task;
   if (t.kind === "hold" && t.hold === "plank") { const p = plank(b); return p && p.flat && p.sag && p.line < PLANK_LINE ? "sag" : null; }
   if (!visible(b)) return null;
-  const hip = mid(b.lHip, b.rHip), sho = mid(b.lSho, b.rSho), tilt = Math.abs(sho.x - hip.x) / s.torso;
+  const tilt = sideways(b, s);
   if (t.kind === "pose") {
     if (!Object.keys(g.ok).length) return null;
     const spec = SPECS[t.pose];
@@ -33,13 +32,13 @@ export function look(g: Game, b: Body, s: Stand, deg: Deg = {}): Fault | null {
       if (g.ok[upper] && g.ok[fore]) continue;
       return arm[0] >= 150 ? "up" : arm[0] >= 70 && arm[0] <= 110 ? "side" : "shape";
     }
-    return tilt > 0.27 ? "tilt" : null;
+    return tilt ? "tilt" : null;
   }
   const squat = t.kind === "hold" || t.move === "squat";
-  if (squat && hipDrop(b, s) > 0.12 && (deg.lean ?? 0) > LEAN) return "lean";
-  if (squat && feetSeen(b) && hipDrop(b, s) > 0.2 && Math.abs(b.rKne.x - b.lKne.x) < Math.abs(b.rAnk.x - b.lAnk.x) * 0.7) return "knees";
+  if (squat && hipDrop(b, s) > 0.12 && (deg.lean ?? 0) > FORM.lean) return "lean";
+  if (squat && kneesIn(b, s)) return "knees";
   if (t.kind !== "reps" || t.move === "lunge") return null;
-  return tilt > 0.27 ? "tilt" : null;
+  return tilt ? "tilt" : null;
 }
 
 export class Posture {
@@ -47,9 +46,9 @@ export class Posture {
   private told: Partial<Record<Fault, number>> = {}; private turn: Partial<Record<Fault, number>> = {};
   private waiting: { fault: Fault; until: number } | null = null; private rep: { fault: Fault; until: number } | null = null;
 
-  /** A rep was too small to count. */
-  badRep(move: MoveId) { const fault = BAD_REP[move]; if (fault) this.rep = { fault, until: this.clock + 2500 }; }
-  goodRep() { if (this.waiting && Object.values(BAD_REP).includes(this.waiting.fault)) this.praise = true; }
+  /** A rep did not count. */
+  badRep(fault: Fault) { this.rep = { fault, until: this.clock + 2500 }; }
+  goodRep() { if (this.waiting && REP.includes(this.waiting.fault)) this.praise = true; }
   private praise = false;
   private seen: Body | null = null; private seenAt = 0; private gap = 0; // how long the camera takes between pictures
   private warned = 0; private dropAt = 0; private quick = 0; private high = true;

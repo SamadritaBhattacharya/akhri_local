@@ -16,7 +16,7 @@ export class Stage {
   constructor(private el: HTMLCanvasElement) {}
 
   begin() {
-    const dpr = 1, w = Math.round(this.el.clientWidth * dpr), h = Math.round(this.el.clientHeight * dpr);
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1), w = Math.round(this.el.clientWidth * dpr), h = Math.round(this.el.clientHeight * dpr);
     if (this.el.width !== w || this.el.height !== h) { this.el.width = w; this.el.height = h; }
     this.el.getContext("2d")!.clearRect(0, 0, w, h);
   }
@@ -41,11 +41,12 @@ export class Stage {
   }
 
   /** Every point the tracker has found, so the player can see what the game sees. Hollow red means it is not sure. */
-  points(b: Body, aspect: number, small: boolean) {
+  points(b: Body, aspect: number, small: boolean, bad = false) {
     const c = this.el.getContext("2d")!, { k, x } = this.map(aspect), r = Math.max(3, k * (small ? 0.006 : 0.009));
     const at = (j: Joint) => [x + b[j].x * k, b[j].y * k] as const;
-    c.save(); c.lineCap = "round"; c.lineWidth = r * 0.8; c.strokeStyle = small ? "rgba(125,240,192,.45)" : "rgba(125,240,192,.85)";
-    for (const [p, q] of BONES) if (b[p].v >= 0.5 && b[q].v >= 0.5) { c.beginPath(); c.moveTo(...at(p)); c.lineTo(...at(q)); c.stroke(); }
+    c.save(); c.lineCap = "round"; c.beginPath();
+    for (const [p, q] of BONES) if (b[p].v >= 0.5 && b[q].v >= 0.5) { c.moveTo(...at(p)); c.lineTo(...at(q)); }
+    for (const [colour, width] of [["rgba(16,38,43,.75)", r * 1.9], [bad ? "#ff6b57" : GREEN, r * 0.9]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.stroke(); } // a dark edge keeps the lines clear on any shirt
     for (const j of Object.keys(b) as Joint[]) {
       const sure = b[j].v >= 0.5; if (small && !sure) continue;
       c.beginPath(); c.arc(...at(j), r, 0, 7); c.fillStyle = "#10262b"; c.fill();

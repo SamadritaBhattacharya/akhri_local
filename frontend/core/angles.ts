@@ -1,9 +1,10 @@
 // Joint angles in degrees, from the tracker's 3D points. A bent knee points at the camera, so a flat picture cannot show how far it bends.
-// One camera only estimates depth, so these guide the player and fill the scorecard. They never decide whether a rep counts.
+// One camera only estimates depth, so the limits in config.ts leave some room. form.ts uses them, with the flat picture, to decide whether a rep counts.
 import type { Body, Joint, Stand } from "./body";
-import type { HoldId, MoveId } from "./config";
+import { FULL, type HoldId, type Level, type MoveId } from "./config";
 import type { Task } from "./engine";
-import { plank } from "./moves";
+import { PLANK_LINE, plank } from "./moves";
+import { Steady } from "./steady";
 
 export type P3 = { x: number; y: number; z: number; v: number };
 export type World = Record<Joint, P3>;
@@ -40,12 +41,12 @@ export function lift(b: Body, s: Stand): World {
   return out;
 }
 
-type Goal = { joints: AngleId[]; name: "Knee" | "Hip" | "Arm" | "Elbow"; deep: "low" | "high"; good: number };
+type Goal = { joints: AngleId[]; name: "Knee" | "Hip" | "Arm" | "Elbow"; deep: "low" | "high"; full: Record<Level, number> };
 /** The angle that tells a full rep from a half one. */
 export const GOAL: Partial<Record<MoveId | HoldId, Goal>> = {
-  squat: { joints: ["lKne", "rKne"], name: "Knee", deep: "low", good: 110 }, sit: { joints: ["lKne", "rKne"], name: "Knee", deep: "low", good: 115 },
-  lunge: { joints: ["lKne", "rKne"], name: "Knee", deep: "low", good: 135 }, march: { joints: ["lHip", "rHip"], name: "Hip", deep: "low", good: 120 },
-  reach: { joints: ["lSho", "rSho"], name: "Arm", deep: "high", good: 150 }, punch: { joints: ["lElb", "rElb"], name: "Elbow", deep: "high", good: 150 },
+  squat: { joints: ["lKne", "rKne"], name: "Knee", deep: "low", full: FULL.squat }, sit: { joints: ["lKne", "rKne"], name: "Knee", deep: "low", full: FULL.sit },
+  lunge: { joints: ["lKne", "rKne"], name: "Knee", deep: "low", full: FULL.lunge }, march: { joints: ["lHip", "rHip"], name: "Hip", deep: "low", full: FULL.march },
+  reach: { joints: ["lSho", "rSho"], name: "Arm", deep: "high", full: FULL.reach }, punch: { joints: ["lElb", "rElb"], name: "Elbow", deep: "high", full: FULL.punch },
 };
 export const goalOf = (t: Task): Goal | null => (t.kind === "reps" ? GOAL[t.move] : t.kind === "hold" ? GOAL[t.hold] : null) ?? null;
 
@@ -53,43 +54,33 @@ export const goalOf = (t: Task): Goal | null => (t.kind === "reps" ? GOAL[t.move
  * Checked on film of a real squat from the side: within about 3 degrees between 70 and 130. */
 export const straighten = (v: number, standing: number) => Math.min(180, v + (180 - standing) * Math.max(0, Math.min(1, (v - 90) / (standing - 90))));
 
-/** Smooth angles, corrected for how this player looks when standing straight, and the deepest point of each rep. */
+/** Steady angles, corrected for how this player looks when standing straight. */
 export class Angles {
   now: Deg = {};
-  private raw: World | null = null; private base: Partial<Record<AngleId, number>> & { lean?: number } = {}; private peak: number | null = null; private task: Task | null = null;
+  private raw: World | null = null; private wait = 0; private base: Partial<Record<AngleId, number>> & { lean?: number } = {}; private steady: Partial<Record<keyof Deg, Steady>> = {};
 
-  update(w: World | null, dt: number, task: Task, standing: boolean) {
-    if (task !== this.task) { this.task = task; this.peak = null; }
-    if (!w) { this.now = {}; return; }
-    if (w !== this.raw) this.raw = w;
-    const m = measureAngles(w), t = 1 - Math.exp(-dt / 90);
+  update(w: World | null, dt: number, standing: boolean) {
+    this.wait += dt;
+    if (!w) { this.now = {}; this.raw = null; return; }
+    if (w === this.raw) return; // the same picture again: the screen is faster than the camera
+    const ms = this.wait; this.wait = 0; this.raw = w;
+    const m = measureAngles(w);
     if (standing) for (const k of ["lKne", "rKne", "lHip", "rHip", "lean"] as const) { // straight legs should read 180, and a tilted camera should not look like a bent back
       const v = m[k]; if (v === undefined || (k !== "lean" && v < 130) || (k === "lean" && Math.abs(v) > 25)) continue;
-      this.base[k] = this.base[k] === undefined ? v : this.base[k]! + (v - this.base[k]!) * (1 - Math.exp(-dt / 600));
+      this.base[k] = this.base[k] === undefined ? v : this.base[k]! + (v - this.base[k]!) * (1 - Math.exp(-ms / 600));
     }
     const next: Deg = {};
     for (const k of Object.keys(m) as (keyof Deg)[]) {
-      const v = m[k]!, b = this.base[k as "lean"], fixed = b === undefined ? v : k === "lean" ? v - b : straighten(v, b), was = this.now[k];
-      next[k] = was === undefined ? fixed : was + (fixed - was) * t;
+      const v = m[k]!, b = this.base[k as "lean"], fixed = b === undefined ? v : k === "lean" ? v - b : straighten(v, b);
+      next[k] = (this.steady[k] ??= new Steady(2, 0.05)).next(fixed, ms);
     }
     this.now = next;
-    const g = goalOf(task), v = g && this.key(g);
-    if (g && v !== null && v !== undefined) this.peak = this.peak === null ? v : g.deep === "low" ? Math.min(this.peak, v) : Math.max(this.peak, v);
   }
-  /** The angle that matters now: both knees together for a squat, the working side for the rest. */
-  key(g: Goal): number | null {
-    const v = g.joints.map((j) => this.now[j]).filter((x) => x !== undefined);
-    if (!v.length) return null;
-    const both = this.task?.kind === "hold" || (this.task?.kind === "reps" && this.task.move === "squat");
-    return both ? v.reduce((a, b) => a + b, 0) / v.length : g.deep === "low" ? Math.min(...v) : Math.max(...v);
-  }
-  /** The deepest angle since the last rep, then start again. */
-  rep(): number | null { const p = this.peak; this.peak = null; return p === null ? null : Math.round(p); }
 }
 
 /** Labels to draw beside the joints that matter for this exercise. */
-export function labels(a: Angles, task: Task, b: Body): { joint: Joint; deg: number; ok: boolean }[] {
-  if (task.kind === "hold" && task.hold === "plank") { const p = plank(b); return p && p.flat ? [{ joint: b.lHip.v >= b.rHip.v ? "lHip" : "rHip", deg: Math.round(p.line), ok: p.line >= 155 }] : []; }
+export function labels(a: Angles, task: Task, b: Body, level: Level): { joint: Joint; deg: number; ok: boolean }[] {
+  if (task.kind === "hold" && task.hold === "plank") { const p = plank(b); return p && p.flat ? [{ joint: b.lHip.v >= b.rHip.v ? "lHip" : "rHip", deg: Math.round(p.line), ok: p.line >= PLANK_LINE }] : []; }
   const g = goalOf(task), ids: AngleId[] = g ? g.joints : task.kind === "pose" ? ["lSho", "rSho"] : [];
-  return ids.flatMap((j) => { const v = a.now[j]; return v === undefined ? [] : [{ joint: j, deg: Math.round(v), ok: g ? (g.deep === "low" ? v <= g.good : v >= g.good) : true }]; });
+  return ids.flatMap((j) => { const v = a.now[j]; return v === undefined ? [] : [{ joint: j, deg: Math.round(v), ok: !g || (g.deep === "low" ? Math.round(v) <= g.full[level] : Math.round(v) >= g.full[level]) }]; });
 }

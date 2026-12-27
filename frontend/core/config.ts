@@ -8,7 +8,7 @@ export type PoseId = "handles" | "door" | "pakad" | "patli" | "namaste";
 // Fares are balanced so that moving about half the time only just gets a Fast local player home.
 export const LEVELS: Record<Level, { label: string; blurb: string; reps: Record<MoveId, number>; holdS: number; fare: number }> = {
   easy: { label: "Slow local", blurb: "Half squats count. Fare is cheap.", reps: { march: 20, reach: 8, squat: 6, lunge: 10, punch: 12, jump: 5 }, holdS: 10, fare: 1.2 },
-  normal: { label: "Fast local", blurb: "Full reps only. The real commute.", reps: { march: 30, reach: 10, squat: 10, lunge: 16, punch: 20, jump: 8 }, holdS: 15, fare: 2.4 },
+  normal: { label: "Fast local", blurb: "Full reps only. The real commute.", reps: { march: 30, reach: 10, squat: 10, lunge: 16, punch: 20, jump: 8 }, holdS: 15, fare: 2.2 },
   beast: { label: "Virar fast", blurb: "Nobody gets a seat. Nobody rests.", reps: { march: 50, reach: 15, squat: 15, lunge: 24, punch: 30, jump: 12 }, holdS: 30, fare: 3 },
 };
 
@@ -19,6 +19,25 @@ export const MOVES: Record<MoveId, { name: string; hint: string; pay: number; pu
   lunge: { name: "Gap lunge", hint: "Step wide, bend one knee, come back to centre", pay: 5, push: 0.22 },
   punch: { name: "Crowd punch", hint: "Straighten one arm to the side at shoulder height, then pull it in", pay: 2.4, push: 0.1 },
   jump: { name: "Free jump", hint: "A small hop with soft knees. A march step counts too", pay: 3, push: 0.14 },
+};
+
+/** The angle, in degrees, that a rep must reach to count. The screen shows the same number, so what you see is what decides.
+ * One camera is off by about 5 to 10 degrees, so these ask a little less than a trainer would. Drafts: they need a trainer's review. */
+export const FULL: Record<Exclude<MoveId, "jump"> | "sit", Record<Level, number>> = {
+  squat: { easy: 130, normal: 105, beast: 95 }, sit: { easy: 135, normal: 112, beast: 105 }, lunge: { easy: 150, normal: 140, beast: 130 },
+  march: { easy: 140, normal: 125, beast: 115 }, reach: { easy: 135, normal: 145, beast: 150 }, punch: { easy: 135, normal: 145, beast: 150 },
+};
+/** Form that stops a rep from counting. */
+export const FORM = {
+  lean: 50, marchLean: 30, // the back, in degrees from upright
+  tilt: 0.27, // shoulders sideways from the hips, as a share of the torso
+  angleWins: 0.7, // a squat whose knee angle is deep enough needs only this share of the hip drop
+  straightKnee: 165, // this straight is standing up
+  kneesIn: 0.7, // knee gap divided by ankle gap
+  armsStraight: 130, // elbows at the top of a reach
+  faultShare: 0.4, faultMs: 150, // a fault must last this share of the rep, so one shaky moment is forgiven
+  minMs: { squat: 600, lunge: 600, reach: 350 } as Partial<Record<MoveId, number>>, // faster than this is dropping, not lowering
+  sureFrames: 3, slowCameraMs: 120, // with fewer pictures than this, the deepest moment may have been missed
 };
 
 /** About how many seconds one rep takes. */
@@ -63,7 +82,8 @@ export const RIDE = {
   water: { price: 0, seconds: 10 }, // free, once between two stations
   brokeSeconds: 15,
   escapeWallet: 10,
-  stationSeconds: 12,
+  introSeconds: 4, // what comes next, shown and said before every exercise. The fare waits
+  stationSeconds: 16,
   countdownSeconds: 3,
   warmupSeconds: 45,
   cooldownSeconds: 60,
@@ -74,6 +94,8 @@ export const RIDE = {
   poseLimitS: 12,
   posePay: 20,
   holdPay: 2, // for each second held
+  nudge: { firstS: 5, againS: 8, helpAfter: 3 }, // standing around: Aunty says something, and after a few times offers help
+  ladoos: 12, ladooPerBad: 3, // the box you carry: this many reps in bad form crush one
   timedStillS: 4, // "30 sec march": the clock stops after this long without a rep
   planRestS: 8, // time to get ready for the next exercise on the player's own list
   rush: { everyS: 26, limitS: 8, pay: 35, fine: 10 },

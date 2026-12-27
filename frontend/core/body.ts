@@ -28,14 +28,6 @@ export function toBody(landmarks: { x: number; y: number; visibility?: number }[
   return out;
 }
 
-/** Exponential smoothing so jitter does not count as movement. */
-export function smooth(prev: Body | null, next: Body, k = 0.55): Body {
-  if (!prev) return next;
-  const out = {} as Body;
-  for (const j of JOINTS) out[j] = { x: prev[j].x + (next[j].x - prev[j].x) * k, y: prev[j].y + (next[j].y - prev[j].y) * k, v: next[j].v };
-  return out;
-}
-
 export const mid = (a: XY, b: XY): XY => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 export const dist = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 

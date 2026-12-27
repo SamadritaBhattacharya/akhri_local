@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, smooth, standingStraight, toBody, visible, type Body, type Spec } from "./body";
+import { SAMPLE_STAND as S, SPECS, buildShape, isMatch, matchPose, measure, mix, pickPlayer, shapeToBody, standingStraight, toBody, visible, type Body, type Spec } from "./body";
 import { LEVELS, POSES, RIDE, type Level, type MoveId, type PoseId } from "./config";
-import { LEGS, buy, changePlan, progressOf, roundsOf, type Plan, type Sore, makeTask, newGame, pointsOf, resolveStory, startScene, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
+import { LEGS, boardNow, buy, changePlan, ladoosOf, skipPhase, skipTask, progressOf, roundsOf, type Plan, type Sore, makeTask, newGame, pointsOf, resolveStory, startScene, step, swap, type Game, type GameEvent, payVoice, tune } from "./engine";
 import { facts } from "../game/facts";
 import { pdfFromJpeg } from "../game/pdf";
 import { Fitter } from "./fit";
 import { USES, beat, minutesOf, storyOf } from "./story";
-import { count, hipDrop, holding, newCounter, plank } from "./moves";
+import { count, hipDrop, newCounter, plank } from "./moves";
+import { holdFault, judge, newWatch, working, type Fault } from "./form";
+import { SteadyBody } from "./steady";
+import { LINES } from "./lines";
 import { Angles, angleAt, lift, measureAngles, straighten, type P3 } from "./angles";
 import { FIX_LINES, Posture, RISK } from "./posture";
 import { lineText, setWords, t } from "./i18n";
@@ -20,12 +23,12 @@ const at = (spec: Spec) => shapeToBody(buildShape(spec, S));
 const PERIODS: Record<MoveId, [number, number]> = { march: [1100, 2], reach: [2200, 1], squat: [2600, 1], lunge: [4400, 2], punch: [1900, 2], jump: [1300, 1] };
 
 function reps(move: MoveId, cycles: number, level: Level, jitter = 0, scale = 1) {
-  const c = newCounter(); let ok = 0, bad = 0, seed = 7; let prev: Body | null = null;
+  const c = newCounter(); let ok = 0, bad = 0, seed = 7; const steady = new SteadyBody(); let prev: Body;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * jitter;
   for (let t = 0; t < PERIODS[move][0] * cycles + 700; t += 33) {
     const raw = at(t < PERIODS[move][0] * cycles ? mix(moveSpec(move, 0), moveSpec(move, t), scale) : moveSpec(move, 0));
     for (const j of Object.values(raw)) { j.x += rnd(); j.y += rnd(); }
-    prev = smooth(prev, raw);
+    prev = steady.next(raw, 33);
     const e = count(move, c, prev, S, level);
     if (e === "rep_ok") ok++; if (e === "rep_bad") bad++;
   }
@@ -105,9 +108,10 @@ describe("the ride", () => {
     const w = g.wallet; step(g, 1000, at(SPECS.stand), S); expect(g.wallet).toBe(w);
   });
   it.each([[0.5, "won"], [0.3, "lost"]] as const)("moving %s of the time on Normal ends in: %s", (pace, end) => {
-    const g = newGame("normal"); let t = 0;
+    const g = newGame("normal"); let t = 0, clock = 0;
     for (let ms = 0; g.phase !== "won" && g.phase !== "lost" && ms < 1_800_000; ms += 40) {
-      const move = ms % 20000 < 20000 * pace; if (move) t += 40;
+      if (g.phase === "ride") clock += 40; // the breaks before each exercise are free, so they are not part of the pace
+      const move = clock % 20000 < 20000 * pace; if (move) t += 40;
       step(g, 40, move ? sampleBody(g, t) : at(SPECS.stand), S);
       if (g.phase === "argue") resolveStory(g, { won: false, extra: 2, move: "squat" });
       if (g.phase === "question") resolveStory(g, { won: false, extra: 3, move: "lunge" });
@@ -231,10 +235,10 @@ describe("Aunty corrects the posture", () => {
   });
   it("explains bad reps, is kind in gentle mode, and does not nag", () => {
     const g = newGame("normal"), p = new Posture(); g.phase = "ride"; g.task = { kind: "reps", move: "squat", target: 10, done: 0 };
-    p.badRep("squat"); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual(["fix_low_1"]);
-    p.badRep("squat"); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual([]);
+    p.badRep("low"); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual(["fix_low_1"]);
+    p.badRep("low"); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual([]);
     p.goodRep(); expect(see(g, p, () => at(SPECS.stand), 1000)).toEqual(["fix_done"]);
-    const q = new Posture(); q.badRep("squat"); expect(see(g, q, () => at(SPECS.stand), 1000, true)).toEqual(["fix_low_g"]);
+    const q = new Posture(); q.badRep("low"); expect(see(g, q, () => at(SPECS.stand), 1000, true)).toEqual(["fix_low_g"]);
   });
   it.each(Object.keys(PERIODS) as MoveId[])("says nothing about a clean %s", (move) => {
     const g = newGame("normal"); g.phase = "ride"; g.task = { kind: "reps", move, target: 10, done: 0 };
@@ -299,7 +303,7 @@ describe("the ticket checker looks at sloppy reps", () => {
   it("takes a small fine once, then makes it easier and stays away for a while", () => {
     const g = riding(); squats(g, 12, 0.5, (e) => e.type === "inspect"); const before = g.adjust;
     expect(squats(g, 20, 0.5, (e) => e.type === "inspect_fail")).toContain("inspect_fail");
-    expect(g.adjust).toBe(before - 2); expect(g.inspectCoolMs).toBeGreaterThan(60000); expect(g.phase).toBe("ride");
+    expect(g.adjust).toBe(before - 2); expect(g.inspectCoolMs).toBeGreaterThan(60000); expect(g.phase).toBe("rest");
   });
   it("stops the fare while he watches, so nobody is thrown off during the check", () => {
     const g = riding(); g.wallet = 3; g.inspect = { leftMs: 20000, got: 0 }; for (let i = 0; i < 150; i++) step(g, 100, at(SPECS.stand), S); expect(g.wallet).toBe(3); expect(g.phase).toBe("ride");
@@ -325,7 +329,7 @@ describe("the story of a workout", () => {
 describe("the player's own workout", () => {
   // Word for word what a player asked for: 4 platform march, 20 sec seat squat, 10 sec plank, 3 free jumps and 4 squats.
   const mine: Plan = { name: "Mine", rounds: 1, items: [{ asked: "platform march", use: "march", reps: 4 }, { asked: "seat squat", use: "sit", reps: 1, seconds: 20 }, { asked: "plank", use: "plank", reps: 1, seconds: 10 }, { asked: "free jumps", use: "jump", reps: 3 }, { asked: "squat", use: "squat", reps: 4 }] };
-  const planked = (): Body => { const b = at(SPECS.stand); const put = (j: "Sho" | "Hip" | "Kne" | "Ank", x: number, y: number) => { for (const k of ["l", "r"] as const) b[`${k}${j}`] = { x, y, v: 1 }; }; put("Sho", 0.4, 0.7); put("Hip", 0.65, 0.74); put("Kne", 0.85, 0.77); put("Ank", 1.05, 0.8); return b; };
+  const planked = (): Body => { const b = at(SPECS.stand); const put = (j: "Sho" | "Hip" | "Kne" | "Ank", x: number, y: number) => { for (const k of ["l", "r"] as const) b[`${k}${j}`] = { x, y, v: 1 }; }; put("Sho", 0.4, 0.7); put("Hip", 0.65, 0.74); put("Kne", 0.85, 0.77); put("Ank", 1.05, 0.8); for (const k of ["l", "r"] as const) { b[`${k}Elb`] = { x: 0.4, y: 0.82, v: 1 }; b[`${k}Wri`] = { x: 0.4, y: 0.94, v: 1 }; } return b; };
   /** Somebody who does whatever the screen asks, and a note of every task they were given. */
   const follow = (g: Game, onStep: (g: Game) => void = () => {}) => {
     const asked: string[] = []; let last: unknown = null, t = 0;
@@ -374,13 +378,15 @@ describe("the player's own workout", () => {
     const rests: number[] = []; let was = ""; follow(g, (x) => { if (x.phase === "rest" && was !== "rest") rests.push(x.restMs); was = x.phase; }); expect(rests.length).toBeGreaterThan(0); expect(rests.every((r) => r === 20000 || r === 15000)).toBe(true); expect(g.phase).toBe("won");
   });
   it("counts a plank only when it is flat and straight", () => {
-    expect(holding("plank", planked(), S, "normal")).toBe(true); expect(holding("plank", at(SPECS.stand), S, "normal")).toBe(false);
-    const b = planked(); b.lHip.y = b.rHip.y = 0.86; expect(holding("plank", b, S, "normal")).toBe(false); expect(plank(b)!.sag).toBe(true);
+    expect(holdFault("plank", planked(), S, "normal", {})).toBeNull(); expect(holdFault("plank", at(SPECS.stand), S, "normal", {})).toBe("shape");
+    const b = planked(); b.lHip.y = b.rHip.y = 0.86; expect(holdFault("plank", b, S, "normal", {})).toBe("sag"); expect(plank(b)!.sag).toBe(true);
+    const flat = planked(); for (const k of ["l", "r"] as const) flat[`${k}Wri`] = flat[`${k}Elb`] = { x: 0.35, y: 0.72, v: 1 };
+    expect(holdFault("plank", flat, S, "normal", {})).toBe("shape"); // lying on the floor
   });
 });
 
 describe("few frames a second", () => {
-  const run = (drops: number[]) => { const c = newCounter(); return drops.map((d) => count("squat", c, at(mix(SPECS.stand, SPECS.squatB, d)), S, "normal")).filter((e) => e === "rep_ok").length; };
+  const run = (drops: number[]) => { const c = newCounter(); return drops.map((d) => count("squat", c, at(mix(SPECS.stand, SPECS.squatB, d)), S, "normal", true)).filter((e) => e === "rep_ok").length; };
   const deep = hipDrop(at(SPECS.squatB), S), to = (...d: number[]) => d.map((x) => x / deep);
   it("counts a squat when the frame of standing tall was missed", () => { expect(run(to(0, 0.2, 0.35, 0.2, 0.09, 0.25, 0.35, 0.2, 0.08, 0.3, 0.35, 0.1, 0))).toBe(3); });
   it("does not count little bounces at the bottom, or half squats", () => { expect(run(to(0, 0.35, 0.2, 0.35, 0.18, 0.35, 0.2, 0.35, 0))).toBe(1); expect(run(to(0, 0.18, 0.08, 0.18, 0.08, 0.18, 0))).toBe(0); });
@@ -395,13 +401,117 @@ describe("joint angles", () => {
   it("corrects straight legs fully and a deep bend not at all", () => { expect(straighten(165, 165)).toBe(180); expect(straighten(85, 165)).toBe(85); expect(straighten(120, 165)).toBeCloseTo(126); });
   it("gives no number for a joint it cannot see", () => { const w = lift(at(SPECS.stand), S); w.lAnk.v = 0.2; expect(measureAngles(w)).not.toHaveProperty("lKne"); expect(measureAngles(w).rKne).toBeGreaterThan(165); });
   it("reads each rep's deepest point, corrected for how the player stands", () => {
-    const a = new Angles(), task = { kind: "reps", move: "squat", target: 10, done: 0 } as const, crooked = (b: Body) => { const w = lift(b, S); w.lKne.z -= 0.02; w.rKne.z -= 0.02; return w; };
-    for (let i = 0; i < 90; i++) a.update(crooked(at(SPECS.stand)), 33, task, true);
-    expect(a.now.lKne).toBeGreaterThan(178); a.rep();
-    for (let t = 0; t < 2600; t += 33) a.update(crooked(at(moveSpec("squat", t))), 33, task, false);
-    const deep = a.rep()!; expect(deep).toBeGreaterThan(65); expect(deep).toBeLessThan(100); expect(a.rep()).toBeNull();
-    for (let t = 0; t < 2600; t += 33) a.update(crooked(at(mix(SPECS.stand, moveSpec("squat", t), 0.5))), 33, task, false);
-    expect(a.rep()!).toBeGreaterThan(deep + 15);
+    const a = new Angles(), crooked = (b: Body) => { const w = lift(b, S); w.lKne.z -= 0.02; w.rKne.z -= 0.02; return w; };
+    for (let i = 0; i < 90; i++) a.update(crooked(at(SPECS.stand)), 33, true);
+    expect(a.now.lKne).toBeGreaterThan(178);
+    const deepest = (scale: number) => { let low = 180; for (let t = 0; t < 2600; t += 33) { a.update(crooked(at(mix(SPECS.stand, moveSpec("squat", t), scale))), 33, false); low = Math.min(low, working("squat", a.now)!); } return low; };
+    const deep = deepest(1); expect(deep).toBeGreaterThan(65); expect(deep).toBeLessThan(100); expect(deepest(0.5)).toBeGreaterThan(deep + 15);
+  });
+  it("keeps up with a quick march, and does not read the same picture twice", () => {
+    const a = new Angles(); let low = 180, last = lift(at(SPECS.stand), S);
+    for (let t = 0; t < 1200; t += 8) { if (t % 32 === 0) last = lift(at(moveSpec("march", t * 1.8)), S); a.update(last, 8, false); low = Math.min(low, working("march", a.now)!); }
+    expect(low).toBeLessThan(115);
+  });
+});
+
+/** A whole set through the same steps as the camera: steadied points, 3D angles, then the judge. `bend` can spoil the form. */
+function judged(move: MoveId, level: Level, o: { cycles?: number; jitter?: number; frame?: number; speed?: number; scale?: number; spoil?: (b: Body) => void; deg?: (d: Angles["now"]) => Angles["now"] } = {}) {
+  const { cycles = 6, jitter = 0, frame = 33, speed = 1, scale = 1 } = o, c = newCounter(), w = newWatch(), steady = new SteadyBody(), a = new Angles(), length = PERIODS[move][0] * cycles; let seed = 7, ok = 0; const why: Fault[] = [];
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * jitter;
+  for (let i = 0; i < 40; i++) a.update(lift(at(SPECS.stand), S), 33, true);
+  for (let t = 0; t < length + 1200; t += frame * speed) {
+    const raw = at(t < length ? mix(moveSpec(move, 0), moveSpec(move, t), scale) : moveSpec(move, 0)); o.spoil?.(raw);
+    for (const j of Object.values(raw)) { j.x += rnd(); j.y += rnd(); }
+    const world = lift(raw, S), b = steady.next(raw, frame); a.update(world, frame, false);
+    const v = judge(move, c, w, b, S, level, o.deg ? o.deg(a.now) : a.now, frame); if (v) { if (v.why) why.push(v.why); else ok++; }
+  }
+  return { ok, why };
+}
+describe("only clean reps count", () => {
+  const all = Object.keys(PERIODS) as MoveId[], levels = Object.keys(LEVELS) as Level[];
+  it.each(all.flatMap((m) => levels.map((l) => [m, l] as const)))("counts every clean %s on %s", (m, l) => { expect(judged(m, l)).toEqual({ ok: 6 * PERIODS[m][1], why: [] }); });
+  it.each(all)("still counts a clean %s with a shaky camera, and at 12 pictures a second", (m) => {
+    expect(judged(m, "normal", { jitter: 0.008 })).toEqual({ ok: 6 * PERIODS[m][1], why: [] }); expect(judged(m, "normal", { frame: 83 })).toEqual({ ok: 6 * PERIODS[m][1], why: [] });
+  });
+  it.each([["squat", 0.55, "low"], ["march", 0.42, "march"], ["reach", 0.72, "up"], ["lunge", 0.45, "lunge"]] as const)("a small %s earns nothing and says what to fix", (m, scale, fault) => { const r = judged(m, "normal", { scale }); expect(r.ok).toBe(0); expect(new Set(r.why)).toEqual(new Set([fault])); });
+  it("believes the angle when the picture alone looks deep enough", () => {
+    const shallow = judged("squat", "normal", { deg: (d) => ({ ...d, lKne: Math.max(d.lKne ?? 180, 128), rKne: Math.max(d.rKne ?? 180, 128) }) }); expect(shallow).toEqual({ ok: 0, why: Array(6).fill("low") });
+  });
+  it("decides from the picture when the angle cannot be seen", () => { expect(judged("squat", "normal", { deg: () => ({}) }).ok).toBe(6); });
+  it("rejects a folded back, knees falling in, bent arms and one lazy arm", () => {
+    expect(judged("squat", "normal", { deg: (d) => ({ ...d, lean: 60 }) })).toEqual({ ok: 0, why: Array(6).fill("lean") });
+    expect(judged("squat", "normal", { spoil: (b) => { const m = (b.lAnk.x + b.rAnk.x) / 2; b.lKne.x = m - 0.015; b.rKne.x = m + 0.015; } })).toEqual({ ok: 0, why: Array(6).fill("knees") });
+    expect(judged("reach", "normal", { deg: (d) => ({ ...d, lElb: 95, rElb: 95 }) }).ok).toBe(0); expect(judged("reach", "normal", { deg: (d) => ({ ...d, lSho: 100 }) }).ok).toBe(0);
+  });
+  it("counts a squat filmed from the side, where the body leans forward and the hips go back", () => {
+    const side = (b: Body) => { const x = 0.667, drop = Math.max(0, hipDrop(b, S)); for (const j of Object.keys(b) as (keyof Body)[]) b[j].x = x + (j.startsWith("l") ? -0.01 : 0.01); for (const k of ["l", "r"] as const) { b[`${k}Hip`].x += drop * 0.3; b[`${k}Sho`].x -= drop * 0.2; b[`${k}Kne`].x -= drop * 0.3; } };
+    expect(judged("squat", "normal", { spoil: side, deg: (d) => ({ ...d, lean: 30 }) })).toEqual({ ok: 6, why: [] });
+  });
+  it("lets a deep knee angle win over the flat picture, but never without real movement", () => {
+    const knee = (n: number) => (d: Angles["now"]) => ({ ...d, lKne: Math.min(d.lKne ?? 180, n), rKne: Math.min(d.rKne ?? 180, n) });
+    expect(judged("squat", "normal", { scale: 0.55, deg: knee(100) }).ok).toBe(6); expect(judged("squat", "normal", { scale: 0.35, deg: knee(100) }).ok).toBe(0);
+  });
+  it("does not judge a move that was already under way when the exercise began", () => {
+    const c = newCounter(), w = newWatch(); for (let t = PERIODS.reach[0] * 0.75; t < PERIODS.reach[0]; t += 33) expect(judge("reach", c, w, at(moveSpec("reach", t)), S, "normal", {}, 33)).toBeNull();
+  });
+  it("ends the squat when the knees are straight, even if the hips settle a little lower", () => {
+    const low = at(mix(SPECS.stand, SPECS.squatB, 0.08 / hipDrop(at(SPECS.squatB), S))), c = newCounter(), w = newWatch(), f = (b: Body, n: number, knee: number) => { let v = null; for (let i = 0; i < n; i++) v = judge("squat", c, w, { ...b }, S, "normal", { lKne: knee, rKne: knee }, 33) ?? v; return v; };
+    f(at(SPECS.stand), 5, 178); f(at(SPECS.squatB), 25, 90); expect(f(low, 5, 176)).toMatchObject({ why: null }); expect(f(low, 60, 176)).toBeNull();
+  });
+  it("forgives one shaky moment", () => { let n = 0; expect(judged("squat", "normal", { deg: (d) => ({ ...d, lean: n++ % 40 < 3 ? 60 : 10 }) }).ok).toBe(6); });
+  it("does not count dropping and bouncing", () => { const r = judged("squat", "normal", { speed: 6, frame: 16 }); expect(r.ok).toBe(0); });
+  it("wants a full stand between two squats, unless the camera is too slow to see it", () => {
+    const deep = hipDrop(at(SPECS.squatB), S), run = (ms: number, times: number) => { const c = newCounter(), w = newWatch(); let ok = 0; for (const d of [0, 0.2, 0.35, 0.2, 0.1, 0.25, 0.35, 0.2, 0.1, 0.3, 0.35, 0.1, 0, 0]) for (let i = 0; i < times; i++) { const v = judge("squat", c, w, at(mix(SPECS.stand, SPECS.squatB, d / deep)), S, "normal", {}, ms); if (v && !v.why) ok++; } return ok; };
+    expect(run(33, 6)).toBe(1); expect(run(300, 1)).toBe(3);
+  });
+  it("only fills a squat hold while it is really low", () => {
+    expect(holdFault("sit", at(SPECS.squatB), S, "normal", { lKne: 95, rKne: 95 })).toBeNull(); expect(holdFault("sit", at(SPECS.squatB), S, "normal", { lKne: 135, rKne: 135 })).toBe("low"); expect(holdFault("sit", at(SPECS.stand), S, "normal", {})).toBe("low"); expect(holdFault("sit", at(SPECS.squatB), S, "normal", { lKne: 95, rKne: 95, lean: 60 })).toBe("lean");
+  });
+  it("a bad rep pays nothing, ends the combo and crushes a ladoo now and then", () => {
+    const g = newGame("normal"); g.phase = "ride"; g.storyDone = true; g.rushInMs = 1e9; g.inspectCoolMs = Infinity; g.task = { kind: "reps", move: "squat", target: 40, done: 0 }; const seen: GameEvent[] = [];
+    for (let t = 0; t < 2600 * 6 + 300; t += 33) { g.distance = 5; seen.push(...step(g, 33, at(moveSpec("squat", t)), S, { lKne: 130, rKne: 130 })); }
+    expect(seen.filter((e) => e.type === "rep")).toEqual(Array(6).fill({ type: "rep", good: false, pay: 0, why: "low", deg: 130 })); expect(g.task).toMatchObject({ done: 0 }); expect(g.stats).toMatchObject({ earned: 0, badReps: 6 }); expect(ladoosOf(g)).toBe(10);
+  });
+});
+
+describe("the steady hand", () => {
+  it("calms a shaky point at rest and stays close to a moving one", () => {
+    const f = new SteadyBody(); let seed = 3, shake = 0, late = 0; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.01;
+    for (let i = 0; i < 90; i++) { const b = at(SPECS.stand); b.nose.x += rnd(); const x = f.next(b, 33).nose.x; if (i > 30) shake = Math.max(shake, Math.abs(x - at(SPECS.stand).nose.x)); }
+    for (let i = 0; i < 40; i++) { const b = at(SPECS.stand); b.lWri.y -= i * 0.015; late = Math.max(late, Math.abs(f.next(b, 33).lWri.y - b.lWri.y)); }
+    expect(shake).toBeLessThan(0.0035); expect(late).toBeLessThan(0.03);
+  });
+});
+
+describe("skips, nudges and introductions", () => {
+  const riding = () => { const g = newGame("normal"); g.phase = "ride"; g.storyDone = true; g.wallet = 900; g.rushInMs = 1e9; g.task = makeTask(g); return g; };
+  const still = (g: Game, ms: number) => { const out: GameEvent[] = []; for (let t = 0; t < ms; t += 50) out.push(...step(g, 50, at(SPECS.stand), S)); return out; };
+  it("speaks up when nobody moves, in the warm-up too, and starts over after a rep", () => {
+    const g = riding(), n = still(g, 30000).filter((e) => e.type === "slowing"); expect(n).toEqual([1, 2, 3, 4].map((k) => ({ type: "slowing", n: k })));
+    for (let t = 0; t < 1200; t += 33) step(g, 33, at(moveSpec("march", t)), S); expect(g.idleN).toBe(0);
+    expect(still(newGame("normal"), 7000).filter((e) => e.type === "slowing")).toHaveLength(1);
+  });
+  it("skips the warm-up, before or during it", () => {
+    const g = newGame("normal"); expect(skipPhase(g)).toEqual([{ type: "next" }]); expect(g.phase).toBe("countdown");
+    const h = newGame("normal"); boardNow(h); expect(h).toMatchObject({ phase: "station", leg: 0, task: { move: "march", target: 30 } }); still(h, 12000); expect(h.phase).toBe("ride");
+  });
+  it("skips one exercise without pay or fine, but not the inspection or a surprise pose", () => {
+    const g = riding(), was = g.wallet; expect(skipTask(g)[0]).toMatchObject({ type: "rest", fresh: true }); expect(g).toMatchObject({ phase: "rest", wallet: was, task: { move: "reach" } }); expect(g.stats).toMatchObject({ skipped: 1, cleanReps: 0 });
+    const h = riding(); h.inspect = { leftMs: 9000, got: 0 }; expect(skipTask(h)).toEqual([]);
+  });
+  it("skips through a whole list to home, and that is not a workout for the streak", () => {
+    const g = newGame("normal", [], 0, { name: "Mine", rounds: 1, items: [{ asked: "squat", use: "squat", reps: 4 }, { asked: "march", use: "march", reps: 4 }] }); skipPhase(g);
+    for (let i = 0; i < 4000 && g.phase !== "won"; i++) { step(g, 100, at(SPECS.stand), S); skipTask(g); if (g.phase === "argue" || g.phase === "question") resolveStory(g, { won: false, extra: 0, move: "squat" }); if (g.phase === "station" || g.phase === "cooldown") skipPhase(g); }
+    expect(g.phase).toBe("won"); expect(afterRide(PROGRESS, g, false).streak).toBe(0);
+  });
+  it("introduces every new exercise, and the fare waits", () => {
+    const { log } = ride("normal"), done = log.filter((e) => e.type === "task_done").length; expect(log.filter((e) => e.type === "rest").length).toBeGreaterThanOrEqual(done - LEGS * 2);
+    const g = riding(); skipTask(g); const was = g.wallet; still(g, RIDE.introSeconds * 1000 - 100); expect(g).toMatchObject({ phase: "rest", wallet: was }); still(g, 200); expect(g.phase).toBe("ride");
+  });
+  it("has a spoken start for every exercise, and none of the new lines can cost credits", () => {
+    for (const u of USES) expect(LINES).toHaveProperty(u === "plank" ? "plank_ready" : `start_${u}`);
+    for (const [id, l] of Object.entries(LINES)) if (/^(start|idle|ch|end|warm)_/.test(id)) expect(l.device, id).toBe(true);
+    for (const id of ["idle_g1", "idle_g2", "idle_help"] as const) expect(LINES[id].gentle).toBe(true);
   });
 });
 

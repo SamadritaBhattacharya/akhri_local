@@ -1,10 +1,11 @@
 "use client";
-import { Coffee, FastForward, GlassWater, Languages, Mic, Pause } from "lucide-react";
+import { Coffee, FastForward, Gift, GlassWater, Languages, Mic, Pause, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
-import { HOLDS, MOVES, POSES, RIDE, STATIONS, TIPS } from "@/core/config";
-import type { Game, Item, Step } from "@/core/engine";
-import { LEGS, pointsOf, progressOf, speedOf } from "@/core/engine";
-import { beat } from "@/core/story";
+import { HOLDS, MOVES, POSES, RIDE, type Level, type MoveId, STATIONS, TIPS } from "@/core/config";
+import type { Game, Item, Step, Use } from "@/core/engine";
+import { LEGS, canSkip, ladoosOf, exerciseOf, pointsOf, progressOf, speedOf } from "@/core/engine";
+import { WHY } from "@/core/form";
+import { CHAPTERS, beat } from "@/core/story";
 import { ENGLISH, formal, t, translated, type Lang } from "@/core/i18n";
 import { WHO_NAME, type Who } from "@/core/lines";
 import { SplitFlap } from "@/components/SplitFlap";
@@ -12,9 +13,11 @@ import { SplitFlap } from "@/components/SplitFlap";
 export type Talk = { who: Who; text: string } | null;
 export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean; title?: string; say?: string; missed?: boolean } | null;
 /** A plain copy of what the screen needs, taken ten times a second. */
-export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; beat: string; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: Step | null; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
+export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; beat: string; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: { text: string; use: Use } | null; depth: number | null; deep: boolean; move: MoveId | null; fault: string; canSkip: boolean; idle: number; ladoos: number; level: Level; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
 /** The joint angle that matters now, and what the last rep reached. */
-export type Form = { name: string; now: number | null; last: number | null; good: number; deep: "low" | "high"; risk: string } | null;
+export type Form = { name: string; now: number | null; good: number; deep: "low" | "high"; risk: string } | null;
+/** A rep that did not count, and why. Stays until the next one is judged. */
+export type Miss = { id: number; why: string; detail: string } | null;
 /** The mic during the workout. */
 export type Ear = { state: "off" | "on" | "hearing" | "thinking"; heard: string; lang?: string };
 
@@ -27,7 +30,9 @@ export function snap(g: Game): Snap {
     : k.kind === "pose" ? { title: POSES[k.pose].name, hint: POSES[k.pose].hint, done: 0, target: 1, kind: "pose", left: Math.ceil(k.leftMs / 1000), rush: k.rush, fill: k.heldMs / k.needMs }
     : { title: k.own ? HOLDS[k.hold].name : "Hold the squat", hint: k.own ? HOLDS[k.hold].hint : "Stay low for bonus money. Stand up any time.", done: Math.floor(k.heldMs / 1000), target: k.needMs / 1000, kind: "hold", left: 0, rush: false, fill: k.heldMs / k.needMs };
   const total = { warmup: RIDE.warmupSeconds, countdown: RIDE.countdownSeconds, station: RIDE.stationSeconds, chai: RIDE[g.treat].seconds, rest: g.restMs / 1000, cooldown: RIDE.cooldownSeconds }[g.phase as "warmup"] ?? 0;
-  return { phase: g.phase, left: Math.max(0, Math.ceil(total - g.phaseMs / 1000)), leg: g.leg, progress: Math.min(1, progressOf(g)), speed: speedOf(g), wallet: Math.floor(g.wallet), broke: g.brokeMs === null ? null : Math.ceil(g.brokeMs / 1000), combo: g.combo, express: Math.ceil(g.expressMs / 1000), beat: g.steps[g.stepNo] ? beat(g.steps[g.stepNo], g.stepNo, g.sore) : "", task: { ...task, asked, set, cue: step && g.plan?.coach ? TIPS[step.use] : "" }, next: g.phase === "rest" ? step ?? null : null, inFrame: g.inFrame, points: pointsOf(g), rideMs: g.stats.rideMs, treat: g.treat, watered: g.watered, inspect: g.inspect && { left: Math.ceil(g.inspect.leftMs / 1000), need: RIDE.inspect.need - g.inspect.got } };
+  return { phase: g.phase, left: Math.max(0, Math.ceil(total - g.phaseMs / 1000)), leg: g.leg, progress: Math.min(1, progressOf(g)), speed: speedOf(g), wallet: Math.floor(g.wallet), broke: g.brokeMs === null ? null : Math.ceil(g.brokeMs / 1000), combo: g.combo, express: Math.ceil(g.expressMs / 1000), beat: g.steps[g.stepNo] ? beat(g.steps[g.stepNo], g.stepNo, g.sore) : "", task: { ...task, asked, set, cue: step && g.plan?.coach ? TIPS[step.use] : "" }, next: g.phase === "rest" || g.phase === "countdown" ? { text: step && k.own ? stepText(step) : task.kind === "pose" ? t(task.title) : task.kind === "hold" ? `${t("{n} seconds", { n: task.target })} ${t(task.title)}` : `${task.target} ${t(task.title)}`, use: exerciseOf(k) } : null,
+    depth: k.kind === "reps" && (g.phase === "ride" || g.phase === "warmup") ? Math.round(g.depth * 100) / 100 : null, deep: g.counter.hit, move: k.kind === "reps" ? k.move : null, fault: k.kind === "hold" && g.phase === "ride" && g.fault ? (g.fault === "shape" ? "Get into the pose" : g.fault === "sag" ? "Lift your hips" : WHY[g.fault] ?? "") : "", canSkip: canSkip(g), idle: g.idleN, ladoos: ladoosOf(g), level: g.level,
+    inFrame: g.inFrame, points: pointsOf(g), rideMs: g.stats.rideMs, treat: g.treat, watered: g.watered, inspect: g.inspect && { left: Math.ceil(g.inspect.leftMs / 1000), need: RIDE.inspect.need - g.inspect.got } };
 }
 
 const MAX = RIDE.minSpeed + RIDE.maxPush + RIDE.express.speed;
@@ -59,18 +64,29 @@ function Route({ s }: { s: Snap }) {
 /** What the next exercise is, in the player's own words. */
 export const stepText = (s: Step) => `${s.use in HOLDS || (s.seconds && !(s.use in MOVES && s.reps)) ? t("{n} seconds", { n: s.seconds ?? 10 }) : s.use in POSES ? "" : s.reps} ${s.asked || t(({ ...MOVES, ...HOLDS, ...POSES } as Record<string, { name: string }>)[s.use].name)}`.trim();
 
-function FormReading({ f }: { f: NonNullable<Form> }) {
-  const full = (d: number) => (f.deep === "low" ? d <= f.good : d >= f.good);
+/** What to do now, in as few words as possible: on the way in, and once the rep is deep enough. */
+const CUE: Record<MoveId, [string, string]> = { squat: ["Go lower", "Now stand up"], march: ["Knee higher", "Foot down"], reach: ["Reach higher", "Arms down"], lunge: ["Step wide and bend", "Back to the middle"], punch: ["Arm straight out", "Pull it in"], jump: ["Hop", "Land softly"] };
+/** Fills as the rep gets deeper. Only a full bar counts, so nobody has to guess. */
+function Gauge({ s }: { s: Snap }) {
+  if (s.depth === null || !s.move) return null;
   return (
-    <p className="khand mt-2 w-fit rounded-lg bg-ink/85 px-3 py-1 text-2xl font-bold tabular-nums [text-shadow:none] max-md:text-base">
-      {t(f.name)} <span className={f.now !== null && full(f.now) ? "text-[#7df0c0]" : "text-signal"}>{f.now === null ? "–" : `${f.now}°`}</span>
-      {f.last !== null && <span className="ml-3">{t("Last rep")} <span className={full(f.last) ? "text-[#7df0c0]" : "text-signal"}>{f.last}°</span></span>}
-      <span className="block text-lg font-semibold max-md:text-sm">{t(f.deep === "low" ? "Full rep: {n}° or less" : "Full rep: {n}° or more", { n: f.good })}</span>
+    <div className="mt-3 w-full [text-shadow:none]">
+      <div className="h-8 overflow-hidden rounded-full border-4 border-cream bg-ink/85 max-md:h-5" role="img" aria-label={`${Math.round(s.depth * 100)}%`}><div className={`h-full w-full origin-left transition-transform duration-75 ease-linear ${s.deep ? "bg-[#7df0c0]" : "bg-signal"}`} style={{ transform: `scaleX(${s.deep ? 1 : s.depth})` }} /></div>
+      <p className={`khand mt-1 w-fit rounded-lg px-3 text-3xl font-bold max-md:text-lg ${s.deep ? "bg-[#7df0c0] text-ink" : "bg-ink/85 text-signal"}`}>{t(CUE[s.move][s.deep ? 1 : 0])}</p>
+    </div>
+  );
+}
+
+function FormReading({ f }: { f: NonNullable<Form> }) {
+  const full = f.now !== null && (f.deep === "low" ? f.now <= f.good : f.now >= f.good);
+  return (
+    <p className="khand mt-1 w-fit rounded-lg bg-ink/85 px-3 py-0.5 text-xl font-bold tabular-nums [text-shadow:none] max-md:text-sm">
+      {t(f.name)} <span className={full ? "text-[#7df0c0]" : "text-signal"}>{f.now === null ? "–" : `${f.now}°`}</span><span className="ml-3 font-semibold">{t(f.deep === "low" ? "Full rep: {n}° or less" : "Full rep: {n}° or more", { n: f.good })}</span>
     </p>
   );
 }
 
-export function Hud({ s, form, today, pays, onBuy, onTalk, onPause, onSkip, sample, talking, ear, sound }: { sound: ReactNode; s: Snap; form: Form; today: string; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
+export function Hud({ s, form, miss, onSkipTask, today, pays, onBuy, onTalk, onPause, onSkip, sample, talking, ear, sound }: { sound: ReactNode; miss: Miss; onSkipTask: () => void; s: Snap; form: Form; today: string; pays: { id: number; text: string; good: boolean }[]; onBuy: (i: Item) => void; onTalk: () => void; onPause: () => void; onSkip: () => void; sample: boolean; talking: boolean; ear: Ear }) {
   const riding = s.phase === "ride", shop = riding || s.phase === "station", story = s.phase === "argue" || s.phase === "question";
   const showTask = riding || s.phase === "warmup" || s.phase === "argue";
   return (
@@ -80,31 +96,36 @@ export function Hud({ s, form, today, pays, onBuy, onTalk, onPause, onSkip, samp
           <p className="khand text-6xl font-bold tabular-nums max-md:text-4xl">₹{s.wallet}</p>
           <p className="khand text-lg font-bold">{s.broke !== null ? t("Pay up in {n} seconds", { n: s.broke }) : t("for your fare")}</p>
           <p className="khand mt-1 border-t-2 border-current/25 pt-1 text-xl font-bold tabular-nums">{t("{n} points", { n: s.points })}</p>
-          <p className="khand text-lg font-bold tabular-nums max-md:text-base">{t("Today {time}", { time: today })}</p>
+          <p className="khand flex items-center gap-1 text-lg font-bold tabular-nums max-md:text-base"><Gift aria-hidden className="size-5" strokeWidth={2.4} />{t("{n} ladoos safe", { n: s.ladoos })}</p>
+          <p className="khand text-lg font-bold tabular-nums max-md:hidden">{t("Today {time}", { time: today })}</p>
         </div>
         <div className="flex min-w-0 flex-1 justify-center [text-shadow:none] max-md:order-last max-md:basis-full"><Route s={s} /></div>
         <div className="pointer-events-auto flex flex-wrap justify-end gap-2 [text-shadow:none]">{sound}<button className="btn btn-paper max-md:!px-3" aria-label={t("Pause")} onClick={onPause}><Pause aria-hidden className="size-6" fill="currentColor" /><span className="max-md:hidden">{t("Pause")}</span></button></div>
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-start pt-3 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-start pt-3 text-center">
         {sample && <p className="khand mb-2 rounded-md bg-mauve px-4 py-2 text-xl font-bold text-white [text-shadow:none] max-md:text-base">{t("Sample ride, no real workout")}</p>}
-        {s.phase === "warmup" && <p className="khand text-3xl font-bold">{t("Warm up, {n} seconds", { n: s.left })}</p>}
+        {s.phase === "warmup" && <p className="khand w-fit rounded-xl bg-ink/85 px-6 py-2 text-3xl font-bold [text-shadow:none] max-md:text-xl">{t("Warm up, {n} seconds", { n: s.left })}</p>}
         {showTask && s.task.rush && <p className="khand pop w-fit rounded-md bg-coral px-6 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-2xl">{t("Dhakka! Hold for ₹{n}", { n: RIDE.rush.pay })}</p>}
         {s.inspect && riding && <p role="status" className="khand pop w-fit rounded-md border-3 border-ink bg-paper px-6 py-3 text-4xl font-bold text-stop [text-shadow:none] max-md:text-2xl">{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
-        {s.phase === "countdown" && <div className="-mt-1"><p className="khand text-4xl font-bold">{t(s.task.title)}, {t("next stop {name}", { name: STATIONS[Math.min(LEGS, s.leg + 1)].name })}</p>{s.beat && <p className="mx-auto mt-3 w-fit max-w-2xl rounded-xl bg-ink/85 px-6 py-2 text-2xl font-bold max-md:text-lg">{s.beat}</p>}<p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
+        {s.phase === "countdown" && <div className="-mt-1"><p className="khand text-4xl font-bold">{t("Get ready:")} {s.next?.text}</p>{s.beat && <p className="mx-auto mt-3 w-fit max-w-2xl rounded-xl bg-ink/85 px-6 py-2 text-2xl font-bold max-md:text-lg">{s.beat}</p>}<p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
         {s.phase === "station" && !talking && <div className="mt-[4vh] max-w-2xl">
           <p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">{STATIONS[s.leg].hi} {STATIONS[s.leg].name}</p>
-          <p className="mt-4 text-2xl font-bold">{t("Breathe. Leaving in {n} seconds. To shop from there, hold up your left hand for chai, right hand for express, or both hands to talk.", { n: s.left })}</p>
+          <Chapter leg={s.leg} />
+          <p className="mt-4 text-xl font-bold max-md:text-base">{t("Breathe. Leaving in {n} seconds. To shop from there, hold up your left hand for chai, right hand for express, or both hands to talk.", { n: s.left })}</p>
         </div>}
         {s.phase === "chai" && <div className="rounded-xl bg-ink/80 px-7 py-3 [text-shadow:none]"><p className="khand text-4xl font-bold text-signal max-md:text-2xl">{s.treat === "water" ? t("Water break, {n} seconds", { n: s.left }) : t("Tea break, {n} seconds", { n: s.left })}</p><p className="mt-1 text-xl font-semibold max-md:hidden">{t("The fare has stopped. Relax your arms and legs.")}</p></div>}
         {s.phase === "rest" && s.next && <div className="rounded-xl bg-ink/85 px-7 py-4 [text-shadow:none]" role="status">
-          <p className="khand text-3xl font-bold max-md:text-xl">{t("Rest, {n} seconds", { n: s.left })}</p>
-          <p className="khand mt-1 text-6xl font-bold text-signal max-md:text-3xl">{stepText(s.next)}</p>
+          <p className="khand text-3xl font-bold max-md:text-xl">{t("Next exercise in {n}", { n: s.left })}</p>
+          <p className="khand mt-1 text-7xl font-bold text-signal max-md:text-4xl">{s.next.text}</p>
           {s.task.set && <p className="khand mt-1 text-2xl font-bold max-md:text-lg">{s.task.set}</p>}
-          <p className="mx-auto mt-2 max-w-xl text-2xl font-bold max-md:text-lg">{s.beat}</p>
+          {s.beat && <p className="mx-auto mt-2 max-w-xl text-2xl font-bold max-md:text-lg">{s.beat}</p>}
           <p className="mx-auto mt-1 max-w-xl text-xl font-semibold max-md:text-base">{t(s.task.hint)}. {formal(TIPS[s.next.use])}</p>
         </div>}
         {form?.risk && riding && <p role="alert" className="khand pop w-fit max-w-2xl rounded-xl border-4 border-white bg-stop px-7 py-3 text-5xl font-bold text-white [text-shadow:none] max-md:text-2xl">{formal(form.risk)}{translated() && formal(form.risk) !== form.risk && <span lang="en" className="block text-2xl max-md:text-base">{form.risk}</span>}</p>}
+        {miss && !form?.risk && (riding || s.phase === "warmup") && <div key={miss.id} role="status" className="pop w-fit max-w-2xl rounded-xl border-4 border-ink bg-coral px-7 py-3 text-ink [text-shadow:none]"><p className="khand text-2xl font-bold max-md:text-base">{t("Not counted")}</p><p className="khand text-5xl font-bold max-md:text-2xl">{t(miss.why)}</p>{miss.detail && <p className="khand text-2xl font-bold tabular-nums max-md:text-base">{miss.detail}</p>}</div>}
+        {s.fault && !form?.risk && <p role="status" className="khand w-fit max-w-2xl rounded-xl border-4 border-ink bg-coral px-7 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-xl">{t("The clock is waiting:")} {t(s.fault)}</p>}
+        {riding && s.idle >= RIDE.nudge.helpAfter && s.canSkip && <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-xl bg-ink/85 px-6 py-3 [text-shadow:none]"><p className="khand text-3xl font-bold max-md:text-lg">{t("Tired? That's fine.")}</p><button className="btn btn-paper pointer-events-auto" onClick={onSkipTask}><SkipForward aria-hidden className="size-6" strokeWidth={2.4} />{t("Skip this exercise")}</button></div>}
         {s.phase === "cooldown" && <div><p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">बोरिवली Borivali</p><p className="mt-3 text-2xl font-bold">{t("You made it. Walk slowly and stretch, {n} seconds", { n: s.left })}</p></div>}
         <div aria-hidden className="relative h-0 w-full">{pays.map((p) => <span key={p.id} className={`khand floatpay absolute left-1/2 top-24 ml-[clamp(70px,13vw,210px)] text-6xl font-bold ${p.good ? "text-signal" : "text-[#ffb3a5]"}`}>{p.text}</span>)}</div>
       </div>
@@ -114,28 +135,37 @@ export function Hud({ s, form, today, pays, onBuy, onTalk, onPause, onSkip, samp
           {showTask && <div key={s.task.title + s.task.rush} className="pop mb-3">
             {s.task.asked && !s.inspect && <p className="khand mb-1 w-fit rounded bg-signal px-2 py-1 text-lg font-bold text-ink [text-shadow:none]">{t("Your list: {name}", { name: s.task.asked })}{s.task.set && `  ·  ${s.task.set}`}</p>}
             <h2 className="khand task text-6xl font-bold max-md:text-3xl">{t(s.task.title)}</h2>
-            <p className="mt-1 text-2xl font-semibold leading-tight max-md:text-base">{t(s.task.hint)}{s.task.cue && <span className="block text-xl text-signal max-md:text-sm">{formal(s.task.cue)}</span>}</p>
+            <p className="mt-1 text-2xl font-semibold leading-tight max-md:hidden">{t(s.task.hint)}{s.task.cue && <span className="block text-xl text-signal max-md:text-sm">{formal(s.task.cue)}</span>}</p>
+            <Gauge s={s} />
             {form?.name && <FormReading f={form} />}
           </div>}
           {showTask && s.task.kind !== "pose" && <><SplitFlap value={s.task.done} label={s.task.title} className="text-[7.5rem] max-md:text-5xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t(s.task.kind === "hold" ? "of {n} seconds" : "of {n}", { n: s.task.target })}{s.combo >= RIDE.comboForBoost && riding ? `, ${t("combo {n}", { n: s.combo })}` : ""}</p></>}
           {riding && s.task.kind === "pose" && <><SplitFlap value={s.task.left} label="Seconds left" className="text-[8.5rem] max-md:text-6xl" /><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{t("seconds to fit in")}</p></>}
         </div>
         <div className="flex flex-col items-end gap-3">
+          {s.phase === "warmup" && <div className="flex flex-col items-end gap-2 [text-shadow:none]"><button className="btn btn-go pointer-events-auto !text-3xl max-md:!text-xl" onClick={onSkip}><SkipForward aria-hidden className="size-7" strokeWidth={2.6} />{t("Skip warm-up")}</button><p className="max-w-72 rounded-lg bg-ink/85 px-4 py-2 text-right text-lg font-bold leading-tight max-md:max-w-40 max-md:text-sm">{t("Far away? Hold both hands up to skip.")}</p></div>}
           {!story && s.phase !== "cooldown" && s.phase !== "warmup" && <Speedo speed={s.speed} />}
           {ear.state !== "off" && <div role="status" className="flex max-w-sm items-center gap-3 rounded-xl bg-ink/85 px-4 py-2 text-left [text-shadow:none] max-md:max-w-[12rem]">
             <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-full bg-stop ${ear.state === "hearing" ? "hearing" : ""}`}><Mic className="size-5" color="#fff" strokeWidth={2.4} /></span>
             <p className="text-lg font-bold leading-tight max-md:text-sm">{ear.heard ? <>“{ear.heard}”{ear.lang && ENGLISH[ear.lang as Lang] && <span className="mt-1 flex items-center gap-1 text-base text-signal max-md:text-sm"><Languages aria-hidden className="size-4" />{ENGLISH[ear.lang as Lang]}</span>}</> : ear.state === "hearing" ? t("Listening to you") : ear.state === "thinking" ? t("Aunty heard you") : t("Mic is on. Just talk to Aunty.")}</p>
           </div>}
           <div className="pointer-events-auto flex flex-wrap justify-end gap-3 [text-shadow:none]">
-            {(s.phase === "warmup" || s.phase === "cooldown" || s.phase === "station" || s.phase === "chai" || s.phase === "rest") && <button className="btn btn-paper" onClick={onSkip}>{s.phase === "cooldown" ? t("Finish") : t("Go now")}</button>}
+            {(s.phase === "cooldown" || s.phase === "station" || s.phase === "chai" || s.phase === "rest") && <button className="btn btn-paper" onClick={onSkip}>{s.phase === "cooldown" ? t("Finish") : t("Go now")}</button>}
+            {s.canSkip && s.phase !== "warmup" && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" aria-label={t("Skip exercise")} onClick={onSkipTask}><SkipForward aria-hidden className="size-6" strokeWidth={2.4} /><span className={riding ? "max-md:hidden" : ""}>{t("Skip exercise")}</span></button>}
             {s.phase === "rest" && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={onTalk}><Mic aria-hidden className="size-6" strokeWidth={2.4} />{t("Talk")}</button>}
-            {shop && <><button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={onTalk}><Mic aria-hidden className="size-6" strokeWidth={2.4} />{t("Talk")}</button>{!s.watered && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" onClick={() => onBuy("water")}><GlassWater aria-hidden className="size-6" strokeWidth={2.4} />{t("Free water")}</button>}<button className="btn btn-teal max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.chai.price} onClick={() => onBuy("chai")}><Coffee aria-hidden className="size-6" strokeWidth={2.4} />₹{RIDE.chai.price} {t("Chai")}</button><button className="btn btn-go max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.express.price || s.express > 0} onClick={() => onBuy("express")}><FastForward aria-hidden className="size-6" strokeWidth={2.4} />{s.express > 0 ? `${t("Express")} ${s.express}` : `₹${RIDE.express.price} ${t("Express")}`}</button></>}
+            {shop && <><button className="btn btn-paper max-md:!px-3 max-md:!text-lg" aria-label={t("Talk")} onClick={onTalk}><Mic aria-hidden className="size-6" strokeWidth={2.4} /><span className="max-md:hidden">{t("Talk")}</span></button>{!s.watered && <button className="btn btn-paper max-md:!px-3 max-md:!text-lg" aria-label={t("Free water")} onClick={() => onBuy("water")}><GlassWater aria-hidden className="size-6" strokeWidth={2.4} /><span className="max-md:hidden">{t("Free water")}</span></button>}<button className="btn btn-teal max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.chai.price} onClick={() => onBuy("chai")}><Coffee aria-hidden className="size-6" strokeWidth={2.4} />₹{RIDE.chai.price} <span className="max-md:hidden">{t("Chai")}</span></button><button className="btn btn-go max-md:!px-3 max-md:!text-lg" disabled={s.wallet < RIDE.express.price || s.express > 0} onClick={() => onBuy("express")}><FastForward aria-hidden className="size-6" strokeWidth={2.4} />{s.express > 0 ? `${t("Express")} ${s.express}` : <>₹{RIDE.express.price} <span className="max-md:hidden">{t("Express")}</span></>}</button></>}
           </div>
         </div>
       </div>
       {!s.inFrame && !sample && <div className="absolute inset-0 grid place-items-center bg-ink/70 text-center"><p className="khand max-w-xl text-6xl font-bold">{t("Step back so the camera can see you")}<span className="mt-3 block text-3xl">{t("The game will wait until we can see you")}</span></p></div>}
     </div>
   );
+}
+
+/** The part of the story that starts at this stop. */
+function Chapter({ leg }: { leg: number }) {
+  const c = CHAPTERS[leg]; if (!c) return null;
+  return <div className="mt-4 rounded-xl border-3 border-ink bg-paper px-7 py-4 text-ink [text-shadow:none]"><p className="khand text-xl font-bold text-mauve">{t("Chapter {n}", { n: leg + 1 })}</p><p className="khand text-5xl font-bold max-md:text-3xl">{t(c.title)}</p><p className="mt-1 text-2xl font-semibold leading-snug max-md:text-base">{t(c.text)}</p></div>;
 }
 
 /** Fast-train streaks at the edges of the screen, away from the player. */
@@ -149,11 +179,12 @@ export function Stamp({ mark }: { mark: Mark }) {
   return <div role="status" className="pointer-events-none absolute inset-x-0 top-[17%] z-40 grid place-items-center px-4"><div key={mark.id} className={`stamp max-w-[92vw] rounded-2xl border-[7px] bg-paper px-8 py-4 text-center ${mark.good ? "border-teal text-deep" : "border-stop text-stop"}`}><p className="khand text-7xl font-bold max-md:text-4xl">{mark.big}</p><p className="khand mt-1 text-3xl font-bold max-md:text-xl">{mark.small}</p></div></div>;
 }
 
-export function Bubble({ talk, big = false }: { talk: Talk; big?: boolean }) {
+/** `low`: a card is in the middle of the screen, so on a phone the bubble goes under it. */
+export function Bubble({ talk, big = false, low = false }: { talk: Talk; big?: boolean; low?: boolean }) {
   if (!talk) return null;
   const left = talk.who === "aunty";
   return (
-    <div aria-live="polite" className={`pointer-events-none absolute top-[27%] z-20 w-[min(23rem,72vw)] ${big ? "lg:w-[min(24rem,25vw)] max-md:top-[47%]" : "max-md:top-[36%]"} ${left ? "left-3 md:left-[3%]" : "right-3 md:right-[3%]"}`}>
+    <div aria-live="polite" className={`pointer-events-none absolute top-[25%] z-20 w-[min(23rem,72vw)] ${big ? "lg:w-[min(24rem,25vw)] max-md:top-[47%]" : low ? "max-md:top-[62%]" : "max-md:top-[41%]"} ${left ? "left-3 md:left-[3%]" : "right-3 md:right-[3%]"}`}>
       <div key={talk.text} className="bubble pop p-4"><p className="khand text-xl font-bold text-mauve">{t(WHO_NAME[talk.who])}</p><p className={`mt-1 font-bold leading-tight ${big ? "text-3xl max-md:text-xl" : "text-2xl max-md:text-xl"}`}>{talk.text}</p></div>
     </div>
   );

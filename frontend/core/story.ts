@@ -20,6 +20,16 @@ const BEATS: Record<Use, [string, string]> = {
   namaste: ["Greet Aunty properly, low and polite: {amount}.", "The ticket checker walks by. A deep namaste: {amount}."],
 };
 
+/** The story of the ride, one chapter for each stop: a box of ladoos has to reach a birthday in Borivali. Clean reps carry it gently, sloppy ones crush the sweets. */
+export const CHAPTERS: { title: string; text: string }[] = [
+  { title: "The last local", text: "00:58, Churchgate. Aunty hands you a box of 12 ladoos: Bunty's birthday cake never came, so these must reach Borivali tonight. The train only moves when you do." },
+  { title: "The only seat", text: "Dadar pours in and the box is getting squeezed. It needs a seat. There is one left, and Aunty is guarding it." },
+  { title: "The smell of ladoo", text: "The ticket checker smells sweets and trouble. He wants your ticket, and your story had better stay the same." },
+  { title: "Legs only", text: "The motor has given up after Andheri. From here the whole train runs on your legs. Bunty is waiting at the door." },
+];
+/** How it ends depends on the player's form. */
+export const ending = (left: number, all: number) => (left === all ? t("All {n} ladoos arrived whole. Bunty shares the first one with you.", { n: all }) : t("{n} of {all} ladoos arrived whole. The rest are now ladoo powder. Cleaner reps next time!", { n: left, all }));
+
 /** Done by the clock? Holds, poses, and moves with a time instead of reps. */
 export const timed = (i: Pick<PlanItem, "use" | "reps" | "seconds">) => !(i.use in MOVES) || (!!i.seconds && !i.reps);
 export const amountOf = (i: PlanItem) => (timed(i) ? t("{n} seconds", { n: i.seconds ?? RIDE.poseHoldS }) : t("{n} reps", { n: i.reps }));

@@ -46,4 +46,6 @@ export function sampleSpec(g: Game, t: number): Spec {
   if (g.phase === "cooldown") return mix(SPECS.stand, SPECS.handles, 0.5 - 0.5 * Math.cos(t / 1600));
   return SPECS.stand;
 }
+/** The figure beside the player also shows the next exercise during the break before it. */
+export const coachSpec = (g: Game, t: number): Spec => (g.phase === "rest" || g.phase === "countdown" ? sampleSpec({ ...g, phase: "ride" }, t) : sampleSpec(g, t));
 export const sampleBody = (g: Game, t: number): Body => shapeToBody(buildShape(sampleSpec(g, t), SAMPLE_STAND));

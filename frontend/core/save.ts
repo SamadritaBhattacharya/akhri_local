@@ -4,10 +4,10 @@ import type { Lang } from "./i18n";
 import { pointsOf, type Game, type Sore, type Use } from "./engine";
 import { soreList } from "./sore";
 
-export type Prefs = { level: Level; sore: Sore[]; quiet: boolean; gentle: boolean; cleared: "" | "yes" | "no"; doctorOk: boolean; handsfree: boolean; lang: Lang; auto: boolean; soreOther: string }; // auto: the screen follows the language that is spoken
+export type Prefs = { level: Level; sore: Sore[]; quiet: boolean; gentle: boolean; cleared: "" | "yes" | "no"; doctorOk: boolean; handsfree: boolean; lang: Lang; auto: boolean; soreOther: string; skipWarmup: boolean }; // auto: the screen follows the language that is spoken
 export type Progress = { rides: number; streak: number; lastDay: string; bestMs: number | null; adjust: number; points: number; bestPoints: number; bestCombo: number; reps: number; argumentsWon: number; challengeDay: string; log: Ride[] };
 export type Ride = { day: string; points: number; reps: number; ms: number; won: boolean; did?: Partial<Record<Use, number>> };
-export const PREFS: Prefs = { level: "normal", sore: [], quiet: false, gentle: false, cleared: "", doctorOk: false, handsfree: true, lang: "hinglish", auto: false, soreOther: "" };
+export const PREFS: Prefs = { level: "normal", sore: [], quiet: false, gentle: false, cleared: "", doctorOk: false, handsfree: true, lang: "hinglish", auto: false, soreOther: "", skipWarmup: false };
 export const PROGRESS: Progress = { rides: 0, streak: 0, lastDay: "", bestMs: null, adjust: 0, points: 0, bestPoints: 0, bestCombo: 0, reps: 0, argumentsWon: 0, challengeDay: "", log: [] };
 
 export function load<T extends object>(key: string, base: T): T {
@@ -44,7 +44,7 @@ const gapDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.
 
 /** One or two rest days keep the streak alive. Reps go up after a clean ride, down after a struggle, and never up after pain. */
 export function afterRide(p: Progress, g: Game, pain: boolean, day = today()): Progress {
-  const won = g.phase === "won";
+  const won = g.phase === "won" && (g.stats.cleanReps > 0 || Object.keys(g.stats.did).length > 0); // skipping everything is not a workout
   const total = g.stats.cleanReps + g.stats.badReps, clean = total > 0 && g.stats.cleanReps / total >= 0.85;
   const adjust = g.plan ? p.adjust : pain || !won ? p.adjust - 2 : clean ? p.adjust + 2 : p.adjust;
   const dare = challengeDone(g, day) && p.challengeDay !== day, points = pointsOf(g) + (dare ? POINTS.challenge : 0);

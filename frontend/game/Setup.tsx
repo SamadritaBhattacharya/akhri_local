@@ -1,5 +1,5 @@
 "use client";
-import { Camera, Hand, Heart, Languages, Mic, Ear as EarIcon, Plus, Sparkles } from "lucide-react";
+import { Camera, SkipForward, Hand, Heart, Languages, Mic, Ear as EarIcon, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { soreList } from "@/core/sore";
@@ -61,6 +61,14 @@ export function Setup({ prefs, set, progress, onStart, error, ticket, onTicket, 
               {showOther && <div className="mt-4"><label htmlFor="sore-other" className="mb-1 block font-bold">{formal("What is sore?")}</label><input id="sore-other" autoFocus={other} maxLength={80} autoComplete="off" value={prefs.soreOther} onChange={(e) => set({ soreOther: e.target.value })} placeholder={formal("For example: neck, wrist, ankle")} className="w-full rounded-lg border-3 border-ink bg-white px-4 py-3 text-lg" />
                 <p role="status" className="mt-2 font-bold">{typed.doctor ? formal("Please ask a doctor before you exercise. Tick the box in the health check once they say yes.") : prefs.soreOther.trim() && (typed.known ? <>{formal("We will be gentle on:")} {typed.areas.map((a) => formal(SORE.find(([s]) => s === a)![1])).join(", ")}</> : formal("We don't know that one, so you get the gentlest workout: marching only."))}{typed.doctor && translated() && <span lang="en" className="mt-1 block text-base font-normal">Please ask a doctor before you exercise. Tick the box in the health check once they say yes.</span>}</p></div>}
               <p className="mt-3">{formal("We swap in gentler moves for those areas.")} {showOther && t("This answer stays in this browser.")}</p>
+            </fieldset>
+            <fieldset>
+              <legend className="khand mb-3 text-3xl font-bold">{t("Warm-up")}</legend>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" aria-pressed={!prefs.skipWarmup} className={chip(!prefs.skipWarmup)} onClick={() => set({ skipWarmup: false })}><Heart aria-hidden className="mr-2 inline size-6" />{t("Warm up first, 45 seconds")}</button>
+                <button type="button" aria-pressed={prefs.skipWarmup} className={chip(prefs.skipWarmup)} onClick={() => set({ skipWarmup: true })}><SkipForward aria-hidden className="mr-2 inline size-6" />{t("Skip it, start the ride")}</button>
+              </div>
+              <p className="mt-3">{t("Skip only if you are already warm. You can also skip it, or any exercise, during the ride.")}</p>
             </fieldset>
             <PlanBox plan={plan} onPlan={onPlan} quiet={prefs.quiet} level={prefs.level} sore={soreOf(prefs)} />
             <fieldset>
