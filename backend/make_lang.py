@@ -111,6 +111,7 @@ def screen_text() -> tuple[set[str], set[str], set[str]]:
         formal |= {m for g in re.findall(r"<Both text=\{(.+?)\} />", src) for m in re.findall(string, g)}
     formal |= {"My knees", "My back", "My shoulders"} | set(re.findall(r'"(Careful: [^"]+)"', (FRONT / "core" / "posture.ts").read_text(encoding="utf-8"))) | set(re.findall(r'"(Tip: [^"]+)"', (FRONT / "core" / "config.ts").read_text(encoding="utf-8")))
     plain |= {"Knee", "Hip", "Arm", "Elbow", "Full rep: {n}° or less", "Full rep: {n}° or more", "Dumbbells", "Resistance band", "Water bottles", "Backpack", "of {n}", "Aunty", "Conductor", "Ticket checker", "Announcement", "Hold the squat", "Loading the pose tracker", "Opening the doors", "You are the announcer", "Sell samosas", "Praise Aunty", "Your best excuse", "Hero's entry"}
+    plain |= {m for m in re.findall(string, (FRONT / "core" / "story.ts").read_text(encoding="utf-8")) if " " in m and "{" in m}
     cfg = (FRONT / "core" / "config.ts").read_text(encoding="utf-8")
     plain |= set(re.findall(r"(?:label|blurb): " + string, cfg)) | set(re.findall(r"(?:march|reach|squat|lunge|punch|jump|sit|plank|handles|door|pakad|patli|namaste): \{ name: " + string, cfg))
     hints |= set(re.findall(r"hint: " + string, cfg)) | {"Stay low for bonus money. Stand up any time."}

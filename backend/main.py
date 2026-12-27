@@ -12,10 +12,11 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+import gemini
 import prompts
 import sarvam
-from rules import NEAR, RateLimiter, clean_line, clean_plan, fit_time, minutes_in, names_new_list, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
-from workout import ground, ground_edit, read_list
+from rules import NEAR, RateLimiter, clean_line, clean_plan, names_new_list, command_from, is_claim, is_contradiction, pain_level, said_it, spoken_language, verdict_from, video_id
+from workout import coach_plan, from_title, ground, ground_edit, read_edit, read_list
 
 ROOT = Path(__file__).parent
 for env_file in (ROOT.parent / ".env.local", ROOT.parent / ".env", ROOT / ".env"):
@@ -323,72 +324,76 @@ async def roast(request: Request, moment: str = Form("station"), ride: str = For
 
 
 @app.post("/api/plan")
-async def plan(request: Request, text: str = Form(""), audio: UploadFile | None = File(None), url: str = Form(""), current: str = Form("[]"), speak: bool = Form(False),
+async def plan(request: Request, text: str = Form(""), url: str = Form(""), current: str = Form("[]"),
                coach: bool = Form(False), minutes: int = Form(10), gear: str = Form(""), level: str = Form("normal"), lang: str = Form("hinglish")):
-    """The player's own list, a change to it, or a favourite YouTube video, turned into moves the camera can count. With `coach`, their time and equipment become sets."""
+    """Read the player's words, a YouTube link, or their time and equipment, and propose a workout. They check and confirm it on the screen.
+
+    This never calls Sarvam. The code reads the list. Gemini's free tier helps only where the code is stuck, or with a video."""
     _guard(talk_limit, request)
-    if audio is not None:
-        said, lang = await _hear_any(text, audio, lang)
-    else:  # a typed list is mostly numbers and gym words, which the language check takes for almost anything
-        said = text.strip()[:MAX_TEXT]
-        lang = spoken_language(said, _lang(lang))
-    vid = video_id(url[:300])
+    _lang(lang)
+    said, vid = text.strip()[:MAX_TEXT], video_id(url[:300])
     if url.strip() and not vid:
         raise HTTPException(422, "That is not a YouTube link.")
-    title = await sarvam.video_title(vid) if vid else ""
-    if vid and not title and not said:
-        raise HTTPException(422, "YouTube did not give a title for that video.")
-    if not said and not title and not coach:
-        return {"heard": "", "pain": "none", "items": []}
-    english = await _english(said, lang)
-    if (pain := pain_level(f"{said} | {gear[:100]} | {english}")) != "none":
-        return {"heard": said, "pain": pain, "items": []}
+    empty = {"heard": said, "pain": "none", "items": [], "notes": [], "changed": False}
+    if (pain := pain_level(f"{said} | {gear[:100]}")) != "none":
+        return {**empty, "pain": pain}
     if coach:
-        return await _coach(said, max(3, min(60, minutes)), gear[:100], level[:10], lang)
-    now = _list(current)
-    if now and await _new_list(said, english, now):
-        now = []
-    if title and read_list(said)[0]:  # what they said comes before the video
-        title = ""
-    out, items, notes, rounds, changed = await _checked(said, english, title, now, lang)
-    done = {"heard": said, "pain": "none", "video": title, "name": clean_line(out.get("name"), 40), "items": items, "notes": notes, "changed": changed, "lang": lang, **({"rounds": rounds} if rounds else {})}
-    if speak and items and changed:
-        return {**done, "reply": await _say(out, "aunty", lang)}
-    return {**done, "line": await _shown(out, lang) if changed else ""}
+        items, notes, minutes, tools = coach_plan(f"{gear[:100]}, {said}", max(3, min(60, minutes)), level)
+        return {**empty, "items": items, "notes": notes, "changed": True, "coach": {"minutes": minutes, "gear": tools}}
+    now = [] if names_new_list(said) else _list(current)
+    if now:
+        return {**empty, **await _edited(said, now)}
+    if vid and not read_list(said)[0]:  # a list they give counts for more than the video
+        return {**empty, **await _from_video(vid, said, level)}
+    return {**empty, **await _from_words(said)} if said else empty
 
 
-async def _checked(said: str, english: str, title: str, now: list[dict], lang: str) -> tuple[dict, list[dict], list[dict], int, bool]:
-    """Ask 105B, check its answer against the player's own words, and let it repair a wrong answer once."""
-    system, name, shape = (prompts.EDIT, "workout_change", prompts.EDIT_LINE) if now else (prompts.PLAN, "workout", prompts.PLAN_LINE)
-    ask = {"player_said": said, **({"player_said_english": english, "current_list": [{"number": n, **i} for n, i in enumerate(now, 1)]} if now else {"video_title": title})}
-    best = None
-    for _ in range(2):
+async def _from_words(said: str) -> dict:
+    """The code reads the list first. Gemini is asked only when something is left over, and its answer is checked the same way."""
+    items, notes, rounds, problems = ground(said, *read_list(said))
+    if problems and gemini.has_key():
         try:
-            out = await sarvam.write_json(prompts.voice(system, lang), ask, name, shape, max_tokens=1800, temperature=0.1)
-        except sarvam.SarvamError as e:
-            if best:
-                break
-            if now or title:
-                raise
-            log.warning("read the list without the AI: %s", e)
-            items, notes, rounds, _problems = ground(said, *read_list(said))
-            return {}, items, [{"kind": "no_ai", "said": ""}, *notes], rounds, bool(items)
-        if title:  # nothing was said, so there are no words to check the list against
-            return out, clean_plan(out.get("items")), [], _rounds(out), True
-        items, notes, rounds, problems = ground_edit(said, now, out, english) if now else ground(said, out.get("items"), out.get("unclear"), english)
-        changed = items != now or bool(rounds) if now else bool(items)
-        if best is None or len(problems) < best[0]:
-            best = (len(problems), (out, items, notes, rounds, changed))
-        if not problems:
-            break
-        ask = {**ask, "problems": problems[:8], "last_answer": {k: out.get(k) for k in ("items", "remove", "change", "add") if out.get(k)}}
-    return best[1]
+            out = await gemini.ask(prompts.PLAN, {"player_said": said}, prompts.PLAN_LINE)
+            if out.get("pain") is True:
+                return {"pain": "possible"}
+            second = ground(said, out.get("items"), out.get("unclear"))
+            if second[0] and len(second[3]) <= len(problems):
+                items, notes, rounds, _ = second
+        except gemini.GeminiError as e:
+            log.warning("kept the code's own reading: %s", e)
+    return {"items": items, "notes": notes, "rounds": rounds, "changed": bool(items)}
 
 
-async def _shown(out: dict, lang: str) -> str:
-    """Her line for the screen only."""
-    line = clean_line(out.get("text"))
-    return await _into(line, lang) or line if line and lang in sarvam.BORROWED else line
+async def _from_video(vid: str, wish: str, level: str) -> dict:
+    """Gemini watches the video. Without it only the title is known, so the workout is a guess, and the player is told."""
+    title = await sarvam.video_title(vid)
+    if gemini.has_key():
+        try:
+            out = await gemini.ask(prompts.VIDEO, {"player_said": wish}, prompts.VIDEO_LINE, video=vid)
+            if items := clean_plan(out.get("items")):
+                return {"items": items, "rounds": max(1, _rounds(out)), "video": title, "name": title[:40], "notes": [{"kind": "video", "said": title[:60]}], "changed": True}
+        except gemini.GeminiError as e:
+            log.warning("video not watched: %s", e)
+    if not title:
+        raise HTTPException(422, "YouTube did not give a title for that video.")
+    items = from_title(title, level)
+    return {"items": items, "rounds": 1, "video": title, "name": title[:40] if items else "", "notes": [{"kind": "title" if items else "not_workout", "said": title[:60]}], "changed": bool(items)}
+
+
+async def _edited(said: str, now: list[dict]) -> dict:
+    """A change to the list during the ride."""
+    items, notes, rounds, problems = ground_edit(said, now, read_edit(said, now))
+    if (problems or notes) and gemini.has_key():
+        try:
+            out = await gemini.ask(prompts.EDIT, {"player_said": said, "current_list": [{"number": n, **i} for n, i in enumerate(now, 1)]}, prompts.EDIT_LINE)
+            if out.get("pain") is True:
+                return {"pain": "possible"}
+            second = ground_edit(said, now, out)
+            if len(second[3]) <= len(problems):
+                items, notes, rounds, _ = second
+        except gemini.GeminiError as e:
+            log.warning("kept the code's own reading: %s", e)
+    return {"items": items, "notes": notes, "changed": items != now or bool(rounds), **({"rounds": rounds} if rounds else {})}
 
 
 def _rounds(out: dict) -> int:
@@ -398,32 +403,12 @@ def _rounds(out: dict) -> int:
         return 0
 
 
-async def _new_list(said: str, english: str, now: list[dict]) -> bool:
-    """Prism decides between a new workout and a change to this one. 105B gave a different answer each time."""
-    if names_new_list(english or said):
-        return True
-    try:
-        a = await sarvam.decide({"player_said": said, "player_said_english": english, "current_list": [i["asked"] for i in now]}, {"kind": prompts.NEW_LIST_Q})
-    except sarvam.SarvamError as e:
-        log.warning("kept the old list: %s", e)
-        return False
-    return (a.get("kind") or {}).get("choice") == "new_list"
-
-
 def _list(raw: str) -> list[dict]:
     """The list the player has now, cleaned the same way as a new one, because it comes from the browser."""
     try:
         return clean_plan(json.loads(raw[:4000]))
     except ValueError:
         return []
-
-
-async def _coach(said: str, minutes: int, gear: str, level: str, lang: str) -> dict:
-    """The code reads the minutes and fits the sets into them; the model only picks the exercises."""
-    minutes = minutes_in(said) or minutes
-    out = await sarvam.write_json(prompts.voice(prompts.COACH, lang), {"player_said": said, "minutes": minutes, "equipment": gear or said or "none", "level": level}, "coach_plan", prompts.COACH_LINE, max_tokens=1800, temperature=0.4)
-    items = clean_plan(out.get("items"), coach=True)
-    return {"heard": said, "pain": "none", "name": clean_line(out.get("name"), 40), "items": fit_time(items, minutes) if items else [], "lang": lang, "coach": {"minutes": minutes, "gear": clean_line(out.get("equipment"), 60)}, "line": await _shown(out, lang)}
 
 
 @app.post("/api/command")

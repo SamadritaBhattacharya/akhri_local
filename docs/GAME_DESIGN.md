@@ -154,16 +154,20 @@ The ride and the fare wait during a voice task, but not while the player just ta
 
 ## Your own workout
 
-`/api/plan` takes words, a voice clip or a YouTube link. For a link, only the video id is used, to ask YouTube for the title. 105B maps each exercise to one of six moves, two holds (seat hold and plank) or five poses, and `clean_plan` in [rules.py](../backend/rules.py) keeps the player's own numbers within safe limits.
+Read, curate, check, confirm. `/api/plan` never calls Sarvam, and a test fails if it does.
 
-- 105B must copy the player's words for each exercise into `quote`. [workout.py](../backend/workout.py) then reads the number and unit from that quote, in digits of any script and in English and Hindi number words. The model's own number is used only when the player gave none that the code can read.
-- Whatever does not fit (a lost number, an exercise nobody asked for) goes back to the model once. What is still open becomes a note on the screen, never a silent guess. A change during the ride that cannot be traced to the player's words is not made.
-- A list that was said once is done once. Rounds are only added when the player asks. A short list may end before the arguments.
-- If 105B does not answer, the code reads a new list alone, from the exercise names it knows, and says so.
+1. **Read.** [workout.py](../backend/workout.py) finds the exercises and amounts with plain code: digits of any script, English and Hindi number words, and small typing mistakes.
+2. **Help.** If something is left over, [gemini.py](../backend/gemini.py) asks Gemini's free tier once. It must copy the player's words into `quote`, and the code reads the numbers from that quote, so the model cannot change them. Without a key, or when the limit is reached, the code's own reading is kept.
+3. **Curate.** Each exercise becomes one of six moves, two holds (seat hold and plank) or five poses, within safe limits, and gets a story beat from [story.ts](../frontend/core/story.ts).
+4. **Confirm.** The popup in [PlanDialog.tsx](../frontend/game/PlanDialog.tsx) shows it all with everything that was not clear. The player edits and confirms. Nothing is saved before that.
+
+- A video goes to Gemini. Without Gemini only its title is read, and the popup says the list is a guess. A list the player gives counts for more than the video.
+- Pain words are checked before anything else, in every language the game speaks.
+- A list that was said once is done once. A short list may end before the arguments.
 - A move with a time, such as "30 sec march", runs by the clock. The clock starts with the first rep and stops after 4 s without one.
+- A change during the ride works the same way, without the popup. If it is not clear, nothing changes.
 - The list replaces the normal deck, in order. The train moves with it, and the ride ends when it is done. There are no surprise poses and no inspections. Seat Fight and Jhooth Pakda still play.
-- To change it by voice, 105B only says what to change. The code changes the list, because the model sometimes lost an item or a number.
-- With a time and equipment, `/api/plan` works as a coach: sets, rests and rounds that fit the minutes. The form tips are fixed text, never written by the model.
+- With a time and equipment, the code works as a coach: sets and rests that fit the minutes. The form tips are fixed text, never written by the model.
 - Fare stops during rests and holds. Jumps are never required: a march step counts too.
 - Sore areas are still swapped. A sore area the player types is matched to knees, back or shoulders on the device. If it isn't known, only marching is left. Serious words lock the start until a doctor has said yes.
 

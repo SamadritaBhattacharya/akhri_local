@@ -59,12 +59,14 @@ At the end, **Share PDF** sends your scorecard as a PDF, or saves it if your dev
 Type or say a list, such as "4 platform march, 20 sec seat squat, 10 sec plank, 3 free jumps and 4 squats". The ride then asks for exactly those, in that order, with those numbers, and ends when the list is done. Aunty still argues with you on the way.
 
 - **Your numbers stay yours.** "20 sec plank" is a 20-second plank, "3 sets of 10 squats" is three sets, and "30 sec march" runs on a clock that stops when you do. The code reads each number from your own words, so the AI can't change it.
-- **If Aunty is not sure, she says so.** She shows what she did not understand and every number she had to choose, before the ride starts.
+- **You confirm it first.** A popup shows the exercises station by station, each with its own bit of train story. Change any number, exercise, order, set or round, then press **Yes, use this**.
+- **If something is not clear, the popup says so:** what it did not understand, and every number it had to choose.
 
 - **Change it while riding.** Say "plank hata do" or "make it 10 squats" and the rest of the ride changes.
-- **Let Aunty coach you.** Say your time and equipment, such as "15 minutes, one resistance band", and she builds sets with rests and leads you through them.
+- **Let Aunty coach you.** Say your time and equipment, such as "15 minutes, one resistance band", and you get sets with rests, and she leads you through them.
 - The camera can count six moves, two holds and five poses, so burpees become marching. The game shows you every swap before you start. If something is sore, it picks the gentler move.
-- You can also paste a YouTube workout link. We read only its title. Nobody watches the video.
+- You can also paste a YouTube workout link. With a free Gemini key, Gemini watches the video and lists its exercises. Without one, only the title is read and the popup says that the list is a guess.
+- Building a workout uses no Sarvam credits. Plain code reads your list. Google Gemini's free tier is optional and is asked only when the code is stuck, or for a video.
 
 ### Your form, in degrees
 
@@ -80,7 +82,7 @@ The setup page shows what you did today: rides, minutes and reps. You get points
 
 You need Node.js 22 or newer, Python 3.13, and a key from https://dashboard.sarvam.ai
 
-Copy `.env.example` to `.env.local` in this folder and paste your key. Then open two terminals.
+Copy `.env.example` to `.env.local` in this folder and paste your key. `GEMINI_API_KEY` is optional and free: https://aistudio.google.com/apikey Then open two terminals.
 
 **Terminal 1, the backend:**
 
@@ -119,7 +121,7 @@ Open http://localhost:10000. This runs the same `Dockerfile` that Render uses, s
 |---|---|---|---|
 | Saaras | `saaras:v4` | Turns what the player says into text and tells us which language it was | `backend/sarvam.py` |
 | Sarvam Prism | `sarvam-prism` | Judges the excuse, spots a changed story, grades the acting, picks the best of three comebacks, helps check for pain | `backend/main.py`, `backend/prompts.py` |
-| Sarvam 105B | `sarvam-105b-conversations` | Answers any question, writes the comebacks and roasts from live ride numbers, notes the player's claims, builds a plan from your list | `backend/main.py`, `backend/prompts.py` |
+| Sarvam 105B | `sarvam-105b-conversations` | Answers any question, writes the comebacks and roasts from live ride numbers, notes the player's claims | `backend/main.py`, `backend/prompts.py` |
 | Bulbul | `bulbul:v4-flash` | Speaks as Aunty, the conductor, the ticket checker and the station announcer, with local voices | `backend/sarvam.py` |
 | Mayura | `mayura:v1` | Turns what the player says into English for the pain check, puts the best excuse in English, drafts the screens in 10 languages | `backend/main.py`, `backend/make_lang.py` |
 | Sarvam Translate | `sarvam-translate:v1` | Drafts the health and safety text. For the 12 languages Mayura does not know, it also puts the screens, the ready-made lines and every reply into the language | `backend/main.py`, `backend/make_lang.py` |
@@ -134,7 +136,8 @@ One argument uses the first four: the voice becomes text, Prism judges it, 105B 
 - Camera video is processed in your browser. It is never uploaded, recorded or stored.
 - Voice clips go to Sarvam through our backend. We do not store them. With the always-on mic, a clip is sent only when it hears speech, at most eight a minute, and only while the mic light is on.
 - To answer you, Aunty gets your ride numbers, such as reps, money and streak. She never gets your health answers.
-- A YouTube link is used only to ask YouTube for the title.
+- A YouTube link is used to ask YouTube for the title, and goes to Google Gemini if a Gemini key is set.
+- A workout list that our code can't read may also go to Google Gemini. On its free tier Google may use that text to improve its products. Lists that mention pain are never sent, unless only Gemini could tell that they do. **Say it instead** uses your browser's own speech service.
 - A ticket photo is sent only if you add one. We read two station names from it and do not keep it.
 - Health answers stay in your browser. So does anything you type about a sore area.
 - The Sarvam key stays on the backend. The browser never sees it.

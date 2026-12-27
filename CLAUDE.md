@@ -193,7 +193,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 - Swaps: knees = seated punches instead of squats and lunges; back = gentle standing march instead of holds; shoulders = march instead of reaches. These are drafts and need a trainer's review.
 - Next ride: 2 more reps after a clean ride, 2 fewer after a struggle. Never add reps after a pain report.
 - Habit loop: points, titles, dare of the day, streak that counts rest days, time to beat, last 14 days, scorecard (clean reps, arguments won, best excuse). All in `frontend/core/save.ts`.
-- Own workout: `/api/plan` maps a spoken or typed list, or a YouTube title, to the moves the camera can count. Say clearly that the video is not watched. The ride follows the list exactly, in order, and ends with it. Spoken changes: the model names the change, `edit_plan` in `backend/rules.py` applies it. The same route coaches set by set from minutes and equipment.
+- Own workout: `/api/plan` never uses Sarvam. Code reads the list (`backend/workout.py`), Gemini's free tier (`backend/gemini.py`, optional `GEMINI_API_KEY`) helps only when the code is stuck or with a YouTube video, and the player edits and confirms it in a popup (`frontend/game/PlanDialog.tsx`). Numbers always come from the player's own words. The ride follows the list exactly, in order, and ends with it. Never guess in silence: say what was not clear.
 - Sore area "Something else" is matched on the device (`frontend/core/sore.ts`) and never sent anywhere.
 
 ## Safety

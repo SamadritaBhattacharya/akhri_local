@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { HOLDS, MOVES, POSES, RIDE, STATIONS, TIPS } from "@/core/config";
 import type { Game, Item, Step } from "@/core/engine";
 import { LEGS, pointsOf, progressOf, speedOf } from "@/core/engine";
+import { beat } from "@/core/story";
 import { ENGLISH, formal, t, translated, type Lang } from "@/core/i18n";
 import { WHO_NAME, type Who } from "@/core/lines";
 import { SplitFlap } from "@/components/SplitFlap";
@@ -11,7 +12,7 @@ import { SplitFlap } from "@/components/SplitFlap";
 export type Talk = { who: Who; text: string } | null;
 export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean; title?: string; say?: string; missed?: boolean } | null;
 /** A plain copy of what the screen needs, taken ten times a second. */
-export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: Step | null; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
+export type Snap = { phase: Game["phase"]; left: number; leg: number; progress: number; speed: number; wallet: number; broke: number | null; combo: number; express: number; beat: string; task: { title: string; hint: string; done: number; target: number; kind: string; left: number; rush: boolean; fill: number; asked: string; set: string; cue: string }; next: Step | null; inFrame: boolean; points: number; rideMs: number; treat: "chai" | "water"; watered: boolean; inspect: { left: number; need: number } | null };
 /** The joint angle that matters now, and what the last rep reached. */
 export type Form = { name: string; now: number | null; last: number | null; good: number; deep: "low" | "high"; risk: string } | null;
 /** The mic during the workout. */
@@ -26,7 +27,7 @@ export function snap(g: Game): Snap {
     : k.kind === "pose" ? { title: POSES[k.pose].name, hint: POSES[k.pose].hint, done: 0, target: 1, kind: "pose", left: Math.ceil(k.leftMs / 1000), rush: k.rush, fill: k.heldMs / k.needMs }
     : { title: k.own ? HOLDS[k.hold].name : "Hold the squat", hint: k.own ? HOLDS[k.hold].hint : "Stay low for bonus money. Stand up any time.", done: Math.floor(k.heldMs / 1000), target: k.needMs / 1000, kind: "hold", left: 0, rush: false, fill: k.heldMs / k.needMs };
   const total = { warmup: RIDE.warmupSeconds, countdown: RIDE.countdownSeconds, station: RIDE.stationSeconds, chai: RIDE[g.treat].seconds, rest: g.restMs / 1000, cooldown: RIDE.cooldownSeconds }[g.phase as "warmup"] ?? 0;
-  return { phase: g.phase, left: Math.max(0, Math.ceil(total - g.phaseMs / 1000)), leg: g.leg, progress: Math.min(1, progressOf(g)), speed: speedOf(g), wallet: Math.floor(g.wallet), broke: g.brokeMs === null ? null : Math.ceil(g.brokeMs / 1000), combo: g.combo, express: Math.ceil(g.expressMs / 1000), task: { ...task, asked, set, cue: step && g.plan?.coach ? TIPS[step.use] : "" }, next: g.phase === "rest" ? step ?? null : null, inFrame: g.inFrame, points: pointsOf(g), rideMs: g.stats.rideMs, treat: g.treat, watered: g.watered, inspect: g.inspect && { left: Math.ceil(g.inspect.leftMs / 1000), need: RIDE.inspect.need - g.inspect.got } };
+  return { phase: g.phase, left: Math.max(0, Math.ceil(total - g.phaseMs / 1000)), leg: g.leg, progress: Math.min(1, progressOf(g)), speed: speedOf(g), wallet: Math.floor(g.wallet), broke: g.brokeMs === null ? null : Math.ceil(g.brokeMs / 1000), combo: g.combo, express: Math.ceil(g.expressMs / 1000), beat: g.steps[g.stepNo] ? beat(g.steps[g.stepNo], g.stepNo, g.sore) : "", task: { ...task, asked, set, cue: step && g.plan?.coach ? TIPS[step.use] : "" }, next: g.phase === "rest" ? step ?? null : null, inFrame: g.inFrame, points: pointsOf(g), rideMs: g.stats.rideMs, treat: g.treat, watered: g.watered, inspect: g.inspect && { left: Math.ceil(g.inspect.leftMs / 1000), need: RIDE.inspect.need - g.inspect.got } };
 }
 
 const MAX = RIDE.minSpeed + RIDE.maxPush + RIDE.express.speed;
@@ -90,7 +91,7 @@ export function Hud({ s, form, today, pays, onBuy, onTalk, onPause, onSkip, samp
         {s.phase === "warmup" && <p className="khand text-3xl font-bold">{t("Warm up, {n} seconds", { n: s.left })}</p>}
         {showTask && s.task.rush && <p className="khand pop w-fit rounded-md bg-coral px-6 py-3 text-4xl font-bold text-ink [text-shadow:none] max-md:text-2xl">{t("Dhakka! Hold for ₹{n}", { n: RIDE.rush.pay })}</p>}
         {s.inspect && riding && <p role="status" className="khand pop w-fit rounded-md border-3 border-ink bg-paper px-6 py-3 text-4xl font-bold text-stop [text-shadow:none] max-md:text-2xl">{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
-        {s.phase === "countdown" && <div className="-mt-1"><p className="khand text-4xl font-bold">{t(s.task.title)}, {t("next stop {name}", { name: STATIONS[Math.min(LEGS, s.leg + 1)].name })}</p><p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
+        {s.phase === "countdown" && <div className="-mt-1"><p className="khand text-4xl font-bold">{t(s.task.title)}, {t("next stop {name}", { name: STATIONS[Math.min(LEGS, s.leg + 1)].name })}</p>{s.beat && <p className="mx-auto mt-3 w-fit max-w-2xl rounded-xl bg-ink/85 px-6 py-2 text-2xl font-bold max-md:text-lg">{s.beat}</p>}<p key={s.left} className="khand pop mt-[22vh] text-[14rem] font-bold !leading-none text-signal">{s.left}</p></div>}
         {s.phase === "station" && !talking && <div className="mt-[4vh] max-w-2xl">
           <p className="board khand mx-auto w-fit px-10 py-4 text-5xl font-bold [text-shadow:none]">{STATIONS[s.leg].hi} {STATIONS[s.leg].name}</p>
           <p className="mt-4 text-2xl font-bold">{t("Breathe. Leaving in {n} seconds. To shop from there, hold up your left hand for chai, right hand for express, or both hands to talk.", { n: s.left })}</p>
@@ -100,6 +101,7 @@ export function Hud({ s, form, today, pays, onBuy, onTalk, onPause, onSkip, samp
           <p className="khand text-3xl font-bold max-md:text-xl">{t("Rest, {n} seconds", { n: s.left })}</p>
           <p className="khand mt-1 text-6xl font-bold text-signal max-md:text-3xl">{stepText(s.next)}</p>
           {s.task.set && <p className="khand mt-1 text-2xl font-bold max-md:text-lg">{s.task.set}</p>}
+          <p className="mx-auto mt-2 max-w-xl text-2xl font-bold max-md:text-lg">{s.beat}</p>
           <p className="mx-auto mt-1 max-w-xl text-xl font-semibold max-md:text-base">{t(s.task.hint)}. {formal(TIPS[s.next.use])}</p>
         </div>}
         {form?.risk && riding && <p role="alert" className="khand pop w-fit max-w-2xl rounded-xl border-4 border-white bg-stop px-7 py-3 text-5xl font-bold text-white [text-shadow:none] max-md:text-2xl">{formal(form.risk)}{translated() && formal(form.risk) !== form.risk && <span lang="en" className="block text-2xl max-md:text-base">{form.risk}</span>}</p>}

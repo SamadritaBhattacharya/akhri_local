@@ -21,6 +21,9 @@ export const MOVES: Record<MoveId, { name: string; hint: string; pay: number; pu
   jump: { name: "Free jump", hint: "A small hop with soft knees. A march step counts too", pay: 3, push: 0.14 },
 };
 
+/** About how many seconds one rep takes. */
+export const PACE: Record<MoveId, number> = { march: 1, reach: 2.5, squat: 3, lunge: 3, punch: 1.2, jump: 1.5 };
+
 export const POSES: Record<PoseId, { name: string; hint: string }> = {
   handles: { name: "Dono handle", hint: "Both arms straight up in a V" },
   door: { name: "Door blocker", hint: "Arms out wide like a T" },

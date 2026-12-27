@@ -10,3 +10,5 @@ services:
     envVars:
       - key: SARVAM_API_KEY
         sync: false # Render asks for this once. Never write the key here.
+      - key: GEMINI_API_KEY
+        sync: false # Optional, free: https://aistudio.google.com/apikey

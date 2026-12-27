@@ -5,6 +5,7 @@ import { LEGS, buy, changePlan, progressOf, roundsOf, type Plan, type Sore, make
 import { facts } from "../game/facts";
 import { pdfFromJpeg } from "../game/pdf";
 import { Fitter } from "./fit";
+import { USES, beat, minutesOf, storyOf } from "./story";
 import { count, hipDrop, holding, newCounter, plank } from "./moves";
 import { Angles, angleAt, lift, measureAngles, straighten, type P3 } from "./angles";
 import { FIX_LINES, Posture, RISK } from "./posture";
@@ -307,6 +308,18 @@ describe("the ticket checker looks at sloppy reps", () => {
     expect(squats(riding(), 12, 1)).not.toContain("inspect");
     const g = riding(); g.inspectCoolMs = Infinity; expect(squats(g, 14, 0.5)).not.toContain("inspect");
   });
+});
+
+describe("the story of a workout", () => {
+  const plan: Plan = { name: "Mine", rounds: 1, items: [{ asked: "plank", use: "plank", reps: 1, seconds: 20 }, { asked: "squats", use: "squat", reps: 10, sets: 3 }, { asked: "march", use: "march", reps: 0, seconds: 30 }, { asked: "squats", use: "squat", reps: 5 }] };
+  it("tells the player's own numbers, from the first station to the last", () => {
+    const s = storyOf(plan); expect(s.map((x) => x.from)).toEqual(["Churchgate", "Dadar", "Bandra", "Andheri"]); expect(s[3].to).toBe("Borivali");
+    expect(s[0].text).toContain("20 seconds"); expect(s[1].text).toContain("10 reps"); expect(s[2].text).toContain("30 seconds"); expect(s[3].text).not.toBe(s[1].text.replace("10", "5"));
+  });
+  it("tells about the gentler move when something is sore, and never leaves a gap", () => {
+    expect(storyOf(plan, ["knees"])[1].text).toMatch(/elbows|door/); for (const use of USES) for (const n of [0, 1]) expect(beat({ asked: "", use, reps: 10, seconds: 10 }, n)).not.toMatch(/[{}]/);
+  });
+  it("adds up the time", () => { expect(minutesOf(plan)).toBeGreaterThan(5); expect(minutesOf({ ...plan, rounds: 3 })).toBeGreaterThan(minutesOf(plan)); });
 });
 
 describe("the player's own workout", () => {

@@ -22,7 +22,7 @@ import { facts } from "./facts";
 import { ArguePanel, Bubble, Express, Hud, Stamp, snap, type Ear, type Form, type Mark, type Snap, type Story, type Talk } from "./Hud";
 import { PoseTracker, TrackerError } from "./pose";
 import { time } from "./Records";
-import { noteText } from "./PlanBox";
+import { noteText } from "./PlanDialog";
 import { Setup } from "./Setup";
 import { Beat, audio, sfx } from "./sound";
 import { Stage } from "./stage";
@@ -225,7 +225,6 @@ export default function Play() {
       if (!p.items.length || p.changed === false) { await say("cmd_none", true); if (doubts && id === run.current) await doubt(); return; } // the workout stays as it was
       const next: Plan = { name: p.name || tr("My own workout"), items: p.items, rounds: p.rounds ?? g.plan?.rounds, coach: p.items.some((i) => i.rest) ? g.plan?.coach : undefined }; swapPlan(g, next); setPlan(next); save("plan", next); setHud(snap(g));
       sfx.chime(); setTimeout(() => setStamp((s) => (s?.id === -1 ? null : s)), 2400); setStamp({ id: -1, big: tr("New workout!"), small: next.items.map((i) => i.asked).join(", ").slice(0, 80), good: true });
-      if (p.reply) { setTalk({ who: "aunty", text: p.reply.text }); await sayReply("aunty", p.reply); lastTalk.current = performance.now(); setTalk((t) => (t?.text === p.reply!.text ? null : t)); }
       if (doubts && id === run.current) await doubt();
       return;
     }

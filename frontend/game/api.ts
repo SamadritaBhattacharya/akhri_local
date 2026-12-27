@@ -16,8 +16,8 @@ export type Action = "chai" | "water" | "express" | "easier" | "harder" | "pause
 export type CommandResult = { heard: string; pain: Pain; action: Action };
 export type TalkResult = CommandResult & { reply?: Reply; lang?: string };
 /** Something Aunty was not sure about. `said` is in the player's words, `n` is what she chose. */
-export type PlanNote = { kind: "unclear" | "how_many" | "how_long" | "as_seconds" | "most" | "longest" | "sets" | "rounds" | "two_numbers" | "distance" | "reps_not_time" | "unsure" | "too_long" | "no_ai"; said: string; n?: number };
-export type PlanResult = { notes?: PlanNote[]; changed?: boolean; heard: string; pain: Pain; video?: string; name?: string; items: PlanItem[]; rounds?: number; coach?: { minutes: number; gear: string }; line?: string; reply?: Reply };
+export type PlanNote = { kind: "unclear" | "how_many" | "how_long" | "as_seconds" | "most" | "longest" | "sets" | "rounds" | "two_numbers" | "distance" | "reps_not_time" | "unsure" | "too_long" | "gear" | "video" | "title" | "not_workout"; said: string; n?: number };
+export type PlanResult = { notes?: PlanNote[]; changed?: boolean; heard: string; pain: Pain; video?: string; name?: string; items: PlanItem[]; rounds?: number; coach?: { minutes: number; gear: string } };
 export type Turn = { who: string; said: string };
 export type Ticket = { from: string; to: string };
 
@@ -40,11 +40,12 @@ export const perform = (said: Said, act: Act, station: string, gentle: boolean) 
 /** Anything, in any language. `overheard` means nobody pressed a button, so it may not be meant for us. */
 export const talk = (said: Said, ride: Facts, history: Turn[], overheard: boolean, gentle: boolean) => send<TalkResult>("/api/talk", said, { ride: JSON.stringify(ride), history: JSON.stringify(history), overheard: String(overheard), gentle: String(gentle) });
 export const roast = (moment: "station" | "end", ride: Facts, history: Turn[], gentle: boolean) => send<{ reply: Reply }>("/api/roast", "", { moment, ride: JSON.stringify(ride), history: JSON.stringify(history), gentle: String(gentle) });
-export const makePlan = (said: Said, url: string) => send<PlanResult>("/api/plan", said, { url }, 28000); // the list may need a second look
-/** "Plank hata do, 10 squats karo": a new list from the old one and what was just said. The answer is spoken. */
-export const editPlan = (said: Said, now: Plan | null) => send<PlanResult>("/api/plan", said, { speak: "true", current: JSON.stringify(now?.items.map(({ asked, use, reps, seconds, sets, rest }) => ({ asked, use, reps, seconds, sets, rest })) ?? []) }, 28000);
+/** The workout builder. None of these use Sarvam. A video can take up to a minute. */
+export const makePlan = (said: string, url: string, level: string) => send<PlanResult>("/api/plan", said, { url, level }, 75000);
+/** "Plank hata do, 10 squats karo": the old list with that change. */
+export const editPlan = (said: string, now: Plan | null) => send<PlanResult>("/api/plan", said, { current: JSON.stringify(now?.items.map(({ asked, use, reps, seconds, sets, rest }) => ({ asked, use, reps, seconds, sets, rest })) ?? []) });
 /** Time and equipment in, a workout in sets out. */
-export const coachMe = (said: Said, minutes: number, gear: string, level: string) => send<PlanResult>("/api/plan", said, { coach: "true", minutes: String(minutes), gear, level });
+export const coachMe = (said: string, minutes: number, gear: string, level: string) => send<PlanResult>("/api/plan", said, { coach: "true", minutes: String(minutes), gear, level });
 export const command = (said: Said) => send<CommandResult>("/api/command", said, {});
 export const english = (text: string) => send<{ text: string }>("/api/english", text, {});
 

@@ -137,7 +137,7 @@ def test_pain_in_another_language_is_caught_through_english(client, monkeypatch)
         raise AssertionError("no AI judge may run after a pain report")
     monkeypatch.setattr(sarvam, "translate", english)
     monkeypatch.setattr(sarvam, "decide", boom)
-    for path in ("/api/argue", "/api/question", "/api/talk", "/api/perform", "/api/plan", "/api/command", "/api/shout"):
+    for path in ("/api/argue", "/api/question", "/api/talk", "/api/perform", "/api/command", "/api/shout"):
         r = client.post(path, data={"text": "எனக்கு நெஞ்சு வலிக்குது", "lang": "ta-IN", "line": "shout_home", "act": "excuse"}).json()
         assert r["pain"] == "urgent", path
 
@@ -249,16 +249,6 @@ def test_coach_fits_the_time_they_have(minutes):
     assert abs(total - minutes) <= max(1.5, minutes * 0.2)
 
 
-def test_coach_route_and_changing_a_list(client, monkeypatch):
-    fake(monkeypatch, {"equipment": "dumbbells", "name": "Coolie", "items": [{"asked": "goblet squat", "use": "squat", "reps": 8, "seconds": 0, "sets": 3, "rest": 30}], "remove": [{"number": 3, "use": "plank"}], "change": [{"number": 1, "use": "squat", "reps": 10, "seconds": 0}], "text": "Chalo", "speech": "चलो"})
-    r = client.post("/api/plan", data={"coach": "true", "minutes": "10", "text": "12 minute hai"}).json()
-    assert r["coach"] == {"minutes": 12, "gear": "dumbbells"} and r["items"][0]["rest"] == 30 and r["items"][0]["sets"] >= 2
-    now = json.dumps([{"asked": "squat", "use": "squat", "reps": 4}, {"asked": "seat", "use": "sit", "seconds": 20}, {"asked": "plank", "use": "plank", "seconds": 10}])
-    r = client.post("/api/plan", data={"text": "plank hata do, 10 squats", "speak": "true", "current": now}).json()
-    assert [(i["use"], i.get("seconds") or i["reps"]) for i in r["items"]] == [("squat", 10), ("sit", 20)] and r["reply"]["text"] == "Chalo" and r["lang"] == "hinglish"
-    assert client.post("/api/plan", data={"text": "plank", "current": "not json"}).status_code == 200
-
-
 def test_changes_to_a_list_are_made_by_the_code():
     now = clean_plan([{"asked": "march", "use": "march", "reps": 4}, {"asked": "plank", "use": "plank", "seconds": 10}])
     assert edit_plan(now, {"remove": [{"number": 1, "use": "plank"}, {"number": 9, "use": "lunge"}, "x"], "change": [{"number": 1, "use": "march", "reps": 0, "seconds": 0}], "add": [{"use": "jump", "reps": 3}]}) == [now[0], {"asked": "", "use": "jump", "reps": 3}]
@@ -273,17 +263,6 @@ def test_a_new_list_is_told_from_a_change():
 
 def test_time_is_read_from_what_was_said():
     assert [minutes_in(x) for x in ("mere paas 15 minute hai", "20 min, dumbbells", "मेरे पास १० मिनट हैं", "aadha ghanta", "two dumbbells", "999 min")] == [15, 20, 10, 30, None, 60]
-
-
-def test_plan_route(client, monkeypatch):
-    fake(monkeypatch, {"name": "Mix", "items": [{"asked": "boxing", "use": "punch", "reps": 20}], "text": "Chalo", "speech": "चलो"})
-
-    async def title(_):
-        return "Boxing for beginners"
-    monkeypatch.setattr(sarvam, "video_title", title)
-    assert client.post("/api/plan", data={"url": "https://youtu.be/gC_L9qAHVJ8"}).json()["items"] == [{"asked": "boxing", "use": "punch", "reps": 20}]
-    assert client.post("/api/plan", data={"url": "https://evil.com/x"}).status_code == 422
-    assert client.post("/api/plan", data={"text": "my knee hurts"}).json()["pain"] == "possible"
 
 
 @pytest.mark.parametrize("chest,breath,mild", [

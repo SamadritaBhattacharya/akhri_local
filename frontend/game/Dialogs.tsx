@@ -12,12 +12,13 @@ import { scorecardPdf } from "./pdf";
 import { Today, time } from "./Records";
 import { hush, sayReply } from "./voice";
 
-function Modal({ title, children }: { title: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+/** With `onClose`, the Escape key closes it. Without, the player has to choose. */
+export function Modal({ title, wide = false, onClose, children }: { title: string; wide?: boolean; onClose?: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null), calm = !!onClose; // start at the title, not on the first button
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); if (calm) d.querySelector("h2")!.focus(); return () => d.close(); }, [calm]);
   return (
-    <dialog ref={ref} aria-labelledby="dlg" onCancel={(e) => e.preventDefault()} className="m-auto w-[min(36rem,92vw)] rounded-2xl border-3 border-ink bg-paper p-7 text-ink backdrop:bg-ink/75 md:p-9">
-      <h2 id="dlg" className="khand text-5xl font-bold">{title}</h2>{children}
+    <dialog ref={ref} aria-labelledby="dlg" onCancel={(e) => { e.preventDefault(); onClose?.(); }} className={`m-auto ${wide ? "w-[min(48rem,96vw)]" : "w-[min(36rem,92vw)]"} rounded-2xl border-3 border-ink bg-paper p-7 text-ink backdrop:bg-ink/75 md:p-9`}>
+      <h2 id="dlg" tabIndex={-1} className="khand text-5xl font-bold !shadow-none !outline-none">{title}</h2>{children}
     </dialog>
   );
 }

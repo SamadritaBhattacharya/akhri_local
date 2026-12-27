@@ -3,9 +3,11 @@ import json
 
 import pytest
 
+import gemini
+import main
 import sarvam
-from test_backend import client, fake  # noqa: F401
-from workout import amounts, ground, ground_edit, read_list
+from test_backend import client  # noqa: F401
+from workout import amounts, ground, ground_edit, read_edit, read_list
 
 
 def short(items):
@@ -51,6 +53,7 @@ LISTS = [
     ("1 min plank 30 squats", [("plank", "60s"), ("squat", "30")]),
     ("1. 10 squats 2. 20 sec plank", [("squat", "10"), ("plank", "20s")]),
     ("1) 10 squats\n2) 20 sec plank", [("squat", "10"), ("plank", "20s")]),
+    ("10 sqats, 20 sec plnk, 5 luges", [("squat", "10"), ("plank", "20s"), ("lunge", "5")]),
     ("no plank, 10 squats", [("squat", "10")]),
     ("10 squats, plank nahi", [("squat", "10")]),
     ("10 plank and 10 squats and 10 sec plank", [("plank", "10s"), ("squat", "10"), ("plank", "10s")]),
@@ -61,6 +64,10 @@ LISTS = [
 def test_a_list_can_be_read_without_any_ai(said, want):
     items, notes, _, _ = ground(said, *read_list(said))
     assert short(items) == want and "unclear" not in kinds(notes)
+
+
+def test_a_word_that_only_looks_close_is_not_an_exercise():
+    assert read_list("lunch, water the plants") == ([], ["lunch", "water the plants"])
 
 
 def test_the_players_number_beats_the_models_number():
@@ -140,25 +147,130 @@ def test_an_unclear_change_changes_nothing_and_says_so():
     assert short(items) == short(NOW) and kinds(notes) == ["unclear"]
 
 
-def test_the_model_gets_one_chance_to_repair(client, monkeypatch):
-    fake(monkeypatch, {})
-    asked = []
-
-    async def write(_system, payload, *_a, **_k):
-        asked.append(payload)
-        items = [{"quote": "10 squats", "asked": "squats", "use": "squat", "reps": 10}]
-        return {"name": "Mix", "text": "Chalo", "speech": "चलो", "items": items + ([{"quote": "20 sec plank", "asked": "plank", "use": "plank", "seconds": 20}] if len(asked) > 1 else [])}
-    monkeypatch.setattr(sarvam, "write_json", write)
-    r = client.post("/api/plan", data={"text": "10 squats, 20 sec plank"}).json()
-    assert short(r["items"]) == [("squat", "10"), ("plank", "20s")] and r["notes"] == [] and r["rounds"] == 1
-    assert len(asked) == 2 and "20 sec plank" in json.dumps(asked[1]["problems"])
+@pytest.mark.parametrize("said,want", [
+    ("plank hata do", [("squat", "4")]), ("remove the plank", [("squat", "4")]), ("make it 20 squats", [("squat", "20"), ("plank", "10s")]), ("plank 30 second kar do", [("squat", "4"), ("plank", "30s")]),
+    ("5 more squats", [("squat", "9"), ("plank", "10s")]), ("2 squats kam karo", [("squat", "2"), ("plank", "10s")]), ("double the squats", [("squat", "8"), ("plank", "10s")]), ("add 5 jumps", [("squat", "4"), ("plank", "10s"), ("jump", "5")]),
+    ("plank ki jagah 10 lunges", [("squat", "4"), ("lunge", "10")]), ("replace the plank with 10 lunges", [("squat", "4"), ("lunge", "10")]), ("10 lunges instead of plank", [("squat", "4"), ("lunge", "10")]),
+    ("plank hata do aur 5 jumps add karo", [("squat", "4"), ("jump", "5")]), ("प्लैंक हटा दो", [("squat", "4")]),
+])
+def test_a_change_can_be_read_without_any_ai(said, want):
+    items, notes, *_ = ground_edit(said, NOW, read_edit(said, NOW))
+    assert short(items) == want and not notes
 
 
-def test_a_typed_list_works_when_the_ai_is_down(client, monkeypatch):
-    async def broke(*_a, **_k):
-        raise sarvam.SarvamError(402, "no credits")
-    monkeypatch.setattr(sarvam, "write_json", broke)
-    r = client.post("/api/plan", data={"text": "20 sec plank, 10 squats, 5 blorfing"}).json()
-    assert short(r["items"]) == [("plank", "20s"), ("squat", "10")] and kinds(r["notes"]) == ["no_ai", "unclear"]
-    r = client.post("/api/plan", data={"text": "kuch bhi"}).json()
-    assert r["items"] == [] and kinds(r["notes"]) == ["no_ai", "unclear"]
+@pytest.fixture
+def free(client, monkeypatch):  # noqa: F811
+    """A server where any call to Sarvam fails the test. `ask` is what Gemini would say."""
+    async def never(*_a, **_k):
+        raise AssertionError("building a workout must not use Sarvam credits")
+    monkeypatch.setattr(sarvam, "_post", never)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    calls = []
+
+    def setup(answer=None, title="Fun video"):
+        async def ask(_system, payload, _shape, video=""):
+            calls.append((payload, video))
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        async def named(_):
+            return title
+        monkeypatch.setattr(gemini, "ask", ask)
+        monkeypatch.setattr(sarvam, "video_title", named)
+        if answer is not None:
+            monkeypatch.setenv("GEMINI_API_KEY", "test")
+        return calls
+    return lambda **data: client.post("/api/plan", data=data), setup
+
+
+def test_a_clear_list_needs_no_ai_at_all(free):
+    post, setup = free
+    calls = setup({"items": []})
+    r = post(text="20 sec plank, 30 sec march, 3 sets of 10 squats").json()
+    assert short(r["items"]) == [("plank", "20s"), ("march", "30s"), ("squat", "3x10")] and r["notes"] == [] and r["rounds"] == 1 and calls == []
+
+
+def test_gemini_helps_only_when_stuck_and_is_checked(free):
+    post, setup = free
+    calls = setup({"items": [{"quote": "10 squats", "asked": "squats", "use": "squat", "reps": 99}, {"quote": "15 kettlebell swings", "asked": "kettlebell swings", "use": "squat", "reps": 15}], "unclear": [], "pain": False})
+    r = post(text="10 squats, 15 kettlebell swings").json()
+    assert short(r["items"]) == [("squat", "10"), ("squat", "15")] and r["notes"] == [] and len(calls) == 1
+
+
+@pytest.mark.parametrize("answer", [None, gemini.GeminiError("429")])
+def test_without_gemini_the_player_is_told_what_is_open(free, answer):
+    post, setup = free
+    setup(answer)
+    r = post(text="10 squats, 15 kettlebell swings").json()
+    assert short(r["items"]) == [("squat", "10")] and [(n["kind"], n["said"]) for n in r["notes"]] == [("unclear", "15 kettlebell swings")]
+    assert post(text="kuch ajeeb sa").json()["items"] == []
+
+
+def test_a_video_is_watched_or_guessed_from_its_title(free):
+    post, setup = free
+    link, watched = "https://youtu.be/gC_L9qAHVJ8", {"items": [{"asked": "jab cross", "use": "punch", "reps": 0, "seconds": 40, "sets": 1, "rest": 20}], "rounds": 2}
+    calls = setup(watched)
+    r = post(url=link).json()
+    assert short(r["items"]) == [("punch", "40s")] and r["items"][0]["rest"] == 20 and r["rounds"] == 2 and kinds(r["notes"]) == ["video"] and calls[0][1] == "gC_L9qAHVJ8"
+    setup(gemini.GeminiError("429"), "10 min boxing workout")
+    r = post(url=link).json()
+    assert r["items"][0]["use"] == "punch" and len(r["items"]) >= 2 and kinds(r["notes"]) == ["title"]
+    setup(gemini.GeminiError("429"), "How to cook biryani")
+    r = post(url=link).json()
+    assert r["items"] == [] and kinds(r["notes"]) == ["not_workout"]
+    assert short(post(url=link, text="5 squats").json()["items"]) == [("squat", "5")]
+    assert post(url="https://evil.com/x").status_code == 422
+    setup(gemini.GeminiError("429"), "")
+    assert post(url=link).status_code == 422
+
+
+def test_coach_uses_time_and_equipment(free):
+    post, setup = free
+    setup()
+    r = post(coach="true", minutes="10", gear="Dumbbells", text="12 minute hai").json()
+    assert r["coach"] == {"minutes": 12, "gear": "Dumbbell"} and any("Goblet" in i["asked"] for i in r["items"]) and all(i["rest"] and i.get("sets", 1) >= 2 for i in r["items"]) and r["notes"] == []
+    assert kinds(post(coach="true", gear="Resistance band, kettlebell").json()["notes"]) == ["gear"]
+
+
+def test_changing_a_list_mid_ride(free):
+    post, setup = free
+    setup()
+    r = post(text="plank hata do", current=json.dumps(NOW)).json()
+    assert short(r["items"]) == [("squat", "4")] and r["changed"] is True and "rounds" not in r
+    r = post(text="woh wala badlo", current=json.dumps(NOW)).json()
+    assert short(r["items"]) == short(NOW) and r["changed"] is False and kinds(r["notes"]) == ["unclear"]
+    assert short(post(text="only 5 squats now", current=json.dumps(NOW)).json()["items"]) == [("squat", "5")]
+
+
+@pytest.mark.parametrize("text,level", [("my knee hurts", "possible"), ("20 squats, chest pain", "urgent"), ("எனக்கு நெஞ்சு வலிக்குது", "urgent"), ("মাথা ব্যথা", "possible"), ("మోకాలి నొప్పి", "possible"), ("ಎದೆ ನೋವು", "urgent"), ("കാൽ വേദന", "possible"), ("છાતીમાં દુખે છે", "urgent"), ("ਗੋਡੇ ਵਿੱਚ ਦਰਦ", "possible")])
+def test_pain_stops_the_plan_before_gemini(free, text, level):
+    post, setup = free
+    calls = setup({"items": [], "pain": False})
+    r = post(text=text).json()
+    assert r["pain"] == level and r["items"] == [] and calls == []
+
+
+def test_gemini_can_also_notice_pain(free):
+    post, setup = free
+    setup({"items": [], "unclear": [], "pain": True})
+    assert post(text="10 squats, something feels wrong in my leg").json()["pain"] == "possible"
+
+
+def test_the_gemini_request(monkeypatch):
+    import asyncio
+    seen = {}
+
+    class Reply:
+        status_code = 200
+
+        def json(self):
+            return {"steps": [{"type": "thought", "summary": []}, {"type": "model_output", "content": [{"type": "text", "text": '{"items": []}'}]}]}
+
+    async def post(url, headers, json, timeout):
+        seen.update(json, url=url)
+        return Reply()
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(gemini._client, "post", post)
+    assert asyncio.run(gemini.ask("rules", {"player_said": "x"}, main.prompts.VIDEO_LINE, video="gC_L9qAHVJ8")) == {"items": []}
+    assert seen["store"] is False and seen["input"][1]["uri"].endswith("gC_L9qAHVJ8") and "test" not in json.dumps(seen)
