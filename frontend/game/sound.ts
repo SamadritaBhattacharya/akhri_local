@@ -117,10 +117,10 @@ export class Beat {
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; try { this.bed?.src.stop(); } catch { /* never started */ } this.bed = null; }
 }
 
-/** The landing page's music: a slow sitar, bass and tabla groove ("Jalandhar" by Kevin MacLeod, CC BY 4.0), cut into a loop.
+/** The landing page's music: a stormy night ride. "The Complex" by Kevin MacLeod (CC BY 4.0), mixed with real rain, thunder, a train and a far horn.
     It is loaded only when somebody switches it on. */
 export class Radio {
-  static LOOP = (24 * 4 * 60) / 81; // 24 bars at 81 beats a minute; the file runs on a little, so the loop has no gap
+  static LOOP = (32 * 4 * 60) / 104; // 32 bars at 104 beats a minute; the file runs on a little, so the loop has no gap
   private static tape: Promise<AudioBuffer> | null = null;
   private src: AudioBufferSourceNode | null = null; private gain: GainNode | null = null; private wanted = false;
 

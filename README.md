@@ -167,9 +167,11 @@ If Sarvam cannot be reached or the credits run out, the game says so on the scre
 | `backend/` | FastAPI server, Sarvam calls, prompts, limits |
 | `docs/` | [How the game works](docs/GAME_DESIGN.md) |
 
+### Credits
+
 The landing page is made with these free works:
 
-- **Music:** "Jalandhar" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We cut it into a loop.
+- **Music:** "The Complex" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We cut it into a loop and mixed in free recordings from Wikimedia Commons: rain and thunder by ezwa and rain from NASA (public domain), a horn by HarveyHenkelmann and a passing train from the Wirikuta Desert (CC0).
 - **People:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars and motion clips (MIT, Copyright (c) Microsoft Corporation). We changed their clothes and colours.
 - **Sky, plants and surfaces:** [Poly Haven](https://polyhaven.com) (CC0).
 

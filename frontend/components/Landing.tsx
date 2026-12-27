@@ -206,7 +206,7 @@ export default function Landing() {
             <Link href="/play" className="btn btn-go !px-10 !text-3xl">Catch the train</Link>
             <Link href="/play?sample=1" className="btn btn-paper">Watch a sample ride</Link>
           </div>
-          <p className="mt-12 rounded-lg bg-ink/75 px-4 py-2 text-sm text-cream">Music: &quot;Jalandhar&quot; by Kevin MacLeod (incompetech.com), <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut into a loop. People: Microsoft Rocketbox. Scenery: Poly Haven.</p>
+          <a className="mt-12 text-[10px] text-cream/60 hover:underline" href="https://github.com/SamadritaBhattacharya/akhri_local#credits">Credits</a>
         </section>
       </main>
     </div>
