@@ -164,9 +164,17 @@ def test_every_language_is_ready():
         if lang == "hinglish":
             continue
         words = main.WORDS[lang]
-        assert len(words["lines"]) >= (100 if lang in sarvam.BORROWED else len(main.LINES) - 3), lang  # unsure exercise cues are left out
+        assert len(words["lines"]) >= (100 if lang in sarvam.BORROWED else sum(not x.get("device") for x in main.LINES.values()) - 3), lang  # unsure exercise cues are left out
         for en, there in words["ui"].items():
             assert set(re.findall(r"{\w+}", en)) == set(re.findall(r"{\w+}", there)), (lang, en)
+
+
+def test_a_line_for_the_browser_voice_never_calls_sarvam(client, monkeypatch, tmp_path):
+    async def speak(*_):
+        raise AssertionError("this would spend credits")
+    monkeypatch.setattr(main, "AUDIO", tmp_path)
+    monkeypatch.setattr(sarvam, "speak", speak)
+    assert client.get("/api/line/idle_1").status_code == 404 and client.get("/api/line/start_squat?lang=ta-IN").status_code == 404
 
 
 def test_unknown_language_and_player_lines(client):

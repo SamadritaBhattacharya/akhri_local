@@ -13,14 +13,22 @@ What makes it ours: **the train is the workout machine.** Speed, money, rest and
 | Part | Time | What happens |
 |---|---|---|
 | Camera setup | until you fit | The outline moves onto you. Stand still for 1.2 s so the game can measure you |
-| Warm-up | 45 s, can skip | Easy marching, no fare |
+| Warm-up | 45 s, can skip | Easy marching, no fare. Skip it in the setup, with the button, or by holding both hands up |
 | Churchgate to Dadar | about 1 min | March, reach, first poses |
 | Dadar to Bandra | about 1 min | Squats, then **Seat Fight** with Aunty |
 | Bandra to Andheri | about 1 min | Side lunges, then **Jhooth Pakda** with the ticket checker |
 | Andheri to Borivali | about 1 min | Everything mixed |
 | Cool-down | 60 s, can skip | Slow stretches |
 
-Each station is a 12 s stop with a shop. Every leg starts with a 3 s countdown.
+Each station is a 16 s stop with a shop and the next chapter of the story. Every leg starts with a 3 s countdown, and every new exercise with a 4 s break that shows it and says it. The fare waits during both.
+
+### The story
+
+Aunty hands you 12 ladoos for Bunty's birthday in Borivali. Dadar's crowd squeezes the box, so you need Aunty's seat (Seat Fight). The ticket checker smells the sweets and starts asking questions (Jhooth Pakda). After Andheri the motor dies, and the train runs on your legs. Every three reps in bad form crush one ladoo, and the ending counts what is left. One always arrives.
+
+### Standing still and skipping
+
+After 5 s without a rep Aunty speaks up ("Khade kyun ho? Chalo, shuru karo!"), then every 8 s. After three times the screen says it is fine to be tired and offers to skip the exercise. A skipped exercise pays nothing and costs nothing, and a ride of only skips does not count for the streak.
 
 ## Money
 
@@ -33,7 +41,7 @@ Each station is a 12 s stop with a shop. Every leg starts with a 3 s countdown.
 | Hold a pose for 2 s | ₹20 |
 | "Dhakka!" surprise pose, 8 s to react | ₹35, or lose ₹10 |
 | Win the Seat Fight | ₹50 |
-| Fare, per second | ₹1.2, ₹2.4 or ₹3 by level |
+| Fare, per second | ₹1.2, ₹2.2 or ₹3 by level |
 | Express ticket, ₹60 | much faster for 15 s |
 | Chai, ₹40 | 20 s of rest with the fare on hold. The chaiwala comes, and the glass empties as the break runs out |
 | Water, free, once per leg | 10 s of rest with the fare on hold |
@@ -64,8 +72,11 @@ AI never counts reps. MediaPipe finds the joints in the browser, and a small sta
 
 - Everything is measured against your own standing position. The outline follows you and measures again when you move closer or further back and stand still.
 - "Down" and "up" have separate limits, so a shaky camera does not count twice.
+- Then `form.ts` judges the whole rep. It earns nothing if it was too small, if the back folded more than 50°, the knees fell in, the body leaned sideways, the arms stayed bent, or it was dropped in under 0.6 s. A big card says what to fix, with the degrees.
+- A fault must last 40% of the rep, so one shaky moment is forgiven.
+- A bar fills while you go down and turns green when the rep is deep enough.
 - Half squats earn nothing on Fast local and Virar fast.
-- A slow phone may see only three frames a second and miss the moment you stand tall. So for squats, coming most of the way up and going down again also counts as a rep.
+- A slow phone may see only three frames a second and miss the moment you stand tall. So for squats on a slow camera, coming most of the way up and going down again also counts as a rep. With a normal camera you must stand up fully.
 - If your knees are hidden, nothing counts and the game says so.
 - Feet use the ankle, heel and toe. If the camera cuts them off, the game asks for them, then plays from your knees.
 - The points it is tracking are drawn on you. Red means it is not sure.
@@ -73,18 +84,18 @@ AI never counts reps. MediaPipe finds the joints in the browser, and a small sta
 
 ### Angles in degrees
 
-`frontend/core/angles.ts` works out joint angles from MediaPipe's 3D points. Straight legs often read about 165°, so the first standing moments set a correction, which fades out by 90°. Angles are shown and saved, but they never decide whether a rep counts.
+`frontend/core/angles.ts` works out joint angles from MediaPipe's 3D points. Straight legs often read about 165°, so the first standing moments set a correction, which fades out by 90°. These angles decide whether a rep counts, and the screen shows the same number. If a joint is hidden, the flat picture decides alone. All limits are drafts and need a trainer's review.
 
-| Exercise | Joint | Full rep |
-|---|---|---|
-| Squat | Knee | 110° or less |
-| Seat hold | Knee | 115° or less |
-| Side lunge | Knee | 135° or less |
-| March | Hip | 120° or less |
-| Reach | Arm | 150° or more |
-| Punch | Elbow | 150° or more |
+| Exercise | Joint | Slow local | Fast local | Virar fast |
+|---|---|---|---|---|
+| Squat | Knee | 130° or less | 105° or less | 95° or less |
+| Seat hold | Knee | 135° or less | 112° or less | 105° or less |
+| Side lunge | Knee | 150° or less | 140° or less | 130° or less |
+| March | Hip | 140° or less | 125° or less | 115° or less |
+| Reach | Both arms | 135° or more | 145° or more | 150° or more |
+| Punch | Elbow | 135° or more | 145° or more | 150° or more |
 
-Checked on 68 frames of a real side-on squat (Wikimedia Commons, "Bodyweight Squats.gif"), where the flat picture shows the true knee angle: about 3° off on average between 70° and 130°, 5° over the whole squat, and up to 18° at the worst frame.
+Checked on 68 frames of a real side-on squat (Wikimedia Commons, "Bodyweight Squats.gif"), where the flat picture shows the true knee angle: about 3° off on average between 70° and 130°, 5° over the whole squat, and up to 18° at the worst frame. The same clip was also played to the game as its camera: three full squats counted as three, and three half squats at about 107° counted as none. The other moves are tested with drawn figures only.
 
 ### One pose, four uses
 
@@ -106,7 +117,7 @@ She spots eleven mistakes, teases you once and says how to fix it. For example: 
 
 - She notices arms too low, not wide enough, outside the outline or shaking; hips too high or too low; leaning; knees falling inwards; low marching knees; short lunges; half punches.
 - A mistake must last 1.5 seconds, so she leaves you alone while you move into a pose. She does not repeat the same complaint within 14 seconds.
-- It is advice only and never costs money. Gentle Aunty has kind versions.
+- She only gives advice. Whether a rep counts is decided separately. Gentle Aunty has kind versions.
 
 ### Warnings that can prevent an injury
 

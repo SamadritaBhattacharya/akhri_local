@@ -91,6 +91,8 @@ async def line(line_id: str, request: Request, lang: str = "hinglish"):
     path = (AUDIO if _lang(lang) in ("hinglish", "hi-IN") else AUDIO / lang) / f"{line_id}.mp3"
     async with _line_locks.setdefault(f"{lang}/{line_id}", asyncio.Lock()):
         if not path.exists():
+            if LINES[line_id].get("device"):  # read by the browser for free until someone records it with make_audio.py
+                raise HTTPException(404, "No recording yet.")
             audio = await sarvam.speak(_words(line_id, lang), LINES[line_id]["who"], lang)
             path.parent.mkdir(exist_ok=True)
             path.write_bytes(audio)

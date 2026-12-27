@@ -31,9 +31,12 @@ You stand in front of your camera and appear inside a Mumbai local. A chalk outl
 
 1. Pick a speed, tell it what is sore (or type it under **Something else**), and answer the health check.
 2. Stand about two metres back until your whole body fits.
-3. Fill the outline. Reps push the train and pay the fare.
-4. Pay the conductor ₹60 to go faster, or buy a ₹40 chai to rest. Water is free. At a station you can also buy by raising one hand.
-5. Reach Borivali.
+3. Warm up, or skip it: with the button, or by holding both hands up. Any exercise can be skipped too.
+4. Before each exercise the game shows it and says it. Then fill the outline. Clean reps push the train and pay the fare.
+5. Pay the conductor ₹60 to go faster, or buy a ₹40 chai to rest. Water is free. At a station you can also buy by raising one hand.
+6. Reach Borivali with Aunty's 12 ladoos. Reps in bad form crush them.
+
+Stand still for too long and Aunty will ask: "Khade kyun ho?"
 
 ### Things to say
 
@@ -68,9 +71,13 @@ Type or say a list, such as "4 platform march, 20 sec seat squat, 10 sec plank, 
 - You can also paste a YouTube workout link. With a free Gemini key, Gemini watches the video and lists its exercises. Without one, only the title is read and the popup says that the list is a guess.
 - Building a workout uses no Sarvam credits. Plain code reads your list. Google Gemini's free tier is optional and is asked only when the code is stuck, or for a video.
 
-### Your form, in degrees
+### Only clean reps count
 
-The game measures your knee, hip, arm and elbow angles and draws the number next to the joint. It keeps the deepest angle of each rep and puts your average on the scorecard. On film of a real person squatting side-on, it was within about 3° between 70° and 130°. One camera has to guess depth, so treat it as a good guide, not a medical measurement.
+A bar fills as you go down and turns green when the rep is deep enough. A rep earns nothing if it is too small, or if your back folds, your knees fall in, you lean sideways, your arms stay bent or you just drop. A card tells you why, for example: "Not counted. Go lower. You reached 108°. It needs 105° or less."
+
+We played a clip of a real person squatting to the game as its camera: three full squats counted as three, and three half squats as none. The other moves have been tested only with drawn figures so far.
+
+The game measures your knee, hip, arm and elbow angles and draws the number next to the joint. It keeps the deepest angle of each rep and puts your average on the scorecard. On film of a real person squatting side-on, it was within about 3° between 70° and 130°. One camera has to guess depth, so treat it as a good guide, not a medical measurement. If a joint is hidden, the flat picture decides alone.
 
 If your back folds, your knees fall in, you drop too fast or your hips sag in a plank, you see a warning at once and Aunty tells you the fix: "Chest upar, peeth seedhi! Aisi form ko toh partner bhi 'seen' pe chhod dega." After three warnings she makes the set shorter. This can lower the risk. It can't promise you won't get hurt.
 

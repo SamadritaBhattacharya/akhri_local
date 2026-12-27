@@ -60,6 +60,10 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Last 10 seconds: faster beeps and a train horn.
 - Time up: retry that station. For Catch the Bus, start a short auto chase instead.
 - Pause and Stop buttons are always visible.
+- The warm-up can be skipped: a setup choice, a button, or both hands up for 1.5 s. Any exercise can be skipped too, with no pay and no fine.
+- Every new exercise gets a short break first (`introSeconds`) that shows it and says it ("Ab seat squat! ... Shuru karo!"). The fare waits.
+- Standing still for 5 s gets a nudge from Aunty, then every 8 s. After three she offers water or a skip. Gentle mode has kind versions.
+- Story: a box of 12 ladoos must reach a birthday in Borivali. One chapter per stop (`CHAPTERS` in `story.ts`). Every three reps in bad form crush one.
 
 ### Score
 
@@ -73,8 +77,11 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Use one small state machine per move, as pure functions that take landmarks and return events. This makes them testable without a camera.
 - Measure relative to the player's own standing position, not fixed pixel values.
 - The outline must fit the player, never a fixed spot. `frontend/core/fit.ts` slides it onto them at camera setup, measures only when they stand still, follows their feet during the ride, and measures again when they stand tall and still. A held squat must never become the new standing size.
-- Angles in degrees come from the 3D points (`frontend/core/angles.ts`). They are for show, warnings and the scorecard, and never decide a rep.
-- Smooth the landmarks and use separate "down" and "up" thresholds so jitter does not double count.
+- Counting is strict. `frontend/core/moves.ts` sees that the body went out and came back, and `frontend/core/form.ts` decides if the rep was clean: far enough in degrees, both arms, back not folded, knees not falling in, no leaning sideways, not dropped. A rep with a fault earns nothing, and the screen says why.
+- The angle limits are `FULL` in `config.ts`. The screen shows the same number that decides. If a joint is hidden, the flat picture decides alone.
+- Lean and knees are judged only when they can be seen: sideways lean and knees need a player facing the camera.
+- `frontend/core/steady.ts` smooths the points: calm at rest, quick when they move.
+- Use separate "down" and "up" thresholds so jitter does not double count. A move already under way when an exercise starts is not judged.
 - Squat: hips drop past the threshold, then full stand. Half squats count only on Easy.
 - March: knee near hip height, lower on Easy.
 - Reach: wrist above head, then down.
@@ -83,7 +90,7 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Feet use ankle, heel and toe points. If the camera cuts the feet off, ask for them for 2 s, then play from the knees. Never block the game on feet. Show the tracked points on the player.
 - Events: `rep_ok`, `rep_bad`, `slowing`, `hold_progress`, `out_of_frame`, `station_done`.
 
-**Test:** 10 real squats count as 10, and half squats do not count on Normal.
+**Test:** 10 real squats count as 10, and half squats do not count on Normal. Drawn figures miss things: also play a clip of a real person as the camera (Chrome's `--use-file-for-fake-video-capture`).
 
 ## Voice
 
@@ -98,6 +105,7 @@ Keep all of these numbers in one config file so they are easy to tune.
 - Grunts use loudness only. They give a small bonus and never penalise silence during a rep.
 - Commands: "easy karo", "aur tez", "bas", "dard ho raha hai". Stop must also work by button.
 - Mic and speaker are chosen in `frontend/game/AudioBar.tsx` and kept by `frontend/game/devices.ts`. Every sound and recording must follow that choice, also when headphones are pulled out mid-ride.
+- Lines marked `"device": true` in `lines.json` are read by the browser's own voice and never call Sarvam. After recording them with `make_audio.py`, remove the mark.
 - Icons come from `lucide-react`.
 - Quiet mode offers tap replies for anyone who cannot use a mic.
 
@@ -168,6 +176,7 @@ At most two exchanges per argument, so it never becomes a long wait.
 - One voice at a time. Aunty has priority and the commentator fills gaps. Never queue more than one line.
 - Roast effort only. Never mention body, weight, looks, religion, caste, region or gender stereotypes. Put this in every character prompt.
 - Posture: when the player gets a pose or rep wrong, Aunty says one line with a tease and the exact fix, then praises them when they correct it (`frontend/core/posture.ts`, lines `fix_*`). Wait 1.5 s before speaking, never repeat the same complaint within 14 s, and never take money for it.
+- `Posture` only gives advice. What counts is decided in `form.ts`.
 - Risky form (back folding, knees in, dropping fast, plank sagging) warns at once with a "Careful" banner and a crush or partner joke. Every third warning shortens the set. Never promise that it prevents injury.
 - The ticket checker also comes when most recent reps are bad: five clean reps, or a small fine and shorter sets. Never in gentle mode.
 - Facts and jokes need separate prompts: with joke rules in the talk prompt, Aunty got sums wrong.
