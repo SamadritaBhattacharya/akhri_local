@@ -33,7 +33,10 @@ export function Fuse({ children }: { children: React.ReactNode }) {
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: mat.roughness, metalness: mat.metalness, emissive: mat.emissive, emissiveIntensity: mat.emissiveIntensity, side: mat.side });
       const mesh = new THREE.Mesh(g, m); mesh.castShadow = cast; mesh.receiveShadow = true; target.add(mesh);
     }
-    return () => { for (const o of hidden) o.visible = true; for (const o of [...target.children] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); target.remove(o); } };
+    // The parts that were joined never move again, so leave them out of the work done for every frame.
+    const asleep: THREE.Object3D[] = [], still = (o: THREE.Object3D): boolean => { const kids = o.children.map(still), done = !o.userData.live && kids.every(Boolean) && (hidden.includes(o) || (!(o as THREE.Mesh).isMesh && !(o as THREE.Light).isLight)); if (!done) o.children.forEach((c, i) => { if (kids[i]) { c.updateMatrixWorld = () => {}; asleep.push(c); } }); return done; };
+    if (still(root)) { root.updateMatrixWorld = () => {}; asleep.push(root); }
+    return () => { for (const o of asleep) delete (o as Partial<THREE.Object3D>).updateMatrixWorld; for (const o of hidden) o.visible = true; for (const o of [...target.children] as THREE.Mesh[]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); target.remove(o); } };
   }, []);
   return <><group ref={src}>{children}</group><group ref={out} /></>;
 }

@@ -64,19 +64,6 @@ button:not(:disabled) { cursor: pointer; }
 @keyframes bump { 40% { transform: scale(1.14); } }
 @keyframes paid { from { transform: translateY(14px); opacity: 0; } 25%, 65% { transform: none; opacity: 1; } to { transform: translateY(-8px); opacity: 0; } }
 
-/* ---- The landing page: one small type scale. Phones first, then from 768px up. ---- */
-.home { font-size: .875rem; line-height: 1.5; }
-.home .title { font-weight: 700; font-size: 1.75rem; line-height: 1; } .home .title-lg { font-size: 2rem; }
-.home .card { padding: 1.1rem 1.25rem; border-radius: 16px; }
-.home .btn { min-height: 44px; padding: .45rem .9rem; font-size: 1.0625rem; gap: .45rem; border-width: 2px; border-radius: 10px; box-shadow: 0 3px 0 #10262b; }
-.home .btn:hover:not(:disabled) { box-shadow: 0 5px 0 #10262b; } .home .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #10262b; }
-@media (max-width: 379px) { .home .btn { padding-inline: .5rem; font-size: .95rem; white-space: nowrap; } }
-.home .bubble { border-width: 2px; border-radius: 14px; box-shadow: 0 4px 0 #10262b; }
-@media (min-width: 768px) {
-  .home { font-size: 1rem; } .home .title { font-size: clamp(2.1rem, 3.2vw, 2.9rem); } .home .title-lg { font-size: clamp(2.5rem, 4.4vw, 4rem); }
-  .home .card { padding: 1.6rem 1.8rem; border-radius: 20px; } .home .btn { min-height: 48px; padding: .55rem 1.3rem; font-size: 1.2rem; }
-}
-
 /* ---- The game screens. Everything under .play is calmer than the landing page: thin edges, soft corners, dark glass. ---- */
 .glass { background: rgba(12,28,33,.84); border: 1px solid rgba(246,234,214,.13); border-radius: 18px; box-shadow: 0 10px 30px -12px rgba(0,0,0,.55); }
 .play .btn { min-height: 52px; padding: .6rem 1.4rem; font-size: 1.35rem; border: 1px solid transparent; border-radius: 14px; box-shadow: none; gap: .5rem; }

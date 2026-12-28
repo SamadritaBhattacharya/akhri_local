@@ -55,6 +55,7 @@ export function Setup({ onStory, offline, prefs, set, progress, onStart, error, 
   const first = plan.items.find((i) => i.use in MOVES)?.use as MoveId | undefined, move = swap(first ?? "squat", soreOf(prefs));
   useCoach(move, prefs.level); const [soundOn, flipSound] = useMusic();
   const [story, setStory] = useState(false);
+  useEffect(() => { if (new URLSearchParams(location.search).get("ride") === "story") void Promise.resolve().then(() => setStory(true)); }, []); // the landing page can open the lobby on Story Mode
   const [scan, setScan] = useState<"" | "busy" | "fail">("");
   const scanTicket = async (f: File | undefined) => {
     if (!f) return;

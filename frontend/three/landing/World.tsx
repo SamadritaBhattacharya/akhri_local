@@ -2,11 +2,12 @@
 // Outside: a monsoon evening in the ghats. The train stands still and the wet world slides past it.
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useLoader } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { live } from "../live";
 import * as T from "../textures";
+import { lens } from "./Effects";
 import { NOISE, RINGS, puff } from "./shaders";
 import { FLOOR, Train } from "./Train";
 import { Picture } from "./load";
@@ -29,7 +30,7 @@ function Ground() {
   const [g, gn, m, mn] = useLoader(Picture, ["gravel", "gravel_n", "mud", "mud_n"].map((n) => flat(n + ".webp").url));
   const { mat, travel, geo } = useMemo(() => {
     for (const t of [g, gn, m, mn]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; } g.colorSpace = m.colorSpace = THREE.SRGBColorSpace;
-    const travel = { value: 0 }, mat = new THREE.MeshStandardMaterial({ map: g, normalMap: gn, roughness: 1 });
+    const travel = { value: 0 }, mat = new THREE.MeshStandardMaterial({ map: g, normalMap: gn, roughness: 1 }); mat.userData.pics = [m, mn];
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uGo: travel, uMud: { value: m }, uMudN: { value: mn } });
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform float uGo; varying vec3 vG; ${GROUND}`)
@@ -68,12 +69,18 @@ export function Mirror({ size, position, tint, strength, ripples, res, slow, fog
       },
     });
     r.rotation.x = -Math.PI / 2; r.layers.set(EXTRA); const m = r.material as THREE.ShaderMaterial; if (!fog) { m.transparent = true; m.depthWrite = false; }
-    const draw = r.onBeforeRender; let n = 0;
-    r.onBeforeRender = function (...a) { if (!slowly.current || n++ % 2 === 0) draw.apply(this, a); };
-    return { r, m };
+    const draw = r.onBeforeRender as unknown as (gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) => void; r.onBeforeRender = () => {};
+    return { r, m, draw: draw.bind(r) };
   }, [size, tint, strength, ripples, res, fog]);
   useEffect(() => () => { made.r.dispose(); made.r.geometry.dispose(); }, [made]);
   useFrame(({ clock }) => { const u = made.m.uniforms; u.uT.value = live.reduced ? 0 : clock.elapsedTime; u.uGo.value = fog ? live.travel % 4096 : 0; });
+  // Drawn before the picture and not in the middle of it: three.js would check every material's program again, twice in each frame.
+  const turn = useRef(0);
+  useFrame(({ gl, scene, camera }) => {
+    if (!lens.ready || (slowly.current && turn.current++ % 2)) return;
+    let seen = true; made.r.traverseAncestors((o) => { seen &&= o.visible; }); if (!seen) return;
+    camera.updateMatrixWorld(); made.r.updateWorldMatrix(true, false); made.draw(gl, scene, camera);
+  }, 0.5);
   return <primitive object={made.r} position={position} />;
 }
 
@@ -81,11 +88,9 @@ export function Mirror({ size, position, tint, strength, ripples, res, slow, fog
 function Row({ parts, count, span, at, layer = 0, shadow = false }: { parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[]; count: number; span: number; at: (i: number, r: () => number) => [number, number, number, number, number]; layer?: number; shadow?: boolean }) {
   const ref = useRef<THREE.Group>(null!);
   const spots = useMemo(() => { let s = 77 + count; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: count }, (_, i) => at(i, r)); }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
-  const o = useMemo(() => new THREE.Object3D(), []);
-  useFrame(() => {
-    const kids = ref.current.children as THREE.InstancedMesh[];
-    spots.forEach(([x, y, z, ry, s], i) => { const q = (((z - live.travel) % span) + span) % span; o.position.set(x, y, 22 - span + q); o.rotation.y = ry; o.scale.setScalar(s); o.updateMatrix(); for (const k of kids) k.setMatrixAt(i, o.matrix); });
-    for (const k of kids) k.instanceMatrix.needsUpdate = true;
+  useLayoutEffect(() => { const o = new THREE.Object3D(); spots.forEach(([x, y, , ry, s], i) => { o.position.set(x, y, 0); o.rotation.y = ry; o.scale.setScalar(s); o.updateMatrix(); for (const k of ref.current.children as THREE.InstancedMesh[]) k.setMatrixAt(i, o.matrix); }); }, [spots, parts]);
+  useFrame(() => { // only the place along the track changes, so only that number is written
+    for (const k of ref.current.children as THREE.InstancedMesh[]) { const a = k.instanceMatrix.array; for (let i = 0; i < spots.length; i++) a[i * 16 + 14] = 22 - span + ((((spots[i][2] - live.travel) % span) + span) % span); k.instanceMatrix.needsUpdate = true; }
   });
   return <group ref={ref}>{parts.map((p, i) => <instancedMesh key={i} args={[p.geo, p.mat, count]} frustumCulled={false} layers={layer} castShadow={shadow} receiveShadow />)}</group>;
 }
@@ -115,19 +120,22 @@ function Hills() {
   const [hill, falls, sky] = useLoader(Picture, ["ghats", "falls", "sky"].map((n) => flat(n + ".webp").url));
   const m = useMemo(() => {
     hill.colorSpace = sky.colorSpace = THREE.SRGBColorSpace; sky.wrapS = THREE.RepeatWrapping; hill.anisotropy = 4;
-    const T0 = { value: 0 }, vertexShader = "varying vec2 vUv; varying vec3 vD; void main(){ vUv = uv; vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
-    return { T0,
-      hill: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: hill }, b: { value: falls }, t: T0, f: { value: new THREE.Color(FOG) } }, vertexShader, fragmentShader: `uniform sampler2D a, b; uniform float t; uniform vec3 f; varying vec2 vUv; ${NOISE}
+    const T0 = { value: 0 }, Z = { value: 0 }, vertexShader = "varying vec2 vUv; varying vec3 vD; void main(){ vUv = uv; vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
+    return { T0, Z,
+      hill: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { a: { value: hill }, b: { value: falls }, t: T0, uZap: Z, f: { value: new THREE.Color(FOG) } }, vertexShader, fragmentShader: `uniform sampler2D a, b; uniform float t, uZap; uniform vec3 f; varying vec2 vUv; ${NOISE}
         void main(){ vec4 c = texture2D(a, vUv); vec4 w = texture2D(b, vUv); vec3 col = c.rgb * vec3(.60, .74, .88) * .72; float l = dot(col, vec3(.33)); col = mix(vec3(l), col, 1.05); col = pow(max(col, 0.) * 1.5, vec3(1.35));
           float k = smoothstep(.35, .8, w.r); float s = noise(vec2(vUv.x * 520., vUv.y * 60. + t * 5.)) * .6 + noise(vec2(vUv.x * 1100., vUv.y * 130. + t * 9.)) * .4; col = mix(col, vec3(.62, .74, .86) * (.45 + .75 * s), k * .92);
           float cloud = soft(vec2(vUv.x * 5. - t * .012, vUv.y * 7. + t * .004)); float low = smoothstep(.62, .05, vUv.y); col = mix(col, f * 1.05, clamp(low * (.3 + .9 * cloud) + smoothstep(.55, .85, cloud) * .45, 0., 1.)); col = mix(col, f, smoothstep(.16, .02, vUv.y));
-          float side = smoothstep(0., .05, vUv.x) * smoothstep(1., .95, vUv.x); gl_FragColor = vec4(col, c.a * side); }` }),
-      sky: new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: sky }, f: { value: new THREE.Color(FOG) }, t: T0 }, vertexShader, fragmentShader: `uniform sampler2D s; uniform vec3 f; uniform float t; varying vec3 vD; ${NOISE}
+          float side = smoothstep(0., .05, vUv.x) * smoothstep(1., .95, vUv.x); col *= 1. + uZap * .9; gl_FragColor = vec4(col, c.a * side); }` }),
+      sky: new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { s: { value: sky }, f: { value: new THREE.Color(FOG) }, t: T0, uZap: Z }, vertexShader, fragmentShader: `uniform sampler2D s; uniform vec3 f; uniform float t, uZap; varying vec3 vD; ${NOISE}
         void main(){ vec3 d = normalize(vD); float v = asin(clamp(d.y, -1., 1.)) / 1.5708; vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2832 + .46), .04 + max(v, 0.) * .96); vec3 c = pow(textureLod(s, uv, 0.).rgb, vec3(1.25)) * vec3(.62, .78, 1.) * .8;
           vec2 q = d.xz / max(d.y + .18, .05); float cl = soft(q * 1.3 + t * .008) * .65 + soft(q * 5.1 - t * .006) * .35; c = mix(c * .55, c * 1.25 + vec3(.05, .035, .02), smoothstep(.32, .68, cl));
-          c = mix(c, f, smoothstep(.12, -.01, d.y)); gl_FragColor = vec4(c, 1.); }` }) };
+          c += vec3(.55, .66, .95) * uZap * (.25 + 1.3 * smoothstep(.35, .7, cl)) * smoothstep(-.05, .3, d.y); c = mix(c, f, smoothstep(.12, -.01, d.y)); gl_FragColor = vec4(c, 1.); }` }) };
   }, [hill, falls, sky]);
-  useFrame(({ clock }) => { m.T0.value = live.reduced ? 0 : clock.elapsedTime; });
+  useFrame(({ clock }) => {
+    m.T0.value = live.reduced ? 0 : clock.elapsedTime;
+    const z = (clock.elapsedTime + 5) % 13; m.Z.value = live.reduced ? 0 : Math.exp(-z * 3.4) * Math.min(1, z * 14); // soft lightning far behind the clouds, once in 13 seconds
+  });
   return <group>
     <mesh material={m.sky} scale={290} renderOrder={2}><sphereGeometry args={[1, 32, 20]} /></mesh>
     <mesh material={m.hill} position={[26, 62, -205]} rotation={[0, -0.1, 0]} renderOrder={-2}><planeGeometry args={[330, 148.5]} /></mesh>
@@ -136,10 +144,17 @@ function Hills() {
 
 /** A coconut palm: every leaf is a bent strip with leaflets drawn on it. */
 function palmParts() {
-  const tex = T.canvasTex("palm-leaf", 512, 128, (c, w, h) => { for (let i = 0; i < 74; i++) { const x = 14 + (i / 74) * (w - 26), l = (h / 2 - 3) * Math.sin(Math.PI * Math.min(1, (i / 74) * 0.86 + 0.14)) ** 0.6; for (const s of [-1, 1]) { c.strokeStyle = `rgb(${38 + ((i * 37) % 26)},${70 + ((i * 53) % 34)},${34 + ((i * 29) % 16)})`; c.lineWidth = 3.4; c.beginPath(); c.moveTo(x, h / 2); c.quadraticCurveTo(x + 12, h / 2 + s * l * 0.5, x + 30, h / 2 + s * l); c.stroke(); } } c.strokeStyle = "#7c7a45"; c.lineWidth = 4; c.beginPath(); c.moveTo(0, h / 2); c.lineTo(w - 8, h / 2); c.stroke(); });
+  const tex = T.canvasTex("palm-frond", 1024, 256, (c, w, h) => {
+    for (let i = 0; i < 88; i++) for (const s of [-1, 1]) { // each leaflet is a thin blade that starts at the stem and points forward
+      const k = i / 88, x = 40 + k * (w - 90), l = (h / 2 - 6) * Math.min(1, 0.35 + k * 5) * (1 - k ** 3 * 0.75) * (0.86 + ((i * 37) % 13) / 90), lean = 46 + k * 40, y = h / 2 + s * l, sun = s < 0 ? 1.22 : 1;
+      c.fillStyle = `rgb(${(46 + ((i * 37) % 24)) * sun},${(74 + ((i * 53) % 30)) * sun},${(36 + ((i * 29) % 14)) * sun})`;
+      c.beginPath(); c.moveTo(x - 4.2, h / 2); c.quadraticCurveTo(x + lean * 0.35, h / 2 + s * l * 0.62, x + lean, y); c.quadraticCurveTo(x + lean * 0.62, h / 2 + s * l * 0.5, x + 4.2, h / 2); c.fill();
+    }
+    c.strokeStyle = "#8a8450"; c.lineWidth = 6; c.beginPath(); c.moveTo(0, h / 2); c.lineTo(w - 14, h / 2); c.stroke();
+  });
   const pos: number[] = [], uv: number[] = [], ix: number[] = [], n = 9, v = new THREE.Vector3(), e = new THREE.Euler();
-  for (let k = 0; k < 17; k++) { const up = 0.75 - (k % 4) * 0.42, a = k * 2.4, base = pos.length / 3; e.set(0, a, 0);
-    for (let i = 0; i <= n; i++) { const t = i / n, x = t * 2.7 * Math.cos(up * 0.6), y = Math.sin(up) * 2.2 * t - (1.35 + (k % 3) * 0.3) * t * t; for (const s of [-1, 0, 1]) { v.set(x, y - Math.abs(s) * 0.2 * Math.sin(Math.PI * t * 0.9 + 0.2), s * 0.52).applyEuler(e); pos.push(v.x + 1.05, v.y + 6.6, v.z); uv.push(t, s / 2 + 0.5); } if (i < n) { const b = base + i * 3; ix.push(b, b + 1, b + 3, b + 1, b + 4, b + 3, b + 1, b + 2, b + 4, b + 2, b + 5, b + 4); } } }
+  for (let k = 0; k < 24; k++) { const up = 0.95 - (k % 5) * 0.4, a = k * 2.4, base = pos.length / 3; e.set(0, a, 0);
+    for (let i = 0; i <= n; i++) { const t = i / n, x = t * (2.7 + (k % 3) * 0.35) * Math.cos(up * 0.6), y = Math.sin(up) * 2.2 * t - (1.35 + (k % 3) * 0.3) * t * t; for (const s of [-1, 0, 1]) { v.set(x, y - Math.abs(s) * 0.34 * Math.sin(Math.PI * t * 0.9 + 0.2), s * 0.46).applyEuler(e); pos.push(v.x + 1.05, v.y + 6.6, v.z); uv.push(t, s / 2 + 0.5); } if (i < n) { const b = base + i * 3; ix.push(b, b + 1, b + 3, b + 1, b + 4, b + 3, b + 1, b + 2, b + 4, b + 2, b + 5, b + 4); } } }
   const leaf = new THREE.BufferGeometry(); leaf.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); leaf.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); leaf.setIndex(ix); leaf.computeVertexNormals();
   const trunk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.6, 0], [0.12, 2, 0], [0.45, 4.4, 0], [1.05, 6.65, 0]].map((q) => new THREE.Vector3(...(q as [number, number, number])))), 14, 0.13, 8);
   return [{ geo: trunk, mat: new THREE.MeshStandardMaterial({ color: "#4a4238", roughness: 0.9 }) }, { geo: leaf, mat: new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, color: "#c4d0b0" }) }];
@@ -266,12 +281,12 @@ export function World({ dest, onAunty, level }: { dest: string; onAunty: () => v
       <Plants rich={level > 1 ? 1 : level ? 0.75 : 0.5} />
       <Train dest={dest} onAunty={onAunty} clear={level > 2} />
       <Beams /><Mist puffs={level > 0 ? 34 : 18} /><Rain count={level > 1 ? 1500 : level ? 900 : 450} />
-      <hemisphereLight args={["#9fb8d6", "#1c211c", 0.55]} />
+      <hemisphereLight args={["#8fabd0", "#161b18", 0.42]} />
       {/* the last light in the sky, behind the camera's right shoulder, with soft shadows */}
-      <directionalLight position={[-14, 15, 12]} intensity={1.25} color="#c5d6ec" castShadow shadow-mapSize={level > 1 ? [1536, 1536] : [1024, 1024]} shadow-radius={5} shadow-camera-left={-13} shadow-camera-right={13} shadow-camera-top={11} shadow-camera-bottom={-9} shadow-camera-far={50} shadow-bias={-0.0008} shadow-normalBias={0.05} />
-      <directionalLight position={[12, 7, -30]} intensity={1.5} color="#ffb583" />
+      <directionalLight position={[-14, 15, 12]} intensity={0.92} color="#b4cbea" castShadow shadow-mapSize={level > 1 ? [1536, 1536] : [1024, 1024]} shadow-radius={5} shadow-camera-left={-13} shadow-camera-right={13} shadow-camera-top={11} shadow-camera-bottom={-9} shadow-camera-far={50} shadow-bias={-0.0008} shadow-normalBias={0.05} />
+      <directionalLight position={[12, 7, -30]} intensity={1.5} color="#ffa56e" />
       <primitive object={aim} />
-      <spotLight ref={spot} target={aim} position={[0, FLOOR + 0.8, 2.6]} angle={0.62} penumbra={0.8} intensity={90} distance={30} decay={1.6} color="#ffe3b4" />
+      <spotLight ref={spot} target={aim} position={[0, FLOOR + 0.8, 2.6]} angle={0.62} penumbra={0.8} intensity={120} distance={32} decay={1.6} color="#ffe3b4" />
     </group>
   );
 }

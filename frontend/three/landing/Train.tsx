@@ -175,18 +175,27 @@ function Pantograph() {
   </group>;
 }
 
-/** A loaded gym barbell carried across the front of the train, like the logo. */
-const PLATES: [x: number, r: number, wide: number, color: string][] = [[1.02, 0.47, 0.13, "#c5301f"], [1.17, 0.47, 0.13, "#c5301f"], [1.31, 0.34, 0.1, "#ffc61a"]];
+/** A loaded gym barbell carried across the front of the train, like the logo. Rubber plates with a raised rim, a coloured band and a steel hub. */
+const PLATES: [x: number, r: number, wide: number, color: string][] = [[1.02, 0.46, 0.15, "#8f1f17"], [1.185, 0.46, 0.15, "#8f1f17"], [1.325, 0.34, 0.11, "#c98f0c"]];
+function plate(r: number, w: number) {
+  const h = w / 2, rim: [number, number][] = [[0.052, -h * 0.55], [r * 0.7, -h * 0.55], [r * 0.76, -h * 0.94], [r * 0.95, -h], [r * 0.99, -h * 0.82], [r, -h * 0.5], [r, h * 0.5], [r * 0.99, h * 0.82], [r * 0.95, h], [r * 0.76, h * 0.94], [r * 0.7, h * 0.55], [0.052, h * 0.55]];
+  return new THREE.LatheGeometry(rim.map(([x, y]) => new THREE.Vector2(x, y)), 56);
+}
 function Barbell() {
+  const shapes = useMemo(() => PLATES.map(([, r, w]) => plate(r, w)), []);
+  useLayoutEffect(() => () => shapes.forEach((s) => s.dispose()), [shapes]);
   return <group position={[0, -0.12, 2.98]}>
-    <mesh rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.04, 0.04, 3.3, 14]} />{steel}</mesh>
+    <mesh rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.028, 0.028, 2, 18]} /><meshStandardMaterial color="#aeb5b8" metalness={1} roughness={0.34} /></mesh>
     {[-1, 1].map((side) => <group key={side}>
-      {PLATES.map(([x, r, wide, color]) => <group key={x} position={[side * x, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <mesh castShadow><cylinderGeometry args={[r, r, wide, 40]} /><meshStandardMaterial color={color} roughness={0.42} /></mesh>
-        <mesh><cylinderGeometry args={[r * 0.72, r * 0.72, wide + 0.012, 32]} /><meshStandardMaterial color="#16191a" roughness={0.6} /></mesh>
-        <mesh><cylinderGeometry args={[r * 0.3, r * 0.3, wide + 0.03, 24]} />{steel}</mesh>
+      <mesh position={[side * 1.25, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.048, 0.048, 0.66, 22]} />{steel}</mesh>
+      <mesh position={[side * 0.915, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.074, 0.074, 0.05, 24]} />{steel}</mesh>
+      {PLATES.map(([x, r, wide, color], i) => <group key={x} position={[side * x, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <mesh geometry={shapes[i]} castShadow><meshStandardMaterial color="#1b1d1f" roughness={0.62} /></mesh>
+        <mesh><cylinderGeometry args={[r + 0.003, r + 0.003, wide * 0.44, 56, 1, true]} /><meshStandardMaterial color={color} roughness={0.5} /></mesh>
+        {[-1, 1].map((k) => <mesh key={k} position={[0, k * (wide / 2 + 0.002), 0]} rotation={[-k * Math.PI / 2, 0, 0]}><ringGeometry args={[r * 0.79, r * 0.91, 56]} /><meshStandardMaterial color={color} roughness={0.5} /></mesh>)}
+        <mesh><cylinderGeometry args={[r * 0.3, r * 0.3, wide * 0.72, 32]} />{steel}</mesh>
       </group>)}
-      <mesh position={[side * 1.4, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.075, 0.075, 0.07, 18]} />{steel}</mesh>
+      <mesh position={[side * 1.425, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.082, 0.082, 0.07, 24]} /><meshStandardMaterial color="#16191a" roughness={0.5} metalness={0.4} /></mesh>
     </group>)}
   </group>;
 }

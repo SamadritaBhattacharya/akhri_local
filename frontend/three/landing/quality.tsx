@@ -15,12 +15,13 @@ export function coachLight(pm: THREE.PMREMGenerator) {
   return made;
 }
 
-/** A first guess at what this device can draw smoothly. `?q=0` to `?q=3` fixes the level, for testing. */
-export function guess(): { level: number; fixed: boolean } {
+/** A first guess at what this device can draw smoothly. `?q=0` to `?q=3` fixes the level, for testing.
+    Give it the canvas's own `card` when there is one: opening a second one only to read its name takes a third of a second on a slow laptop. */
+export function guess(card?: WebGL2RenderingContext): { level: number; fixed: boolean } {
   const q = new URLSearchParams(location.search).get("q"); if (q && "0123".includes(q)) return { level: +q, fixed: true };
   if (matchMedia("(pointer: coarse)").matches) return { level: 0, fixed: false };
-  const gl = document.createElement("canvas").getContext("webgl2"), info = gl?.getExtension("WEBGL_debug_renderer_info"), name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
-  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  const gl = card ?? document.createElement("canvas").getContext("webgl2"), info = gl?.getExtension("WEBGL_debug_renderer_info"), name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  if (!card) gl?.getExtension("WEBGL_lose_context")?.loseContext();
   return { level: /swiftshader|llvmpipe|basic render/i.test(name) ? 0 : /intel(?!.*arc)/i.test(name) ? 1 : /radeon\(tm\) graphics|vega/i.test(name) ? 2 : 3, fixed: false };
 }
 /** Pixels drawn per screen pixel. */
@@ -32,7 +33,7 @@ export function Pace({ level, fixed, setLevel, onReady, onSettled, slow = 32, wa
   useFrame((_, dt) => {
     if (!lens.ready) return;
     const r = run.current; if (++r.seen === 3) onReady(); if (r.seen === 24) onSettled?.(); // the fade has finished
-    if (waits && !lens.inside) { r.skip = 20; return; } // still loading the interior, so this is not the real speed
+    if (waits && (!lens.inside || lens.hold)) { r.skip = 20; return; } // still loading the interior, so this is not the real speed
     if (fixed || r.skip-- > 0 || dt > 0.4) return; // loading and tab changes are not slowness
     r.sum += dt; r.n++; if (r.sum < 1.2) return;
     if (r.n / r.sum < slow && level > 0) setLevel(level - 1);

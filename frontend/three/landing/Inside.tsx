@@ -4,6 +4,7 @@ import { RoundedBox } from "@react-three/drei";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Spec } from "@/core/body";
 import { live } from "../live";
 import * as T from "../textures";
@@ -20,6 +21,11 @@ function Many({ geo, at, children, shadow = true }: { geo: THREE.BufferGeometry;
   const ref = useRef<THREE.InstancedMesh>(null!);
   useLayoutEffect(() => { const o = new THREE.Object3D(); at.forEach(([x, y, z, rx = 0, ry = 0, rz = 0], i) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.updateMatrix(); ref.current.setMatrixAt(i, o.matrix); }); ref.current.instanceMatrix.needsUpdate = true; ref.current.computeBoundingSphere(); }, [at]);
   return <instancedMesh ref={ref} args={[geo, undefined, at.length]} castShadow={shadow} receiveShadow>{children}</instancedMesh>;
+}
+/** The shape `RoundedBox` makes, worked out once and shared by all the benches. */
+function soft(w: number, h: number, d: number, radius: number) {
+  const e = 0.00001, r = radius - e, s = new THREE.Shape(); s.absarc(e, e, e, -Math.PI / 2, -Math.PI, true); s.absarc(e, h - r * 2, e, Math.PI, Math.PI / 2, true); s.absarc(w - r * 2, h - r * 2, e, Math.PI / 2, 0, true); s.absarc(w - r * 2, e, e, 0, -Math.PI / 2, true);
+  return toCreasedNormals(new THREE.ExtrudeGeometry(s, { depth: d - radius * 2, bevelEnabled: true, bevelSegments: 8, steps: 1, bevelSize: r, bevelThickness: radius, curveSegments: 4 }).center(), 0.4);
 }
 const steel = <meshStandardMaterial color="#c9d0d1" metalness={1} roughness={0.22} />;
 const tubeAt = (r: number, l: number) => new THREE.CylinderGeometry(r, r, l, 12);
@@ -88,7 +94,7 @@ export function Room({ next, level, outside, children }: { next: string; level: 
   const [seat, seatN] = useLoader(Picture, ["/landing/world/seat.webp", "/landing/world/seat_n.webp"]);
   const m = useMemo(() => { seat.colorSpace = THREE.SRGBColorSpace; for (const t of [seat, seatN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); } return { wall: panel("#d3cbb6"), low: panel("#8f9a92"), top: panel("#dcd5c4"), floor: floorMat(), seat: new THREE.MeshStandardMaterial({ map: seat, normalMap: seatN, color: "#2f9fc4", roughness: 0.42 }) }; }, [seat, seatN]);
   const drops = dropsNormal();
-  const g = useMemo(() => ({ bar: tubeAt(0.009, 1.62), post: tubeAt(0.02, 2.55), rack: tubeAt(0.0085, 2.05), rail: tubeAt(0.017, LEN - 1), glass: new THREE.PlaneGeometry(1.62, 0.42) }), []);
+  const g = useMemo(() => ({ bar: tubeAt(0.009, 1.62), post: tubeAt(0.02, 2.55), rack: tubeAt(0.0085, 2.05), rail: tubeAt(0.017, LEN - 1), glass: new THREE.PlaneGeometry(1.62, 0.42), seat: soft(0.56, 0.1, 2.02, 0.045), back: soft(0.09, 0.5, 2.02, 0.04) }), []);
   const at = useMemo(() => ({
     bars: [-1, 1].flatMap((s) => zs.flatMap((z) => [1.1, 1.24, 1.38, 1.52, 1.66].map((y) => [s * (W / 2 - 0.03), y, z, Math.PI / 2] as At))),
     posts: [-1, 1].flatMap((s) => rows.flatMap((z) => [-1.08, 1.08].map((e) => [s * 1.08, 1.28, z + e] as At))),
@@ -117,8 +123,8 @@ export function Room({ next, level, outside, children }: { next: string; level: 
       <Many geo={g.bar} at={at.bars}>{steel}</Many><Many geo={g.post} at={at.posts}>{steel}</Many><Many geo={g.rack} at={at.racks} shadow={false}>{steel}</Many><Many geo={g.rail} at={at.rails}>{steel}</Many>
       <Many geo={g.glass} at={at.glass} shadow={false}>{level > 2 ? <meshPhysicalMaterial transmission={1} thickness={0.05} ior={1.4} roughness={0.12} normalMap={drops} normalMap-repeat={[3, 1]} normalScale={[0.9, 0.9]} color="#dfeef0" side={THREE.DoubleSide} forceSinglePass /> : <meshPhysicalMaterial transparent opacity={0.25} roughness={0.08} color="#9fc0c8" normalMap={drops} depthWrite={false} side={THREE.DoubleSide} forceSinglePass />}</Many>
       {[-1, 1].flatMap((s) => rows.map((z) => <group key={`${s}${z}`} position={[s * (W / 2 - 0.36), 0, z]}>
-        <RoundedBox args={[0.56, 0.1, 2.02]} radius={0.045} smoothness={4} position={[0, 0.43, 0]} castShadow receiveShadow material={m.seat} />
-        <RoundedBox args={[0.09, 0.5, 2.02]} radius={0.04} smoothness={4} position={[s * 0.27, 0.73, 0]} rotation={[0, 0, -s * 0.12]} castShadow material={m.seat} />
+        <mesh geometry={g.seat} position={[0, 0.43, 0]} castShadow receiveShadow material={m.seat} />
+        <mesh geometry={g.back} position={[s * 0.27, 0.73, 0]} rotation={[0, 0, -s * 0.12]} castShadow material={m.seat} />
         <mesh position={[0, 0.36, 0]}><boxGeometry args={[0.52, 0.03, 1.98]} />{steel}</mesh>
         {[-0.85, 0.85].map((e) => <mesh key={e} position={[-s * 0.16, 0.18, e]}><cylinderGeometry args={[0.02, 0.02, 0.36, 10]} />{steel}</mesh>)}
       </group>))}

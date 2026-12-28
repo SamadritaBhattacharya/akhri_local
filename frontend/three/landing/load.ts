@@ -20,6 +20,10 @@ function bitmap(url: string) {
   }
   return b;
 }
+/** How many of the scene's files are here, for the loading bar. */
+const here = new Set<string>(), end = THREE.DefaultLoadingManager.itemEnd;
+THREE.DefaultLoadingManager.itemEnd = (url) => { if (url.includes("/landing/")) here.add(url); end(url); };
+export const filesHere = () => here.size;
 const coming = new Set<Promise<unknown>>();
 /** Resolves when every picture asked for so far is in its texture. */
 export const arrived = () => Promise.all(coming);
