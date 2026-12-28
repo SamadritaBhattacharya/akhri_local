@@ -51,3 +51,9 @@ export class PoseTracker {
   }
   close() { this.closed = true; this.stream?.getTracks().forEach((t) => t.stop()); this.worker?.terminate(); this.worker = null; this.frame?.close(); this.mask?.close(); this.frame = this.mask = null; }
 }
+
+/** Why the camera did not start, in words the player can act on. */
+export function cameraProblem(e: unknown): string {
+  const name = e instanceof DOMException ? e.name : "";
+  return e instanceof TrackerError ? "The pose tracker did not load. Refresh the page, or watch the sample ride." : name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's address bar, then try again." : name === "NotFoundError" ? "No camera found. Plug one in, or watch the sample ride." : "The camera could not start. Close other apps using it, then try again.";
+}

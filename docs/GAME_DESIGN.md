@@ -30,6 +30,10 @@ Aunty hands you 12 ladoos for Bunty's birthday in Borivali. Dadar's crowd squeez
 
 After 5 s without a rep Aunty speaks up ("Khade kyun ho? Chalo, shuru karo!"), then every 8 s. After three times the screen says it is fine to be tired and offers to skip the exercise. A skipped exercise pays nothing and costs nothing, and a ride of only skips does not count for the streak.
 
+### Story Mode
+
+A second way to ride, chosen in the lobby: five chapters, two ways out of each problem, four endings. It uses the same rep counting and safety checks, with no fare and no AI calls. See [STORY_MODE.md](STORY_MODE.md).
+
 ## Money
 
 | Thing | Effect |
@@ -218,6 +222,8 @@ The landing page is one camera move: outside the train, to Aunty at the door, th
 | Mic and speaker buttons with a device menu, like a video call | Headphones keep her voice out of the mic, and laptops often pick the wrong device |
 | Aunty answers in the language she hears | People switch language when they are tired, whatever the menu says |
 | Sample ride uses the same rules and counters | A judge without a camera sees the real game |
+| Story Mode loads its physics, paths and effects only when it starts | The normal ride stays as light as before |
+| Story Mode keeps every light in the scene, only dimmed | Adding or hiding a light makes the graphics card rebuild every surface, which froze the picture for seconds |
 
 ## Not built yet
 

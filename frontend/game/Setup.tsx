@@ -1,6 +1,6 @@
 "use client";
 // The lobby. The live train fills the screen, the coach already moves on the right, and the form floats on glass on the left.
-import { Camera, Check, ChevronDown, Flame, Hand, Heart, Home, Languages, ListChecks, Mic, Ear as EarIcon, Play, Plus, SkipForward, Snail, Sparkles, TrainFront, Trophy, Volume2, VolumeX, type LucideIcon } from "lucide-react";
+import { BookOpen, Camera, Check, ChevronDown, Flame, Hand, Heart, Home, Languages, ListChecks, Mic, Ear as EarIcon, Play, Plus, SkipForward, Snail, Sparkles, TrainFront, Trophy, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -51,9 +51,10 @@ function useMusic(): [boolean, () => void] {
   return [on, () => setSound(on ? { muted: true } : { muted: false, volume: s.volume || 1 })];
 }
 
-export function Setup({ offline, prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { offline: boolean; prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
+export function Setup({ onStory, offline, prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { onStory: (sample: boolean) => void; offline: boolean; prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
   const first = plan.items.find((i) => i.use in MOVES)?.use as MoveId | undefined, move = swap(first ?? "squat", soreOf(prefs));
   useCoach(move, prefs.level); const [soundOn, flipSound] = useMusic();
+  const [story, setStory] = useState(false);
   const [scan, setScan] = useState<"" | "busy" | "fail">("");
   const scanTicket = async (f: File | undefined) => {
     if (!f) return;
@@ -64,7 +65,7 @@ export function Setup({ offline, prefs, set, progress, onStart, error, ticket, o
   const doctor = prefs.cleared === "no" || typed.doctor; // some things need a professional's yes, not a gentler move
   const locked = prefs.cleared === "" || (doctor && !prefs.doctorOk);
   const health = useRef<HTMLFieldSetElement>(null);
-  const board = () => { if (!locked) return onStart(false); if (!live.reduced) health.current?.animate({ transform: ["none", "translateX(-6px)", "translateX(6px)", "translateX(-4px)", "none"] }, 380); health.current?.scrollIntoView({ behavior: live.reduced ? "auto" : "smooth", block: "center" }); health.current?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true }); };
+  const board = () => { if (!locked) return story ? onStory(false) : onStart(false); if (!live.reduced) health.current?.animate({ transform: ["none", "translateX(-6px)", "translateX(6px)", "translateX(-4px)", "none"] }, 380); health.current?.scrollIntoView({ behavior: live.reduced ? "auto" : "smooth", block: "center" }); health.current?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true }); };
   const tick = (e: MouseEvent) => { if ((e.target as Element).closest("button, summary, label")) sfx.tap(); };
   const chip = (on: boolean) => `chip ${on ? "on" : ""}`;
   const flip = (s: Sore) => set({ sore: prefs.sore.includes(s) ? prefs.sore.filter((x) => x !== s) : [...prefs.sore, s] });
@@ -83,6 +84,16 @@ export function Setup({ offline, prefs, set, progress, onStart, error, ticket, o
         <div className="lobby-scroll">
           <h1 className="khand text-3xl font-bold max-md:text-2xl">{t("Get your ticket")}</h1>
           <p className="mt-1 text-sm text-cream/75">{t("Your daily commute is your workout.")}</p>
+          <fieldset className="part"><legend>{t("Which ride?")}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([[false, TrainFront, "Daily commute", "Earn your fare with clean reps."], [true, BookOpen, "Story Mode", "The 00:58 local. Your reps decide who gets home."]] as const).map(([on, Icon, name, blurb]) => (
+                <label key={name} className={`tile ${story === on ? "on" : ""}`}>
+                  <input type="radio" name="ride" className="sr-only" checked={story === on} onChange={() => setStory(on)} />
+                  <Icon aria-hidden className="size-5 text-signal" /><span className="khand mt-2 block text-base font-bold">{t(name)}</span><span className="mt-1 block text-xs leading-snug text-cream/75">{t(blurb)}</span>
+                </label>))}
+            </div>
+            {story && <p className="hint">{t("Five short chapters and four endings. There is no warm-up, so march on the spot first if you feel stiff. Story voices come from your browser, and the mic stays off.")}</p>}
+          </fieldset>
           <fieldset className="part"><legend>{t("How fast is your train?")}</legend>
             <div className="grid grid-cols-3 gap-2">
               {(Object.keys(LEVELS) as Level[]).map((l) => { const Icon = TRAIN[l]; return (
@@ -111,7 +122,7 @@ export function Setup({ offline, prefs, set, progress, onStart, error, ticket, o
               <p className="hint">{formal("We swap in gentler moves for those areas.")} {showOther && t("This answer stays in this browser.")}</p>
           </fieldset>
           <div className="mt-5">
-            <Fold icon={ListChecks} title={t("Want your own workout?")} now={plan.items.length ? plan.name : ""}><PlanBox plan={plan} onPlan={onPlan} quiet={prefs.quiet} level={prefs.level} sore={soreOf(prefs)} /></Fold>
+            {!story && <Fold icon={ListChecks} title={t("Want your own workout?")} now={plan.items.length ? plan.name : ""}><PlanBox plan={plan} onPlan={onPlan} quiet={prefs.quiet} level={prefs.level} sore={soreOf(prefs)} /></Fold>}
             <Fold icon={Languages} title={t("Which language?")} now={lang}>
               <div className="flex flex-wrap gap-2"><button type="button" aria-pressed={prefs.auto} className={`${chip(prefs.auto)} leading-tight`} onClick={() => set(prefs.auto ? { auto: false } : { auto: true, lang: browserLang() })}><Sparkles aria-hidden className="mr-1.5 inline size-4" />{t("Auto")}<span className="block text-xs font-normal opacity-75">{t("Follow my voice")}</span></button>{LANGS.map(([l, n]) => <button type="button" key={l} lang={l === "hinglish" ? "hi-Latn" : l} aria-pressed={!prefs.auto && prefs.lang === l} className={`${chip(!prefs.auto && prefs.lang === l)} leading-tight`} onClick={() => set({ lang: l, auto: false })}>{n}{ENGLISH[l] && <span lang="en" className="block text-xs font-normal opacity-75">{ENGLISH[l]}</span>}</button>)}</div>
               <p className="hint flex gap-2"><Languages aria-hidden className="mt-0.5 size-4 shrink-0" /><span>{prefs.auto ? t("The screen starts in your browser's language. Speak another one twice in a row and it changes to that.") : t("This sets the screen. You can speak any of these at any time: Aunty works out the language and answers in it.")}{borrowedVoice(prefs.lang) && <span className="mt-1 block font-bold">{t("Sarvam has no voice for this language yet, so the closest one reads it. It may sound a little off.")}</span>}</span></p>
@@ -128,25 +139,25 @@ export function Setup({ offline, prefs, set, progress, onStart, error, ticket, o
               <AudioBar micOn={!prefs.quiet} onMic={(on) => set({ quiet: !on })} />
               <p className="hint">{t("Tap to mute. Open the arrow to pick headphones or a normal speaker, and to test them.")}</p>
             </Fold>
-            <Fold icon={Heart} title={t("Warm-up")} now={prefs.skipWarmup ? t("Skip it, start the ride") : t("Warm up first, 45 seconds")}>
+            {!story && <Fold icon={Heart} title={t("Warm-up")} now={prefs.skipWarmup ? t("Skip it, start the ride") : t("Warm up first, 45 seconds")}>
               <div className="flex flex-wrap gap-2">
                 <button type="button" aria-pressed={!prefs.skipWarmup} className={chip(!prefs.skipWarmup)} onClick={() => set({ skipWarmup: false })}><Heart aria-hidden className="mr-1.5 inline size-4" />{t("Warm up first, 45 seconds")}</button>
                 <button type="button" aria-pressed={prefs.skipWarmup} className={chip(prefs.skipWarmup)} onClick={() => set({ skipWarmup: true })}><SkipForward aria-hidden className="mr-1.5 inline size-4" />{t("Skip it, start the ride")}</button>
               </div>
               <p className="hint">{t("Skip only if you are already warm. You can also skip it, or any exercise, during the ride.")}</p>
-            </Fold>
+            </Fold>}
             <Fold icon={Camera} title={t("Do you have a real train ticket?")} now={ticket ? `${ticket.from}${ticket.to ? ` → ${ticket.to}` : ""}` : ""}>
               <label className={`${chip(!!ticket)} inline-flex cursor-pointer items-center has-focus-visible:outline-4 has-focus-visible:outline-signal`}><input type="file" accept="image/*" className="sr-only" disabled={scan === "busy"} onChange={(e) => { void scanTicket(e.target.files?.[0]); e.target.value = ""; }} /><Camera aria-hidden className="mr-1.5 size-4" />{scan === "busy" ? t("Reading your ticket") : ticket ? `${ticket.from}${ticket.to ? ` → ${ticket.to}` : ""}` : t("Add a photo of it")}</label>
               <p role="status" className="hint">{scan === "fail" ? t("I couldn't read a station on that. Try a clearer photo, or skip it.") : t("Optional. The ticket checker will remember where you really got on. The photo goes to Sarvam to be read and is not stored by us.")}</p>
             </Fold>
             {(progress.rides > 0 || progress.log.length > 0) && <Fold icon={Trophy} title={t("Your progress")} now={t(rankOf(progress.points).label)}><Today p={progress} /><Records p={progress} /></Fold>}
           </div>
-          <div className="lobby-more"><button type="button" className="chip" onClick={() => onStart(true)}><Play aria-hidden className="mr-1.5 inline size-3.5" fill="currentColor" strokeWidth={0} />{t("Watch a sample ride")}</button><button type="button" className="chip" onClick={() => onStart(true, true)}><Mic aria-hidden className="mr-1.5 inline size-4" />{t("No camera? Argue with Aunty")}</button></div>
+          <div className="lobby-more"><button type="button" className="chip" onClick={() => (story ? onStory(true) : onStart(true))}><Play aria-hidden className="mr-1.5 inline size-3.5" fill="currentColor" strokeWidth={0} />{story ? t("Watch a sample story") : t("Watch a sample ride")}</button><button type="button" className="chip" onClick={() => onStart(true, true)}><Mic aria-hidden className="mr-1.5 inline size-4" />{t("No camera? Argue with Aunty")}</button></div>
         </div>
         <div className="lobby-go">
           {offline && !locked && <p role="status" className="mb-2 text-center text-xs text-signal">{t("Aunty's AI is offline. Your reps still count.")}</p>}
           {error && <p role="alert" className="mb-2.5 rounded-lg bg-stop px-3 py-2 text-sm font-bold text-white">{error}</p>}
-          <button type="submit" aria-disabled={locked} aria-describedby="why" className={`btn btn-go w-full ${locked ? "wait" : ""}`}>{t("Board the train")}</button>
+          <button type="submit" aria-disabled={locked} aria-describedby="why" className={`btn btn-go w-full ${locked ? "wait" : ""}`}>{story ? t("Start the story") : t("Board the train")}</button>
           <p id="why" className={locked ? "mt-2 text-center text-xs text-cream/75" : "sr-only"}>{locked && t("Answer the health check to board.")}</p>
         </div>
       </form>

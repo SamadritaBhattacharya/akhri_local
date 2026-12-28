@@ -56,7 +56,7 @@ export const stepText = (s: Step) => `${s.use in HOLDS || (s.seconds && !(s.use 
 /** What to do now, in as few words as possible: on the way in, and once the rep is deep enough. */
 const CUE: Record<MoveId, [string, string]> = { squat: ["Go lower", "Now stand up"], march: ["Knee higher", "Foot down"], reach: ["Reach higher", "Bend your elbows"], lunge: ["Step wide and bend", "Back to the middle"], punch: ["Arm straight out", "Pull it in"], jump: ["Hop", "Land softly"] };
 /** One line of coaching, always in the same place under the player. It fills as the rep gets deeper, and only a full pill counts. */
-function Cue({ s, form, miss }: { s: Snap; form: Form; miss: Miss }) {
+export function Cue({ s, form, miss }: { s: Snap; form: Form; miss: Miss }) {
   const riding = s.phase === "ride";
   if (form?.risk && riding) return <div role="alert" className="cue pop bg-stop text-white"><p className="khand">{formal(form.risk)}</p>{translated() && formal(form.risk) !== form.risk && <span lang="en" className="mt-1 block text-lg leading-tight max-md:text-sm">{form.risk}</span>}</div>;
   const no = miss && (riding || s.phase === "warmup") ? miss.why : s.fault, live = form?.live;
@@ -71,7 +71,7 @@ function Cue({ s, form, miss }: { s: Snap; form: Form; miss: Miss }) {
 }
 
 /** The big number, readable from across the room. */
-function Count({ s, form }: { s: Snap; form: Form }) {
+export function Count({ s, form }: { s: Snap; form: Form }) {
   const pose = s.task.kind === "pose", n = pose ? s.task.left : s.task.done, part = pose ? s.task.fill : Math.min(1, s.task.done / Math.max(1, s.task.target));
   return (
     <div className="flex items-end gap-6 max-md:gap-3">

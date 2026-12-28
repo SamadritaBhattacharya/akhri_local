@@ -83,8 +83,8 @@ function Luggage() {
   </group>;
 }
 
-/** The empty coach with its lights. Whoever is travelling goes in as children. */
-export function Room({ next, level, children }: { next: string; level: number; children: React.ReactNode }) {
+/** The empty coach with its lights. Whoever is travelling goes in as children. Story Mode brings its own world to pass the windows. */
+export function Room({ next, level, outside, children }: { next: string; level: number; outside?: React.ReactNode; children?: React.ReactNode }) {
   const [seat, seatN] = useLoader(Picture, ["/landing/world/seat.webp", "/landing/world/seat_n.webp"]);
   const m = useMemo(() => { seat.colorSpace = THREE.SRGBColorSpace; for (const t of [seat, seatN]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 1); } return { wall: panel("#d3cbb6"), low: panel("#8f9a92"), top: panel("#dcd5c4"), floor: floorMat(), seat: new THREE.MeshStandardMaterial({ map: seat, normalMap: seatN, color: "#2f9fc4", roughness: 0.42 }) }; }, [seat, seatN]);
   const drops = dropsNormal();
@@ -98,7 +98,7 @@ export function Room({ next, level, children }: { next: string; level: number; c
   }), []);
   return (
     <group>
-      <Outside />
+      {outside ?? <Outside />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, MID]} material={m.floor} receiveShadow><planeGeometry args={[W, LEN]} /></mesh>
       {level > 1 && <Mirror size={FLOOR_SIZE} position={[0, 0.003, MID]} tint="#0b0e10" strength={0.42} ripples={0.12} res={768} slow={level < 3} fog={false} />}
       <Fuse>

@@ -52,6 +52,15 @@ The game is now a money game on a 3D train: reps earn the fare, and ₹0 gets yo
 
 Keep all of these numbers in one config file so they are easy to tune.
 
+### Story Mode
+
+A second ride chosen in setup (`/play?story=1` is its sample, `&ch=0..4` starts at a chapter). Plan in `docs/STORY_MODE.md`, rules in `frontend/core/saga.ts`, lines in `saga.lines.ts`, screen in `frontend/game/StoryRide.tsx`, 3D in `frontend/three/story/`.
+
+- No Sarvam calls. Lines use the browser's voice (`narrate`).
+- Jolt, Recast and Effekseer load only here, and each one may fail without stopping the ride.
+- Never add, remove or hide a light during the story: that rebuilds every material and freezes the picture.
+- Look at every scene after a change: `node scripts/story.mjs <outDir> <w> <h> <chapter> <picks>`.
+
 ### Timer rules
 
 - Show a 3-second countdown before each station.

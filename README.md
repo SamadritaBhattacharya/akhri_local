@@ -26,6 +26,7 @@ You stand in front of your camera and appear inside a Mumbai local. A dotted out
 
 - **[Argue with Aunty now](https://akhri-local.onrender.com/play?try=1)**, on the first page: straight into the Seat Fight, then the ticket checker, in about 90 seconds. Use your voice, tap a reply or type your own. Tip: change your answer when he asks again.
 - **[Watch a sample ride](https://akhri-local.onrender.com/play?sample=1):** a make-believe player does the whole ride, and the AI characters still reply for real.
+- **[Watch a sample story](https://akhri-local.onrender.com/play?story=1):** Story Mode plays by itself, about six minutes from Churchgate to the birthday.
 
 ## Play
 
@@ -37,6 +38,17 @@ You stand in front of your camera and appear inside a Mumbai local. A dotted out
 6. Reach Borivali with Aunty's 12 ladoos. Reps in bad form crush them.
 
 Stand still for too long and Aunty will ask: "Khade kyun ho?"
+
+### Story Mode
+
+Choose **Story Mode** before you start. The last train has been stuck at 00:58 for years, and you carry 12 ladoos to a birthday at the end of the line.
+
+- Five chapters. In each one something goes wrong, and you pick one of two ways out by raising a hand or tapping. Each way is an exercise.
+- Your reps move the story: squats lift a cart off a cat, punches open a gap in the crowd, and a long hold keeps the doors open.
+- Choices come back later. Bad form crushes ladoos. There are four endings, one of them secret.
+- No money, no fare and no AI calls. New lines are on the screen and read by your browser's own voice. They are in English for now.
+
+The full plan, with spoilers, is in [docs/STORY_MODE.md](docs/STORY_MODE.md).
 
 ### Things to say
 
@@ -168,15 +180,17 @@ If Sarvam cannot be reached or the credits run out, the game says so on the scre
 | `frontend/three/` | The 3D train, stations and characters |
 | `frontend/components/` | The landing page |
 | `backend/` | FastAPI server, Sarvam calls, prompts, limits |
-| `docs/` | [How the game works](docs/GAME_DESIGN.md) |
+| `docs/` | [How the game works](docs/GAME_DESIGN.md) and [the story](docs/STORY_MODE.md) |
 
 ### Credits
 
-The landing page is made with these free works:
+The landing page and the ride are made with these free works:
 
 - **Music:** "The Complex" by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). We cut it into a loop and mixed in free recordings from Wikimedia Commons: rain and thunder by ezwa and rain from NASA (public domain), a horn by HarveyHenkelmann and a passing train from the Wirikuta Desert (CC0).
 - **People:** [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars and motion clips (MIT, Copyright (c) Microsoft Corporation). We changed their clothes and colours.
 - **Sky, plants and surfaces:** [Poly Haven](https://polyhaven.com) (CC0).
+
+- **Story Mode:** [Jolt Physics](https://github.com/jrouwe/JoltPhysics.js) moves the ladoos, [Recast Navigation](https://github.com/isaac-mason/recast-navigation-js) finds paths for the passengers, and [Effekseer](https://github.com/effekseer/EffekseerForWebGL) draws sparks, dust and petals (all MIT). They load only when the story starts, and it still plays if one of them fails.
 
 Built with Next.js, Tailwind CSS, Three.js (React Three Fiber), GSAP, MediaPipe and FastAPI.
 

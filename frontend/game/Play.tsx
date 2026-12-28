@@ -25,7 +25,7 @@ import { argue, checkSignal, command, editPlan, heard, perform, question, roast,
 import { PainDialog, PauseDialog, Scorecard, UnwellScreen } from "./Dialogs";
 import { facts } from "./facts";
 import { ArguePanel, Bubble, Express, Hud, Stamp, snap, type Ear, type Form, type Mark, type Miss, type Raise, type Snap, type Story, type Talk } from "./Hud";
-import { PoseTracker, TrackerError } from "./pose";
+import { PoseTracker, cameraProblem } from "./pose";
 import { time } from "./Records";
 import { noteText } from "./PlanDialog";
 import { Setup } from "./Setup";
@@ -34,6 +34,8 @@ import { Stage } from "./stage";
 import { Mic, hush, isSpeaking, preload, sayAloud, sayLine, sayReply, type Recording } from "./voice";
 
 const RideScene = dynamic(() => import("@/three/RideScene"), { ssr: false });
+/** The story and its physics, paths and effects are downloaded only when somebody starts it. */
+const StoryRide = dynamic(() => import("./StoryRide"), { ssr: false, loading: () => <main className="play fixed inset-0 bg-ink" /> });
 type Screen = "setup" | "loading" | "calibrate" | "ride" | "card" | "unwell" | "urgent";
 
 const says = (...ids: LineId[]) => ids.map(lineText); // tap replies, in the player's language
@@ -71,6 +73,7 @@ export default function Play() {
   const [pays, setPays] = useState<{ id: number; text: string; good: boolean }[]>([]);
   const [final, setFinal] = useState<Game | null>(null);
   const [plan, setPlan] = useState<Plan>(NO_PLAN); const [before, setBefore] = useState<Progress>(PROGRESS);
+  const [saga, setSaga] = useState<{ sample: boolean; no: number } | null>(null);
   const [treat, setTreat] = useState<Treat>(null); const [stamp, setStamp] = useState<Mark>(null); const [ear, setEar] = useState<Ear>({ state: "off", heard: "" });
 
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -471,8 +474,7 @@ export default function Play() {
       if (scenes) { g.phase = "station"; g.leg = 1; const mine = run.current; setTimeout(() => { if (mine === run.current) emit.current(startScene(g, 1)); }, 2200); }
     } catch (e) {
       console.warn(e); cleanup();
-      const name = e instanceof DOMException ? e.name : "";
-      setError(e instanceof TrackerError ? "The pose tracker did not load. Refresh the page, or watch the sample ride." : name === "NotAllowedError" ? "The camera is blocked. Allow it in your browser's address bar, then try again." : name === "NotFoundError" ? "No camera found. Plug one in, or watch the sample ride." : "The camera could not start. Close other apps using it, then try again.");
+      setError(cameraProblem(e));
       setScreen("setup");
     }
   };
@@ -579,9 +581,12 @@ export default function Play() {
 
   // The landing page's sample link opens the sample ride straight away.
   const auto = useRef(false);
-  useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try"))) { auto.current = true; void Promise.resolve().then(() => start(true, q.has("try"))); } });
+  useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try") || q.has("story"))) { auto.current = true; if (q.has("story")) { void Promise.resolve().then(() => setSaga({ sample: true, no: 0 })); return; } void Promise.resolve().then(() => start(true, q.has("try"))); } });
 
-  const setup = screen === "setup" && <Setup offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => void start(s, scenes)} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
+  const endStory = useCallback((why?: string) => { if (why !== "again") setError(why ?? ""); setSaga((s) => (why === "again" && s ? { ...s, no: s.no + 1 } : null)); }, []);
+  if (saga) return <StoryRide key={saga.no} prefs={prefs} sample={saga.sample} progress={progress} onProgress={setProgress} onExit={endStory} />;
+
+  const setup = screen === "setup" && <Setup onStory={(s) => { setError(""); audio(); setSaga({ sample: s, no: 0 }); }} offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => void start(s, scenes)} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;
   if (screen === "card" && final) return <Scorecard g={final} progress={progress} before={before} sample={sample} gentle={prefs.gentle} onAgain={() => setScreen("setup")} />;
   const station = STATIONS[Math.min(LEGS, (hud?.leg ?? 0) + 1)];

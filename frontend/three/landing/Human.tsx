@@ -14,7 +14,7 @@ import { Picture } from "./load";
 
 const DIR = "/landing/people/";
 export type Cast = "aunty" | "hero" | "tc" | "man1" | "man2" | "man3" | "woman1" | "woman2";
-type Clip = "aidle" | "scold" | "idle" | "look" | "ask" | "msit" | "fsit" | "phone";
+export type Clip = "walkm" | "walkf" | "aidle" | "scold" | "idle" | "look" | "ask" | "msit" | "fsit" | "phone";
 const STARS: Cast[] = ["aunty", "hero", "tc"], NO_HAIR: Cast[] = ["hero", "man2"];
 
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
@@ -39,12 +39,13 @@ function knee(hip: THREE.Vector3, ank: THREE.Vector3, pole: THREE.Vector3, l = 0
   return t0;
 }
 
-export function Human({ cast, clip = "idle", talk, who, spec, mood = 0, lean = 0, akimbo = false, fps = 60, shadow = true, seed = 0, onClick, ...group }: {
-  cast: Cast; clip?: Clip; talk?: Clip; who?: Who; spec?: () => Spec; mood?: number | (() => number); lean?: number; akimbo?: boolean; fps?: number; shadow?: boolean; seed?: number;
+/** Story Mode only: `act` picks the movement while the scene runs, `strike` takes over with a pose, and `walker` loads the two walks. */
+export function Human({ cast, clip = "idle", talk, who, act, strike, walker = false, spec, mood = 0, lean = 0, akimbo = false, fps = 60, shadow = true, seed = 0, onClick, ...group }: {
+  cast: Cast; clip?: Clip; talk?: Clip; who?: Who; act?: () => Clip; strike?: () => Spec | null; walker?: boolean; spec?: () => Spec; mood?: number | (() => number); lean?: number; akimbo?: boolean; fps?: number; shadow?: boolean; seed?: number;
   position?: [number, number, number]; rotation?: [number, number, number]; scale?: number; onClick?: () => void;
 }) {
   const star = STARS.includes(cast), hairy = !NO_HAIR.includes(cast);
-  const { scene } = useGLTF(`${DIR}${cast}.glb`), moves = useGLTF(`${DIR}moves.glb`);
+  const { scene } = useGLTF(`${DIR}${cast}.glb`), moves = useGLTF(`${DIR}moves.glb`), more = useGLTF(`${DIR}${walker ? "walk" : "moves"}.glb`);
   const maps = useLoader(Picture, ["head", "body", ...(hairy ? ["hair"] : []), ...(star ? ["head_n", "body_n"] : [])].map((n) => `${DIR}${cast}_${n}.webp`));
   const me = useMemo(() => {
     const body = clone(scene), bones: Bones = {}, rest = new Map<THREE.Bone, THREE.Quaternion>(); let face: THREE.SkinnedMesh | null = null;
@@ -59,21 +60,25 @@ export function Human({ cast, clip = "idle", talk, who, spec, mood = 0, lean = 0
       else if (part === "hair") m.material = new THREE.MeshStandardMaterial({ map: map.hair, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.55 });
       else m.material = new THREE.MeshStandardMaterial({ color: BRIGHT, map: map[part], normalMap: map[`${part}_n`] ?? null, roughness: part === "head" ? 0.56 : 0.78, normalScale: new THREE.Vector2(0.9, -0.9), envMapIntensity: 0.9 });
     });
-    const mixer = new THREE.AnimationMixer(body), act = Object.fromEntries(moves.animations.map((a) => [a.name, mixer.clipAction(a)])) as Record<Clip, THREE.AnimationAction>;
+    const mixer = new THREE.AnimationMixer(body), act = Object.fromEntries([...moves.animations, ...(walker ? more.animations : [])].map((a) => [a.name, mixer.clipAction(a)])) as Record<Clip, THREE.AnimationAction>;
     return { body, bones, rest, face: face as THREE.SkinnedMesh | null, mixer, act };
-  }, [scene, moves, maps, hairy, star, shadow]);
+  }, [scene, moves, more, walker, maps, hairy, star, shadow]);
 
   useEffect(() => { if (spec) return; const a = me.act[clip]; a.reset().play(); a.time = (seed * 1.37) % a.getClip().duration; return () => { me.mixer.stopAllAction(); }; }, [me, clip, spec, seed]);
 
-  const speaking = useRef(false), wait = useRef(0), hips = useRef(1);
+  const speaking = useRef(false), wait = useRef(0), hips = useRef(1), doing = useRef<Clip>(clip), struck = useRef(false);
   useFrame(({ clock }, dt) => {
     let seen = true; me.body.traverseAncestors((o) => { seen &&= o.visible; }); if (!seen) return;
     const t = clock.elapsedTime + seed * 1.7, talking = who !== undefined && live.speaking === who, b = me.bones;
-    if (talk && !spec && talking !== speaking.current) { me.act[talking ? clip : talk].fadeOut(0.35); me.act[talking ? talk : clip].reset().fadeIn(0.35).play(); }
+    const want = act?.(); // from one movement into the next
+    if (want && want !== doing.current) { me.act[doing.current].fadeOut(0.3); me.act[want].reset().setEffectiveWeight(1).fadeIn(0.3).play(); doing.current = want; }
+    if (talk && !act && !spec && talking !== speaking.current) { me.act[talking ? clip : talk].fadeOut(0.35); me.act[talking ? talk : clip].reset().fadeIn(0.35).play(); }
     speaking.current = talking;
     wait.current += Math.min(dt, 0.1);
     if (wait.current >= 1 / fps - 0.004) { // people at the back move at a lower rate, which nobody can see
-      if (spec) pose(me.body, b, me.rest, spec(), t); else me.mixer.update(live.reduced ? wait.current * 0.3 : wait.current);
+      const now = strike?.() ?? null;
+      if (struck.current && !now) { me.mixer.stopAllAction(); me.act[doing.current].reset().play(); } struck.current = !!now;
+      if (spec) pose(me.body, b, me.rest, spec(), t); else if (now) pose(me.body, b, me.rest, now, t); else me.mixer.update(live.reduced ? wait.current * 0.3 : wait.current);
       if (akimbo) { hips.current = damp(hips.current, talking ? 0 : 1, 5, wait.current); if (hips.current > 0.01) handsOnHips(me.body, b, hips.current); }
       wait.current = 0;
     }

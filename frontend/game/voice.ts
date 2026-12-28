@@ -67,6 +67,16 @@ export const sayReply = (who: Who, r: { text: string; audio: string | null }) =>
 /** Hinglish words read by the browser for free, whatever language the screen is in. */
 export const sayAloud = (who: Who, text: string, speech: string) => play(who, null, speech, text, "hinglish");
 
+/** Story Mode's narrator: always the browser's own voice, never our server. Resolves when the line ends, or at once when there is no voice. `who` moves that character's lips. */
+export async function narrate(who: Who | null, text: string, pitch = 1, rate = 1): Promise<void> {
+  hush(); const mine = ++token; if (typeof speechSynthesis === "undefined" || sound().muted || !sound().volume) return;
+  const all = speechSynthesis.getVoices(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find("en-IN") ?? find("en-GB") ?? find("en"); if (!v) return;
+  live.speaking = who; duck(true);
+  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = pitch; u.rate = rate; u.volume = sound().volume;
+  await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, 1500 + text.length * 95))]);
+  if (mine === token) { live.speaking = null; duck(false); }
+}
+
 export type Recording = { stop: () => void; cancel: () => void; talking: () => boolean; done: Promise<Blob | null> };
 /** The mic is opened once and each clip ends by itself when the player stops talking. */
 export class Mic {

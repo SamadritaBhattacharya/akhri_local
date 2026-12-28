@@ -196,3 +196,15 @@ a.pill:hover, button.pill:hover { background: rgba(28,52,58,.85); border-color: 
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
   html { scroll-behavior: auto !important; }
 }
+
+/* ---- Story Mode: film bars, subtitles and the last page. ---- */
+.tale .bar { position: absolute; left: 0; right: 0; height: 9vh; background: #04080c; transition: transform .5s cubic-bezier(.3,.7,.2,1); pointer-events: none; }
+.tale .bar.top-0 { transform: translateY(-101%); } .tale .bar.bottom-0 { transform: translateY(101%); } .tale.film .bar { transform: none; }
+.tale .sub { display: grid; justify-items: center; gap: .1rem; max-width: min(60rem, 92vw); padding: .7rem 1.6rem .85rem; border-radius: 16px; background: rgba(4,8,12,.78); text-align: center; font-size: clamp(1.35rem, 2.3vw, 2.3rem); font-weight: 600; line-height: 1.22; text-wrap: pretty; animation: rise .28s ease-out; margin-bottom: 9.5vh; }
+.tale .sub b { font-size: .72em; line-height: 1.1; } .tale .sub.aside { font-style: italic; font-weight: 500; }
+.tale-title { animation: rise .6s ease-out; text-shadow: 0 3px 30px rgba(0,0,0,.8); } .tale-title h1 { font-size: clamp(3.4rem, 9.5vw, 9rem); line-height: .86; max-width: 9em; margin-top: .14em; }
+.tale .note { border-radius: 14px; background: rgba(8,20,24,.88); animation: note 3.6s ease-out forwards; } @keyframes note { from { opacity: 0; transform: translateX(24px); } 8%, 88% { opacity: 1; transform: none; } to { opacity: 0; } }
+.ladoo { width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffdf8a, #f0a020 55%, #b96a08); transition: transform .3s, opacity .3s; } .ladoo.gone { background: none; box-shadow: inset 0 0 0 1.5px rgba(246,234,214,.35); transform: scale(.7); }
+.tale-end { background: linear-gradient(90deg, transparent 20%, rgba(4,8,12,.72) 52%, rgba(4,8,12,.94)); animation: fade .8s ease-out; } @keyframes fade { from { opacity: 0; } }
+@media (max-width: 767px) { .ladoo { width: 10px; height: 10px; } .tale-end { background: linear-gradient(transparent, rgba(4,8,12,.9) 34%); } .tale .sub { margin-bottom: calc(9.5vh + .4rem); padding: .55rem 1rem .7rem; } }
+@media (prefers-reduced-motion: reduce) { .tale .bar { transition: none; } .tale .sub, .tale-title, .tale-end { animation: none; } }
