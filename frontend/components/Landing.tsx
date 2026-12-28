@@ -5,6 +5,7 @@ import Lenis from "lenis";
 import { Music, VolumeX } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { Logo } from "./Logo";
 import { preload } from "react-dom";
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { MOVES, RIDE, type MoveId } from "@/core/config";
@@ -90,126 +91,125 @@ export default function Landing() {
   const pick = (m: MoveId) => { setMove(m); setDemo((d) => d + 1); sfx.coin(demo); void import("@/three/LandingScene").then(({ view }) => { view.move = m; }); };
 
   return (
-    <div ref={root}>
+    <div ref={root} className="home">
       <a href="#main" className="btn btn-go fixed left-3 top-3 z-50 -translate-y-24 focus:translate-y-0">Skip to content</a>
       <div aria-hidden className="fixed inset-0 bg-ink bg-[url(/landing/still-tall.webp)] bg-cover bg-center landscape:bg-[url(/landing/still-wide.webp)]">
         <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}><Safe><LandingScene active={active} onAunty={pokeAunty} onReady={onReady} /></Safe></div>
         <div ref={cover} className="pointer-events-none absolute inset-0 bg-ink opacity-0" />
       </div>
 
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between p-4 md:px-10 md:py-6">
-        <Link href="/" className="board khand pointer-events-auto px-5 py-3 text-2xl font-bold">आख़री लोकल</Link>
-        <div className="pointer-events-auto flex gap-3">
-          <button type="button" aria-pressed={music} aria-label={music ? "Turn the music off" : "Turn the music on"} className={`btn !min-h-12 !text-xl ${music ? "btn-teal" : "btn-paper"}`} onClick={toggleMusic}>{music ? <Music aria-hidden className="size-6" strokeWidth={2.4} /> : <VolumeX aria-hidden className="size-6" strokeWidth={2.4} />}<span className="max-sm:hidden">{music ? "Music on" : "Music off"}</span></button>
-          <Link href="/play" className="btn btn-go !min-h-12 !text-xl">Play</Link>
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between px-4 py-3 md:px-10 md:py-5">
+        <Link href="/" aria-label="Akhri Local" className="pointer-events-auto rounded-xl bg-ink/80 px-3 py-2"><Logo className="text-base md:text-xl" /></Link>
+        <div className="pointer-events-auto flex gap-2 md:gap-3">
+          <button type="button" aria-pressed={music} aria-label={music ? "Turn the music off" : "Turn the music on"} className={`btn ${music ? "btn-teal" : "btn-paper"}`} onClick={toggleMusic}>{music ? <Music aria-hidden className="size-5" strokeWidth={2.4} /> : <VolumeX aria-hidden className="size-5" strokeWidth={2.4} />}<span className="max-sm:hidden">{music ? "Music on" : "Music off"}</span></button>
+          <Link href="/play" className="btn btn-go">Play</Link>
         </div>
       </header>
 
       <main id="main" className="relative z-10">
-        <section data-shot="0" className="pointer-events-none flex min-h-[100svh] flex-col justify-center px-5 pb-10 pt-28 max-md:justify-between md:px-10">
-          <div className="max-w-3xl text-cream [text-shadow:0_2px_24px_rgba(8,28,32,.55)]">
-            <h1 className="khand text-[clamp(3.6rem,9.2vw,9rem)] font-bold !leading-[.82]">
-              <span className="rise block">The last train</span>
-              <span className="rise block text-signal" style={{ animationDelay: ".12s" }}>runs on your sweat</span>
+        <section data-shot="0" className="pointer-events-none flex min-h-[100svh] flex-col justify-center px-4 pb-6 pt-20 max-md:justify-between md:px-10 md:pb-10 portrait:justify-between md:portrait:pt-28">
+          <div className="text-cream [text-shadow:0_2px_20px_rgba(8,28,32,.7)]">
+            <h1 className="khand text-[clamp(2.7rem,6.4vw,6rem)] font-bold !leading-[.86]">
+              <span className="rise block">Survive the</span>
+              <span className="rise block text-signal" style={{ animationDelay: ".12s" }}>last train home</span>
             </h1>
-            <p className="rise mt-6 max-w-lg rounded-xl bg-ink/75 px-4 py-3 text-xl leading-snug md:text-2xl" style={{ animationDelay: ".24s" }}>People quit their New Year workout because it is boring and nobody holds them to it. Aunty does. And if you lie to the ticket checker, he catches you and you pay in lunges.</p>
+            <p className="rise mt-3 text-sm font-semibold md:mt-5 md:text-xl" style={{ animationDelay: ".24s" }}>Your gym is a Mumbai local. Squat to pay the fare.</p>
           </div>
-          <div className="rise pointer-events-auto mt-9 flex flex-wrap gap-4" style={{ animationDelay: ".36s" }}>
-            <Link href="/play" className="btn btn-go">Catch the train</Link>
+          <div className="rise pointer-events-auto grid grid-cols-2 gap-2.5 md:mt-8 md:flex md:gap-3" style={{ animationDelay: ".36s" }}>
+            <Link href="/play" className="btn btn-go max-md:col-span-2">Start your ride</Link>
             <Link href="/play?try=1" className="btn btn-stop">Argue with Aunty now</Link>
             <Link href="/play?sample=1" className="btn btn-paper">Watch a sample ride</Link>
-            <p className="basis-full text-lg font-semibold text-cream [text-shadow:0_2px_12px_rgba(8,28,32,.9)]">No camera needed for the last two. Arguing takes about 90 seconds, by voice or by tapping.</p>
           </div>
         </section>
 
-        <section data-shot="1" className="pointer-events-none flex min-h-[125svh] items-center px-5 md:px-10">
-          <div className="ml-auto w-full max-w-xl max-md:mt-[52svh]">
-            {poke && <div key={poke} aria-live="polite" className="bubble pop mb-6 p-5 text-2xl font-bold leading-tight md:text-3xl">{LINES[poke].text}</div>}
-            <div data-in className="ticket pointer-events-auto p-7 md:p-9">
-              <h2 className="khand text-5xl font-bold md:text-7xl">She has your seat</h2>
-              <p className="mt-4 text-lg leading-relaxed md:text-xl">Aunty has been on this train since before you were tired. Hold a squat and argue for the seat out loud. A good reason wins it. A bad one gets you more squats.</p>
-              <div className="mt-6 flex flex-wrap gap-3"><button className="btn btn-paper" onClick={pokeAunty}>Ask Aunty nicely</button><Link href="/play?try=1" className="btn btn-go">Argue with her now</Link></div>
-              <button className="mt-4 min-h-11 font-bold underline underline-offset-4" onClick={horn}>Blow the horn</button>
+        <section data-shot="1" className="pointer-events-none flex min-h-[125svh] items-center px-4 md:px-10">
+          <div className="ml-auto w-full max-w-md max-md:mt-[56svh]">
+            {poke && <div key={poke} aria-live="polite" className="bubble pop mb-4 px-4 py-3 text-base font-bold leading-snug md:text-xl">{LINES[poke].text}</div>}
+            <div data-in className="ticket card pointer-events-auto">
+              <h2 className="khand title">She has your seat</h2>
+              <p className="mt-2.5">Hold a squat and argue for it out loud. A good reason wins the seat. A bad one costs you more squats.</p>
+              <div className="mt-4 flex flex-wrap gap-2.5"><button className="btn btn-paper" onClick={pokeAunty}>Ask Aunty nicely</button><Link href="/play?try=1" className="btn btn-go">Argue with her now</Link></div>
+              <button className="mt-1.5 min-h-11 text-sm font-bold underline underline-offset-4" onClick={horn}>Blow the horn</button>
             </div>
           </div>
         </section>
 
-        <section data-shot="2" className="pointer-events-none flex min-h-[130svh] items-center px-5 md:px-10">
-          <div data-in className="pointer-events-auto w-full max-w-md max-md:mt-[62svh]">
-            <div className="ticket p-7 md:p-9">
-              <h2 className="khand text-5xl font-bold md:text-7xl">Fill the outline</h2>
-              <p className="mt-4 text-lg leading-relaxed">Your camera lifts you out of your room and into the compartment. A chalk outline shows where your body goes. Fit inside it and the train moves.</p>
-              <div className="mt-6 grid grid-cols-2 gap-3" role="group" aria-label="Choose a move to preview">
-                {MOVE_IDS.map((m) => <button key={m} aria-pressed={move === m} onClick={() => pick(m)} className={`khand min-h-13 rounded-lg border-3 border-ink px-3 py-3 text-xl font-bold transition-colors ${move === m ? "bg-ink text-signal" : "bg-transparent hover:bg-signal"}`}>{MOVES[m].name}</button>)}
+        <section data-shot="2" className="pointer-events-none flex min-h-[130svh] items-center px-4 md:px-10">
+          <div data-in className="pointer-events-auto w-full max-w-sm max-md:mt-[60svh] max-md:max-w-none">
+            <div className="ticket card">
+              <h2 className="khand title">Fill the outline</h2>
+              <p className="mt-2.5">Your camera puts you inside the train. Match the dotted outline with your body and the train moves.</p>
+              <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Choose a move to preview">
+                {MOVE_IDS.map((m) => <button key={m} aria-pressed={move === m} onClick={() => pick(m)} className={`khand min-h-11 rounded-lg border-2 border-ink px-1.5 py-2 text-[.95rem] font-bold md:text-base transition-colors ${move === m ? "bg-ink text-signal" : "bg-transparent hover:bg-signal"}`}>{MOVES[m].name}</button>)}
               </div>
-              <p className="mt-4 min-h-14 text-lg" aria-live="polite">{MOVES[move].hint}.</p>
+              <p className="mt-3 min-h-11 text-[.8125rem] leading-snug md:text-sm" aria-live="polite">{MOVES[move].hint}.</p>
             </div>
           </div>
         </section>
 
-        <section data-shot="3" className="flex min-h-[130svh] items-center px-5 md:px-10">
+        <section data-shot="3" className="flex min-h-[130svh] items-center px-4 md:px-10">
           <div className="w-full">
-            <h2 data-in className="khand max-w-2xl text-6xl font-bold text-cream [text-shadow:0_3px_24px_rgba(8,28,32,.8)] md:text-8xl">No sweat, no fare</h2>
-            <div className="mt-8 grid max-w-4xl gap-5 md:grid-cols-[1.25fr_1fr]">
-              <div data-in className="ticket row-span-2 flex flex-col justify-between gap-8 p-7 md:p-9">
-                <p className="text-xl leading-relaxed">Every clean rep pays. The fare never stops ticking. Five clean reps in a row and each one pays half as much again.</p>
+            <h2 data-in className="khand title title-lg text-cream [text-shadow:0_3px_24px_rgba(8,28,32,.8)]">No sweat, no fare</h2>
+            <div className="mt-4 grid max-w-2xl grid-cols-2 gap-2.5 md:mt-6 md:grid-cols-[1.25fr_1fr] md:gap-4">
+              <div data-in className="ticket card flex flex-col justify-between gap-4 max-md:col-span-2 md:row-span-2 md:gap-6">
+                <p>Every clean rep pays, and the fare never stops ticking. Do five in a row and each one pays 50% more.</p>
                 <div>
-                  <SplitFlap value={MOVES.squat.pay * 10 + RIDE.taskBonus} pad={3} label="Rupees for ten squats" className="text-8xl md:text-9xl" />
-                  <p className="khand mt-3 text-2xl font-bold">rupees for ten seat squats</p>
+                  <SplitFlap value={MOVES.squat.pay * 10 + RIDE.taskBonus} pad={3} label="Rupees for ten squats" className="text-5xl md:text-7xl" />
+                  <p className="khand mt-2 text-base font-bold md:text-lg">rupees for ten seat squats</p>
                 </div>
               </div>
-              <div data-in className="rounded-xl border-3 border-ink bg-coral p-6 text-ink"><p className="khand text-3xl font-bold">₹{RIDE.express.price} Express</p><p className="mt-2 text-lg leading-snug">Pay the conductor and the train flies for {RIDE.express.seconds} seconds.</p></div>
-              <div data-in className="rounded-xl border-3 border-ink bg-[#8ecdc3] p-6 text-ink"><p className="khand text-3xl font-bold">₹{RIDE.chai.price} Chai break</p><p className="mt-2 text-lg leading-snug">Rest for {RIDE.chai.seconds} seconds, fare on hold. Aunty will have opinions. The Pause button is always free.</p></div>
+              <div data-in className="rounded-xl bg-coral p-3.5 text-ink md:p-5"><p className="khand text-lg font-bold md:text-2xl">₹{RIDE.express.price} Express</p><p className="mt-1 leading-snug">The train flies for {RIDE.express.seconds} seconds.</p></div>
+              <div data-in className="rounded-xl bg-[#8ecdc3] p-3.5 text-ink md:p-5"><p className="khand text-lg font-bold md:text-2xl">₹{RIDE.chai.price} Chai break</p><p className="mt-1 leading-snug">Rest for {RIDE.chai.seconds} seconds with the fare on hold.</p></div>
             </div>
           </div>
         </section>
 
-        <section data-shot="4" className="flex min-h-[125svh] items-center px-5 md:px-10">
-          <div data-in className="ml-auto w-full max-w-lg max-md:mt-[50svh]">
-            <div className="ticket p-7 md:p-9">
-              <h2 className="khand text-5xl font-bold md:text-7xl">He remembers everything</h2>
-              <p className="mt-4 text-lg leading-relaxed">The ticket checker asks simple questions between your lunges. Then he asks them again. Change your story and you owe three more.</p>
-              <dl className="mt-6 space-y-3 text-lg">
-                <div className="rounded-lg bg-ink/8 p-4"><dt className="font-bold">You, Bandra</dt><dd>“Andheri se chadha, sir.”</dd></div>
-                <div className="rounded-lg bg-ink/8 p-4"><dt className="font-bold">You, two minutes later</dt><dd>“Dadar se, sir.”</dd></div>
-                <div className="rounded-lg bg-stop p-4 text-white"><dt className="font-bold">Ticket checker</dt><dd>“Pehle Andheri, ab Dadar. Teen lunge.”</dd></div>
+        <section data-shot="4" className="flex min-h-[125svh] items-center px-4 md:px-10">
+          <div data-in className="ml-auto w-full max-w-md max-md:mt-[52svh] max-md:max-w-none">
+            <div className="ticket card">
+              <h2 className="khand title">He remembers everything</h2>
+              <p className="mt-2.5">The ticket checker asks a question. Later, he asks it again. Change your story and you owe three lunges.</p>
+              <dl className="mt-4 space-y-2 leading-snug">
+                <div className="rounded-lg bg-ink/8 px-3.5 py-2.5"><dt className="font-bold">You, Bandra</dt><dd>“I got on at Andheri, sir.”</dd></div>
+                <div className="rounded-lg bg-ink/8 px-3.5 py-2.5"><dt className="font-bold">You, two minutes later</dt><dd>“At Dadar, sir.”</dd></div>
+                <div className="rounded-lg bg-stop px-3.5 py-2.5 text-white"><dt className="font-bold">Ticket checker</dt><dd>“First Andheri, now Dadar? Three lunges.”</dd></div>
               </dl>
             </div>
           </div>
         </section>
 
-        <section id="sarvam" className="paper relative z-10 px-5 py-24 md:px-10 md:py-36">
-          <div className="mx-auto max-w-6xl">
-            <h2 data-in className="khand max-w-3xl text-6xl font-bold md:text-8xl">What you say changes the workout</h2>
-            <p data-in className="mt-5 max-w-3xl text-xl leading-relaxed">A good excuse wins the seat. A bad one adds squats. A lie adds lunges. Every argument makes four Sarvam stops.</p>
-            <ol className="relative mt-16 grid gap-10 md:grid-cols-4 md:gap-6">
-              <span aria-hidden className="absolute bottom-6 left-[17px] top-4 w-2 bg-mauve md:bottom-auto md:left-4 md:right-[18%] md:top-[15px] md:h-2 md:w-auto" />
+        <section id="sarvam" className="paper relative z-10 px-4 py-14 md:px-10 md:py-24">
+          <div className="mx-auto max-w-5xl">
+            <h2 data-in className="khand title title-lg">What you say changes the workout</h2>
+            <p data-in className="mt-2.5 max-w-xl">Every argument makes four quick stops, all powered by Sarvam AI.</p>
+            <ol className="relative mt-8 grid gap-6 md:mt-12 md:grid-cols-4 md:gap-6">
+              <span aria-hidden className="absolute bottom-6 left-[11px] top-3 w-1.5 bg-mauve md:bottom-auto md:left-3 md:right-[18%] md:top-[11px] md:h-1.5 md:w-auto" />
               {STOPS.map((s) => (
-                <li key={s.p} data-in className="relative pl-16 md:pl-0 md:pt-16">
-                  <span aria-hidden className="absolute left-0 top-0 size-10 rounded-full border-8 border-mauve bg-paper" />
-                  <p className="modak text-3xl text-mauve">{s.hi}</p>
-                  <h3 className="khand mt-2 text-4xl font-bold">{s.p}</h3>
-                  <p className="mt-2 text-lg font-bold">{s.job}</p>
-                  <p className="mt-1 text-lg leading-relaxed">{s.text}</p>
+                <li key={s.p} data-in className="relative pl-11 md:pl-0 md:pt-10">
+                  <span aria-hidden className="absolute left-0 top-0 size-7 rounded-full border-[6px] border-mauve bg-paper" />
+                  <p className="modak text-lg text-mauve md:text-xl">{s.hi}</p>
+                  <h3 className="khand mt-0.5 text-xl font-bold md:text-2xl">{s.p}</h3>
+                  <p className="mt-1 font-bold">{s.job}</p>
+                  <p className="mt-0.5">{s.text}</p>
                 </li>
               ))}
             </ol>
-            <div data-in className="mt-20 grid gap-x-14 gap-y-8 border-t-3 border-ink pt-10 text-lg leading-relaxed md:grid-cols-2">
-              <p><strong className="khand mb-2 block text-3xl">Argue in your own language</strong>Speak any of the 22 official Indian languages, English or Hinglish. Saaras works out which one it is, and Aunty answers in it. Sarvam Translate puts the screens in your language too.</p>
-              <p><strong className="khand mb-2 block text-3xl">Just talk, any time</strong>Ask “আমার কতটা progress হয়েছে?” in the middle of a squat and Aunty answers in Bengali, with your real numbers. Say “ek chai do” and the chaiwala turns up. Show Document AI a real train ticket, and the checker knows where you got on.</p>
-              <p><strong className="khand mb-2 block text-3xl">Bring your own workout</strong>Say “4 march, 20 second seat squat, 10 second plank” and that is exactly what you get. Or say your time and equipment, and Aunty coaches you set by set.</p>
-              <p><strong className="khand mb-2 block text-3xl">Someone keeps count</strong>Daily streak, points, titles and a new dare every day. The camera estimates your joint angles in degrees, and Aunty warns you when your form could hurt you.</p>
-              <p><strong className="khand mb-2 block text-3xl">Your video stays with you</strong>The camera picture is processed on your own device and never uploaded or recorded. Voice clips go to Sarvam through our server, and we do not store them.</p>
-              <p><strong className="khand mb-2 block text-3xl">Pain ends the joke</strong>Say something hurts and everything stops, roasting included. No jumping is needed, and marching always counts.</p>
+            <div data-in className="mt-10 grid gap-x-10 gap-y-5 border-t-2 border-ink/80 pt-7 sm:grid-cols-2 md:mt-14 md:gap-y-7 lg:grid-cols-3">
+              <p><strong className="khand mb-1 block text-lg md:text-xl">Argue in your own language</strong>Speak English, Hinglish or any of the 22 official Indian languages. Aunty answers in the same one.</p>
+              <p><strong className="khand mb-1 block text-lg md:text-xl">Just talk, any time</strong>Ask how you are doing mid-squat and hear your real numbers. Order a chai and the chaiwala turns up.</p>
+              <p><strong className="khand mb-1 block text-lg md:text-xl">Bring your own workout</strong>Type or say your own list and the ride follows it, in order. Or let Aunty coach you set by set.</p>
+              <p><strong className="khand mb-1 block text-lg md:text-xl">Someone keeps count</strong>Only clean reps count, and you see what to fix. Streaks, titles and a new dare keep you coming back.</p>
+              <p><strong className="khand mb-1 block text-lg md:text-xl">Your video stays with you</strong>Camera video is processed on your device, never uploaded or recorded. Voice clips go to Sarvam through our server, and we do not store them.</p>
+              <p><strong className="khand mb-1 block text-lg md:text-xl">Pain ends the joke</strong>Say something hurts and everything stops, jokes included. No jumping needed.</p>
             </div>
           </div>
         </section>
 
-        <section data-shot="5" className="flex min-h-[115svh] flex-col items-center justify-center px-5 text-center">
-          <p data-in className="modak text-[clamp(3.4rem,13vw,11rem)] text-signal [text-shadow:0_6px_0_#10262b]">चलो, चढ़ो!</p>
-          <p data-in className="mt-4 max-w-xl rounded-xl bg-ink/75 px-5 py-3 text-2xl font-semibold leading-snug text-cream">Churchgate to Borivali, about six minutes. You need two metres of floor and an excuse.</p>
-          <div data-in className="mt-9 flex flex-wrap justify-center gap-4">
-            <Link href="/play" className="btn btn-go !px-10 !text-3xl">Catch the train</Link>
+        <section data-shot="5" className="flex min-h-[100svh] flex-col items-center justify-center px-4 text-center">
+          <p data-in className="khand text-[clamp(2.7rem,7vw,6.5rem)] font-bold text-signal [text-shadow:0_4px_20px_rgba(8,28,32,.8)]">All aboard!</p>
+          <p data-in className="mt-2 text-sm font-semibold text-cream [text-shadow:0_2px_12px_rgba(8,28,32,.95)] md:text-xl">Six minutes. Two metres of floor. One good excuse.</p>
+          <div data-in className="mt-6 flex flex-wrap justify-center gap-2.5 md:gap-3">
+            <Link href="/play" className="btn btn-go">Start your ride</Link>
             <Link href="/play?sample=1" className="btn btn-paper">Watch a sample ride</Link>
           </div>
           <a className="mt-12 text-[10px] text-cream/60 hover:underline" href="https://github.com/SamadritaBhattacharya/akhri_local#credits">Credits</a>

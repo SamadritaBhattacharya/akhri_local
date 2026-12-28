@@ -2,6 +2,7 @@
 // The lobby. The live train fills the screen, the coach already moves on the right, and the form floats on glass on the left.
 import { Camera, Check, ChevronDown, Flame, Hand, Heart, Home, Languages, ListChecks, Mic, Ear as EarIcon, Play, Plus, SkipForward, Snail, Sparkles, TrainFront, Trophy, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { SPECS, mix } from "@/core/body";
 import { soreList } from "@/core/sore";
@@ -72,7 +73,7 @@ export function Setup({ offline, prefs, set, progress, onStart, error, ticket, o
     <div className="lobby absolute inset-0 z-10 text-cream" onClickCapture={tick}>
       <header className="lobby-top">
         <Link href="/" className="pill"><Home aria-hidden className="size-4" />{t("Home")}</Link>
-        <span className="modak truncate text-xl text-signal max-[420px]:hidden" lang="hi">आख़री लोकल</span>
+        <Logo className="text-lg max-[420px]:hidden" />
         <div className="ml-auto flex items-center gap-2">
           {progress.points > 0 && <p className="pill max-[560px]:!hidden"><Flame aria-hidden className="size-4 text-signal" /><b className="tabular-nums">{streakNow(progress)}</b><span className="sr-only">{t("day streak")}</span><Trophy aria-hidden className="ml-1 size-4 text-signal" /><b className="tabular-nums">{progress.points}</b><span className="opacity-75">{t("points")}</span></p>}
           <button type="button" className="pill" aria-pressed={soundOn} aria-label={soundOn ? t("Turn the sound off") : t("Turn the sound on")} title={soundOn ? t("Turn the sound off") : t("Turn the sound on")} onClick={flipSound}>{soundOn ? <Volume2 aria-hidden className="size-4 text-signal" /> : <VolumeX aria-hidden className="size-4" />}<span className="max-[420px]:sr-only">{soundOn ? t("Sound on") : t("Sound off")}</span></button>

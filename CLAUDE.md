@@ -225,7 +225,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 
 ## Screens
 
-1. **Home:** the pitch, Start, "Argue with Aunty now" (`/play?try=1`, no camera needed), Sample mode
+1. **Home:** the logo (a train as the middle of a dumbbell, `frontend/public/logo.svg`, used through `components/Logo.tsx`), an English-only hero with one hook line and no box, a barbell on the front of the 3D train (`Barbell` in `three/landing/Train.tsx`), sizes under `.home` in `globals.css`, Start, "Argue with Aunty now" (`/play?try=1`, no camera needed), Sample mode
 2. **Setup:** a game lobby. The ride's own 3D train fills the screen, the coach does the first exercise on the right, and a glass form floats on the left (a bottom sheet on tall screens). Level, health check, sore areas, then folded rows for own workout, language, voice and records. Home and Sound buttons stay on top. The scene is never reloaded when boarding. `aside()` in `frontend/three/RideScene.tsx` must match the size of `.lobby-panel` in `globals.css`. The loading pictures are `frontend/public/landing/still-lobby*.webp`.
 3. **Ride:** big clock, rep counter, hold ring, camera view with joints, character and subtitle, Trust Meter, mic icon, Pause, Stop
 4. **Scorecard:** one screen on a laptop: clean reps, stats, what to fix, today, best excuse, Aunty's verdict, Home. Beating an own record (`recordsOf` in `save.ts`) shows a badge and confetti. The PDF (`frontend/game/pdf.ts`) is that page without its buttons, one wide sheet, so change both together

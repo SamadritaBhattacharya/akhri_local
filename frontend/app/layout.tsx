@@ -7,7 +7,7 @@ const modak = Modak({ variable: "--font-modak", weight: "400", subsets: ["latin"
 const mukta = Mukta({ variable: "--font-mukta", weight: ["400", "600", "700"], subsets: ["latin", "devanagari"] });
 
 export const metadata: Metadata = {
-  title: "Akhri Local: the last train runs on your sweat",
+  title: "Akhri Local: survive the last train home",
   description: "A camera and voice workout game on Mumbai's last local. Reps earn your fare, and Aunty won't let you skip.",
 };
 export const viewport: Viewport = { themeColor: "#10262b", viewportFit: "cover" };

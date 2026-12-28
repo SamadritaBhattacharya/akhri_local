@@ -36,7 +36,7 @@ const picture = (src: string) => new Promise<HTMLImageElement | null>((ok) => { 
 
 /** The results page without its buttons: the train behind, the paper ticket on the left, the dark cards on the right. Always one page: a long card is drawn a little smaller. */
 export async function scorecardPdf(d: Card): Promise<File> {
-  const [train] = await Promise.all([picture("/landing/still-lobby.webp"), document.fonts.ready]);
+  const [train, logo] = await Promise.all([picture("/landing/still-lobby.webp"), picture("/logo.svg"), document.fonts.ready]);
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const c = cv.getContext("2d")!, css = getComputedStyle(document.body);
   const probe = (cls: string) => { const e = document.createElement("span"); e.className = cls; document.body.append(e); const f = getComputedStyle(e).fontFamily; e.remove(); return f; };
@@ -66,7 +66,7 @@ export async function scorecardPdf(d: Card): Promise<File> {
   const todayH = d.today ? 200 + chips * 64.5 : 0, tall = Math.max(ticket + (speech && speech + GAP), formH + todayH + (formH && todayH && GAP));
 
   const draw = (): number => {
-    put("आख़री लोकल", X, 56, 44, khand, YELLOW, 500); put("AKHRI LOCAL", W - X, 54, 32, khand, CREAM, 420, "right");
+    if (logo) c.drawImage(logo, X, 0, 96, 66); put("Akhri Local", X + 112, 50, 46, khand, CREAM, 500);
     put(d.big, X, 182, 108, modak, YELLOW, FULL / 2, "left", 400); put(d.title, X, 244, 48, khand, CREAM, FULL / 2);
     const top = Math.max(276, pills(d.badges, X + FULL / 2 + 40, 116, FULL / 2 - 40, 30) + 26);
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 66" width="384" height="264">
+  <!-- A local train as the middle of a dumbbell. app/icon.svg is the small version. -->
+  <g fill="#c9d2d3"><rect x="1" y="26" width="94" height="8" rx="3"/></g>
+  <g fill="#ffc61a"><rect x="7" y="15" width="9" height="30" rx="3.5"/><rect x="18" y="7" width="11" height="46" rx="4"/><rect x="67" y="7" width="11" height="46" rx="4"/><rect x="80" y="15" width="9" height="30" rx="3.5"/></g>
+  <path d="M32 46V20C32 9 38 3 48 3s16 6 16 17v26a5 5 0 0 1-5 5H37a5 5 0 0 1-5-5z" fill="#fbf4e6"/>
+  <path d="M36.500 26v-6c0-7 4-11 11.500-11s11.500 4 11.500 11v6a2 2 0 0 1-2 2h-19a2 2 0 0 1-2-2z" fill="#10262b"/>
+  <path d="M32 33h32v5H32z" fill="#a3487f"/>
+  <circle cx="39" cy="44" r="3.200" fill="#ffc61a"/><circle cx="57" cy="44" r="3.200" fill="#ffc61a"/>
+  <path d="M40 54l-7 9M56 54l7 9M37.500 58.500h21" fill="none" stroke="#c9d2d3" stroke-width="3" stroke-linecap="round"/>
+</svg>

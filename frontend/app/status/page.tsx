@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { useState } from "react";
 
 type Row = { product: string; ok: boolean; detail: string };
@@ -16,7 +17,7 @@ export default function Status() {
   return (
     <main className="paper min-h-[100svh] p-6 md:p-12">
       <div className="mx-auto max-w-3xl">
-        <Link href="/" className="board khand inline-block px-5 py-3 text-2xl font-bold">आख़री लोकल</Link>
+        <Link href="/" className="inline-block rounded-xl bg-ink px-3.5 py-2.5"><Logo className="text-xl md:text-2xl" /></Link>
         <h1 className="khand mt-10 text-6xl font-bold">Signal check</h1>
         <p className="mt-3 text-xl">Makes one small real call to each Sarvam product.</p>
         <button className="btn btn-go mt-6" onClick={test} disabled={state === "busy"}>{state === "busy" ? "Testing" : "Test all eight"}</button>

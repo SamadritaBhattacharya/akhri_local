@@ -175,6 +175,22 @@ function Pantograph() {
   </group>;
 }
 
+/** A loaded gym barbell carried across the front of the train, like the logo. */
+const PLATES: [x: number, r: number, wide: number, color: string][] = [[1.02, 0.47, 0.13, "#c5301f"], [1.17, 0.47, 0.13, "#c5301f"], [1.31, 0.34, 0.1, "#ffc61a"]];
+function Barbell() {
+  return <group position={[0, -0.12, 2.98]}>
+    <mesh rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.04, 0.04, 3.3, 14]} />{steel}</mesh>
+    {[-1, 1].map((side) => <group key={side}>
+      {PLATES.map(([x, r, wide, color]) => <group key={x} position={[side * x, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <mesh castShadow><cylinderGeometry args={[r, r, wide, 40]} /><meshStandardMaterial color={color} roughness={0.42} /></mesh>
+        <mesh><cylinderGeometry args={[r * 0.72, r * 0.72, wide + 0.012, 32]} /><meshStandardMaterial color="#16191a" roughness={0.6} /></mesh>
+        <mesh><cylinderGeometry args={[r * 0.3, r * 0.3, wide + 0.03, 24]} />{steel}</mesh>
+      </group>)}
+      <mesh position={[side * 1.4, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.075, 0.075, 0.07, 18]} />{steel}</mesh>
+    </group>)}
+  </group>;
+}
+
 export function Train({ dest, onAunty, clear }: { dest: string; onAunty: () => void; clear: boolean }) {
   const rust = useLoader(Picture, "/landing/world/rust.webp");
   const look = useMemo(() => { rust.colorSpace = THREE.SRGBColorSpace; return { side: paint(false, null), front: paint(true, T.led(dest)), nose: nose() }; }, [dest, rust]);
@@ -189,6 +205,7 @@ export function Train({ dest, onAunty, clear }: { dest: string; onAunty: () => v
         <group ref={screen}>{[-0.42, 0.42].map((x) => <group key={x} position={[x, 1.2, 2.02]} rotation={[-0.72, 0, 0, "YXZ"]}><mesh position={[0, 0.36, 0]}><boxGeometry args={[0.018, 0.72, 0.014]} /><meshStandardMaterial color="#050607" roughness={0.4} /></mesh></group>)}</group>
         {/* coupler, brake pipes and the cow catcher */}
         <mesh position={[0, -0.36, 2.55]}><boxGeometry args={[0.3, 0.3, 0.7]} /><meshStandardMaterial map={rust} metalness={0.6} roughness={0.7} /></mesh>
+        <Fuse><Barbell /></Fuse>
         <mesh position={[0, -0.62, 2.1]} rotation={[-0.18, 0, 0]} castShadow><boxGeometry args={[2.3, 0.34, 0.1]} /><meshStandardMaterial color="#b98512" metalness={0.3} roughness={0.55} /></mesh>
         <mesh position={[0, -0.45, 1.3]}><boxGeometry args={[2.1, 0.3, 1.6]} /><meshStandardMaterial color="#17191a" roughness={0.9} /></mesh>
         {[-0.55, 0.55].map((x) => <mesh key={x} position={[x, 2.72, 0.5]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.09, 0.03, 0.36, 18]} />{steel}</mesh>)}
