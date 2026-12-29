@@ -17,7 +17,7 @@ import { Treats, type Treat } from "./Treats";
 
 /** Who stands in the space to the right of the player. */
 export type Guest = "coach" | "tc" | "conductor" | "chai" | "none";
-const HERO_Z = 0.9, HEIGHT = 1.4;
+const HERO_Z = 0.9, HEIGHT = 1.4, PAIR_X = 0.75; // PAIR_X: how far the two players of the tour stand from the middle. Same number as `mine` in Tour.tsx
 const SERVE: Spec = { armL: [52, 84], armR: [18, 8] }; // holding the kettle out
 const v = new THREE.Vector3();
 const slim = (s: { width: number; height: number }) => s.width < s.height * 0.9;
@@ -27,7 +27,7 @@ const CENTRE = { x: 0, y: 0, zoom: 1 };
 
 void fetchAll(RIDE_FILES); // all at once, instead of one after the other as the scene finds them
 
-function Rig({ sample, lobby }: { sample: boolean; lobby: boolean }) {
+function Rig({ sample, lobby, duo }: { sample: boolean; lobby: boolean; duo: boolean }) {
   const { camera, size } = useThree(), fov = useRef(54), scene = useThree((s) => s.scene), view = useRef<typeof CENTRE | null>(null), look = useRef(0);
   useFrame(({ clock }, dt) => {
     live.travel += live.speed * dt * 11;
@@ -45,8 +45,8 @@ function Rig({ sample, lobby }: { sample: boolean; lobby: boolean }) {
     scene.environmentIntensity = damp(scene.environmentIntensity, live.broke ? 0.3 + Math.sin(t * 5) * 0.12 : 0.6, 6, dt); // no money: the lights falter
     if (!sample) { live.sampleStand = null; return; }
     // Measure the 3D sample player on screen, in the same units as the camera picture (1 = screen height).
-    const y = (h: number) => (1 - v.set(0, h, HERO_Z).project(c).y) / 2, a = size.width / size.height;
-    const px = (x: number, h: number) => ((v.set(x, h, HERO_Z).project(c).x + 1) / 2) * a;
+    const x0 = duo && !tall ? -PAIR_X : 0, y = (h: number) => (1 - v.set(x0, h, HERO_Z).project(c).y) / 2, a = size.width / size.height;
+    const px = (x: number, h: number) => ((v.set(x0 + x, h, HERO_Z).project(c).x + 1) / 2) * a;
     const foot = y(0.04), hip = y(-RIG.hipY), sho = y(-RIG.shoY - 0.02);
     live.sampleStand = { cx: px(0, 0.8), footY: foot, kneeY: (foot + hip) / 2, hipY: hip, shoY: sho, noseY: y(1.575), hipW: px(RIG.hipW / 2, 0.8) - px(-RIG.hipW / 2, 0.8), shoW: px(RIG.shoW / 2, 1.3) - px(-RIG.shoW / 2, 1.3), leg: foot - hip, torso: hip - sho, arm: (hip - sho) * 1.08, stance: (px(RIG.hipW / 2, 0.8) - px(-RIG.hipW / 2, 0.8)) / 2 };
   });
@@ -93,12 +93,14 @@ function Cast({ guest, sample, lobby, level }: { guest: Guest; sample: boolean; 
 }
 
 /** Two friends in front, Aunty between them, turned to the one she is teasing. */
-function Referee({ level }: { level: number }) {
+function Referee({ level, sample }: { level: number; sample: boolean }) {
   const tall = useThree((s) => slim(s.size)), at = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { at.current.rotation.y = damp(at.current.rotation.y, tall ? -0.3 : live.turn * 0.75, 4, dt); });
   return (
     <>
       <group ref={at} position={tall ? [0.42, 0, -1] : [0, 0, -0.25]}><Human cast="aunty" who="aunty" clip="aidle" talk="scold" akimbo mood={() => live.mood} /></group>
+      {sample && <Human cast="hero" spec={() => live.coach} mood={0.45} position={[tall ? 0 : -PAIR_X, 0, HERO_Z]} />}
+      {sample && !tall && <Human cast="woman2" spec={() => live.friend} mood={0.45} position={[PAIR_X, 0, HERO_Z]} />}
       <Human cast="man2" clip="msit" fps={15} position={[-1.3, 0, -2.75]} rotation={[0, Math.PI / 2, 0]} seed={2} shadow={level > 0} />
       <Human cast="woman1" clip="fsit" fps={15} position={[1.3, 0, -2.1]} rotation={[0, -Math.PI / 2, 0]} seed={3} shadow={level > 0} />
     </>
@@ -156,7 +158,7 @@ export default memo(function RideScene({ next, guest, sample, treat, lobby = fal
           <Light />
           <Suspense fallback={null}>
             <group ref={coach}>
-              <Room next={next} level={level}>{duo ? <Referee level={level} /> : <Cast lobby={lobby} guest={lobby ? "coach" : sample && guest === "coach" ? "tc" : guest} sample={sample && !lobby} level={level} />}</Room>
+              <Room next={next} level={level}>{duo ? <Referee level={level} sample={sample} /> : <Cast lobby={lobby} guest={lobby ? "coach" : sample && guest === "coach" ? "tc" : guest} sample={sample && !lobby} level={level} />}</Room>
               <Treats treat={treat} />
               {level > 0 && <Dust />}
             </group>
@@ -164,7 +166,7 @@ export default memo(function RideScene({ next, guest, sample, treat, lobby = fal
             <Effects level={level} out={coach} inn={none} />
             <Pace level={level} fixed={first.fixed} setLevel={setLevel} onReady={() => setReady(true)} slow={level > 1 ? 32 : 22} waits={false} />
           </Suspense>
-          <Rig sample={sample && !lobby} lobby={lobby} />
+          <Rig sample={sample && !lobby} lobby={lobby} duo={duo} />
           <Beat level={level} />
         </Canvas>
       </Safe>

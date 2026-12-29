@@ -9,6 +9,7 @@ export const live = {
   speaking: null as Who | null,
   mood: 0, // -1 angry .. 1 happy
   coach: SPECS.stand as Spec, // what the 3D coach is doing
+  friend: SPECS.stand as Spec, // what the pretend friend is doing in "How to play"
   sampleStand: null as Stand | null, // where the 3D sample player stands on screen
   treatLeft: 0, // how much of the chai or water is left, 1 = full
   broke: false,

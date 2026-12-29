@@ -5,7 +5,7 @@ const open = (extra = []) => puppeteer.launch({ executablePath: process.env.CHRO
 const prefs = { level: "normal", sore: [], quiet: false, gentle: false, cleared: "yes", doctorOk: false, skipWarmup: true };
 if (what === "film") { // the 3D hero does squats, a march and handle grabs, filmed as if by a webcam
   const film = async (use) => {
-    const b = await open(), p = await b.newPage(); await p.setViewport({ width: 640, height: 480 }); await p.evaluateOnNewDocument((s, use) => { localStorage.setItem("akhri.prefs", s); localStorage.setItem("akhri.plan", JSON.stringify({ name: "x", items: [{ asked: use, use, reps: 60 }] })); }, JSON.stringify(prefs), use);
+    const b = await open(), p = await b.newPage(); await p.setViewport({ width: 640, height: 480 }); await p.evaluateOnNewDocument((s, use) => { localStorage.setItem("akhri.prefs", s); localStorage.setItem("akhri.tour", JSON.stringify({ duo: true })); localStorage.setItem("akhri.plan", JSON.stringify({ name: "x", items: [{ asked: use, use, reps: 60 }] })); }, JSON.stringify(prefs), use);
     await p.goto(`${URL}/play?sample=1`); await p.addStyleTag({ content: "main>*:not(:first-child){display:none!important}" }); await wait(34000);
     const shots = [], c = await p.createCDPSession(); c.on("Page.screencastFrame", (f) => { shots.push([f.metadata.timestamp, Buffer.from(f.data, "base64")]); void c.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); });
     await c.send("Page.startScreencast", { format: "jpeg", quality: 85 }); await wait(13500); await c.send("Page.stopScreencast"); await b.close();
@@ -17,7 +17,7 @@ const cam = existsSync(`${out}/friend.mjpeg`) ? [`--use-file-for-fake-video-capt
 const player = async (name, w, h, phone, path) => {
   const b = await open(["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", ...cam]), p = await b.newPage(); await p.setViewport({ width: w, height: h, hasTouch: phone, isMobile: phone, deviceScaleFactor: phone ? 2 : 1 });
   p.on("console", (m) => { if (m.type() === "error" || m.type() === "warn") log(`${name} ${m.type()} ${m.text().slice(0, 260)}`); }); p.on("pageerror", (e) => log(`${name} PAGEERROR ${String(e).slice(0, 400)}`)); p.on("request", (r) => { const u = r.url(); if (u.includes("/api/") && !/line\/|\/api\/health/.test(u)) log(`${name} asked ${u.replace(URL, "")}`); });
-  await p.evaluateOnNewDocument((s, block) => { localStorage.setItem("akhri.prefs", s); if (block) { const R = RTCPeerConnection; window.RTCPeerConnection = function (c) { return new R({ ...c, iceTransportPolicy: "relay" }); }; } }, JSON.stringify(prefs), block);
+  await p.evaluateOnNewDocument((s, block) => { localStorage.setItem("akhri.prefs", s); localStorage.setItem("akhri.tour", JSON.stringify({ duo: true })); if (block) { const R = RTCPeerConnection; window.RTCPeerConnection = function (c) { return new R({ ...c, iceTransportPolicy: "relay" }); }; } }, JSON.stringify(prefs), block);
   await p.goto(`${URL}${path}`, { waitUntil: "load" }); return { name, b, p };
 };
 const press = (p, text) => p.waitForFunction((x) => { const el = [...document.querySelectorAll("button, a")].find((y) => y.textContent.trim().startsWith(x) && !y.disabled); el?.click(); return !!el; }, { timeout: 20000 }, text);

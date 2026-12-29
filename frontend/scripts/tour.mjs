@@ -1,4 +1,4 @@
-// Dev tool: walks through "How to play" in real Chrome and takes a picture of every step. node scripts/tour.mjs <outDir> <width> <height> <ride|story>
+// Dev tool: walks through "How to play" in real Chrome and takes a picture of every step. node scripts/tour.mjs <outDir> <width> <height> <ride|story|duo>
 import puppeteer from "puppeteer-core";
 const [out, w = "1440", h = "810", mode = "ride"] = process.argv.slice(2), base = process.env.URL ?? "http://localhost:3100", wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, protocolTimeout: 60000, args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio"] });

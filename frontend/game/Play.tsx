@@ -79,7 +79,7 @@ export default function Play() {
   const [pays, setPays] = useState<{ id: number; text: string; good: boolean }[]>([]);
   const [final, setFinal] = useState<Game | null>(null);
   const [plan, setPlan] = useState<Plan>(NO_PLAN); const [before, setBefore] = useState<Progress>(PROGRESS);
-  const [tour, setTour] = useState<{ mode: Mode; before: boolean; knows: boolean } | null>(null); // before: the ride starts when it ends
+  const [tour, setTour] = useState<{ mode: Mode; before: boolean; knows: boolean; code: string | null } | null>(null); // before: the ride starts when it ends
   const [saga, setSaga] = useState<{ sample: boolean; no: number } | null>(null);
   const [duo, setDuo] = useState<{ code: string | null } | null>(null);
   const [treat, setTreat] = useState<Treat>(null); const [stamp, setStamp] = useState<Mark>(null); const [ear, setEar] = useState<Ear>({ state: "off", heard: "" });
@@ -591,27 +591,28 @@ export default function Play() {
   const auto = useRef(false);
 
   useEffect(() => { const id = setTimeout(() => void getTour().catch(() => {}), 3000); return () => clearTimeout(id); }, []); // ready before anyone presses Start
-  const seen = () => load("tour", { ride: false, story: false });
+  const seen = () => load<Record<Mode, boolean>>("tour", { ride: false, story: false, duo: false });
   const openStory = (isSample: boolean) => { setError(""); audio(); setSaga({ sample: isSample, no: 0 }); };
-  const learn = (mode: Mode, before: boolean) => { const s = seen(); setError(""); audio(); setGuest("coach"); setTour({ mode, before, knows: before && s[mode === "story" ? "ride" : "story"] }); setScreen("tour"); };
+  const learn = (mode: Mode, before: boolean, code: string | null = null) => { const s = seen(); setError(""); audio(); setGuest("coach"); setTour({ mode, before, knows: before && (Object.keys(s) as Mode[]).some((m) => m !== mode && s[m]), code }); setScreen("tour"); };
   /** The first ride in each mode starts with the tour. Skipping it counts as seen, and it stays in the lobby. */
-  const board = (mode: Mode) => { if (!seen()[mode]) learn(mode, true); else if (mode === "story") openStory(false); else void start(false); };
-  const endTour = () => { const now = tour!; save("tour", { ...seen(), [now.mode]: true }); setTour(null); setScreen("setup"); if (!now.before) return; if (now.mode === "story") openStory(false); else void start(false); };
-  useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try") || q.has("story") || q.has("tour"))) { auto.current = true; if (q.has("tour")) { void Promise.resolve().then(() => learn(q.get("tour") === "story" ? "story" : "ride", false)); return; } if (q.has("story")) { void Promise.resolve().then(() => setSaga({ sample: true, no: 0 })); return; } void Promise.resolve().then(() => start(true, q.has("try"))); } });
+  const go = (mode: Mode, code: string | null) => { if (mode === "story") openStory(false); else if (mode === "duo") { setError(""); audio(); setDuo({ code }); } else void start(false); };
+  const board = (mode: Mode, code: string | null = null) => { if (!seen()[mode]) learn(mode, true, code); else go(mode, code); };
+  const endTour = () => { const now = tour!; save("tour", { ...seen(), [now.mode]: true }); setTour(null); setScreen("setup"); if (now.before) go(now.mode, now.code); };
+  useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try") || q.has("story") || q.has("tour"))) { auto.current = true; if (q.has("tour")) { void Promise.resolve().then(() => learn(q.get("tour") === "story" ? "story" : q.get("tour") === "duo" ? "duo" : "ride", false)); return; } if (q.has("story")) { void Promise.resolve().then(() => setSaga({ sample: true, no: 0 })); return; } void Promise.resolve().then(() => start(true, q.has("try"))); } });
 
   const endStory = useCallback((why?: string) => { if (why !== "again") setError(why ?? ""); setSaga((s) => (why === "again" && s ? { ...s, no: s.no + 1 } : null)); }, []);
   const endDuo = useCallback((why?: string) => { setError(why ?? ""); setDuo(null); }, []);
   if (duo) return <DuoRide prefs={prefs} code={duo.code} progress={progress} onProgress={setProgress} onExit={endDuo} />;
   if (saga) return <StoryRide key={saga.no} prefs={prefs} sample={saga.sample} intro={saga.no === 0} progress={progress} onProgress={setProgress} onExit={endStory} />;
 
-  const setup = screen === "setup" && <Setup onDuo={(code) => { setError(""); audio(); setDuo({ code }); }} onStory={(s) => (s ? openStory(true) : board("story"))} onTour={(m) => learn(m, false)} offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => (s ? void start(s, scenes) : board("ride"))} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
+  const setup = screen === "setup" && <Setup onDuo={(code) => board("duo", code)} onStory={(s) => (s ? openStory(true) : board("story"))} onTour={(m, code) => learn(m, false, code)} offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => (s ? void start(s, scenes) : board("ride"))} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;
   if (screen === "card" && final) return <Scorecard g={final} progress={progress} before={before} sample={sample} gentle={prefs.gentle} onAgain={() => setScreen("setup")} />;
   const station = STATIONS[Math.min(LEGS, (hud?.leg ?? 0) + 1)];
   return (
     <main className="play fixed inset-0 overflow-hidden bg-ink">
-      <RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample || screen === "tour"} treat={treat} lobby={screen === "setup"} />{setup}<canvas ref={canvas} aria-hidden className={`absolute inset-0 z-10 size-full ${setup ? "hidden" : ""}`} />
-      {screen === "tour" && tour && <Tour mode={tour.mode} level={prefs.level} knows={tour.knows} before={tour.before} onDone={endTour} />}
+      <RideScene next={`अगला स्टेशन  ${station.name.toUpperCase()}`} guest={guest} sample={sample || screen === "tour"} duo={screen === "tour" && tour?.mode === "duo"} treat={treat} lobby={screen === "setup"} />{setup}<canvas ref={canvas} aria-hidden className={`absolute inset-0 z-10 size-full ${setup ? "hidden" : ""}`} />
+      {screen === "tour" && tour && <Tour mode={tour.mode} joins={!!tour.code} gentle={prefs.gentle} level={prefs.level} knows={tour.knows} before={tour.before} onDone={endTour} />}
       {screen === "ride" && legsLost && <p role="alert" className="glass khand absolute inset-x-0 top-1/3 z-20 mx-auto w-fit max-w-[90%] px-8 py-4 text-center text-4xl font-bold text-cream max-md:text-xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
       {screen === "loading" && <div className="absolute inset-0 z-20 grid place-items-center bg-ink/55 text-center text-cream"><div><div aria-hidden className="mx-auto mb-6 flex h-1.5 w-56 overflow-hidden rounded-full bg-cream/20"><i className="loadbar h-full w-1/3 rounded-full bg-signal" /></div><p role="status" className="khand px-6 text-4xl font-bold max-md:text-2xl">{tr(status)}</p></div></div>}
       {screen === "calibrate" && <div className="hud absolute inset-x-0 top-5 z-20 text-center text-cream max-md:top-3"><p role="status" className="glass khand mx-auto w-fit max-w-[92%] px-7 py-3 text-4xl font-bold max-md:px-4 max-md:py-2 max-md:text-xl">{tr(status)}</p><button className="btn btn-paper fixed bottom-5 right-5 max-md:bottom-3 max-md:right-3" onClick={() => { cleanup(); setScreen("setup"); }}>{tr("Go back")}</button></div>}

@@ -77,7 +77,7 @@ function Side({ s, v }: { s: Seat; v: DuoView }) {
 function Top({ v, sore }: { v: DuoView; sore: Sore[] }) {
   const me = v.seat, them = (1 - me) as Seat, a = v.plays[me].rounds[v.m.no].pts, b = v.plays[them].rounds[v.m.no].pts, total = v.plays.map((p) => totalOf(p).pts), far = Math.max(...total) + 30, last = v.left < 10500 && v.m.phase === "round";
   return (
-    <header className="duo-top glass">
+    <header className="duo-top glass" data-tour="score">
       <Side s={me} v={v} />
       <div className="min-w-0">
         <p className="khand flex items-baseline justify-center gap-3 text-xl font-bold leading-none max-md:text-sm"><span className="max-md:hidden">{t("Round {n} of {of}", { n: v.m.no + 1, of: DUO.rounds.length })}</span><span className="truncate text-cream/80 max-md:hidden">{t(moveName(v.m.no, sore).name)}</span><b className={`text-3xl tabular-nums max-md:text-2xl ${last ? "duo-last text-coral" : "text-signal"}`}>{clock(v.m.phase === "round" ? v.left : v.m.phase === "settle" || v.m.phase === "verdict" ? 0 : DUO.roundS * 1000)}</b></p>
@@ -91,12 +91,12 @@ function Top({ v, sore }: { v: DuoView; sore: Sore[] }) {
 
 function Count({ s, v, sore }: { s: Seat; v: DuoView; sore: Sore[] }) {
   const p = v.plays[s], r = p.rounds[v.m.no], mine = s === v.seat;
-  return <div className={`duo-count ${mine ? "" : "them"}`}><b className="khand tabular-nums" key={r.reps} style={{ color: COLOUR[s] }}>{r.reps}</b><p className="khand">{mine ? t(moveName(v.m.no, sore).name) : <span className="duo-who"><Named s={s} name={v.names[s]} /></span>}</p>{p.combo >= 3 && <p className="duo-combo">{t("{n} in a row", { n: p.combo })}</p>}</div>;
+  return <div data-tour={mine ? "count" : undefined} className={`duo-count ${mine ? "" : "them"}`}><b className="khand tabular-nums" key={r.reps} style={{ color: COLOUR[s] }}>{r.reps}</b><p className="khand">{mine ? t(moveName(v.m.no, sore).name) : <span className="duo-who"><Named s={s} name={v.names[s]} /></span>}</p>{p.combo >= 3 && <p className="duo-combo">{t("{n} in a row", { n: p.combo })}</p>}</div>;
 }
 
 export function Bubble({ v }: { v: DuoView }) {
   if (!v.say) return null; const { to, text } = v.say;
-  return <div role="status" className="duo-say say pop" key={text}><p className="khand font-bold leading-[1.3]">{to !== 2 && <span className="mr-1 whitespace-nowrap rounded px-1.5" style={{ background: COLOUR[to] }}>{v.names[to]}!</span>}{text}</p></div>;
+  return <div role="status" data-tour="aunty" className="duo-say say pop" key={text}><p className="khand font-bold leading-[1.3]">{to !== 2 && <span className="mr-1 whitespace-nowrap rounded px-1.5" style={{ background: COLOUR[to] }}>{v.names[to]}!</span>}{text}</p></div>;
 }
 
 export function DuoHud({ v, sore }: { v: DuoView; sore: Sore[] }) {
@@ -106,7 +106,7 @@ export function DuoHud({ v, sore }: { v: DuoView; sore: Sore[] }) {
       <Top v={v} sore={sore} />
       {(m.phase === "round" || m.phase === "settle") && <><Count s={v.seat} v={v} sore={sore} /><Count s={them} v={v} sore={sore} /></>}
       <Bubble v={v} />
-      {m.phase === "round" && <div className="duo-cue">{v.plays[v.seat].away ? <div role="alert" className="cue bg-coral text-ink"><p className="khand">{t("Step back into the picture")}</p></div> : <Cue s={v.hud} form={v.form} miss={v.miss} />}</div>}
+      {m.phase === "round" && <div className="duo-cue" data-tour="cue">{v.plays[v.seat].away ? <div role="alert" className="cue bg-coral text-ink"><p className="khand">{t("Step back into the picture")}</p></div> : <Cue s={v.hud} form={v.form} miss={v.miss} />}</div>}
       {m.phase === "round" && (v.plays[them].away || v.theirMiss) && <div className="duo-cue them"><div className="cue bg-ink/85"><p className="khand">{v.plays[them].away ? t("Out of the picture") : t("Not counted")}</p></div></div>}
       {m.phase === "break" && <div className="duo-mid low" key={m.no}><div className="glass px-9 py-6 text-center max-md:px-5 max-md:py-4"><p className="text-lg font-bold text-signal max-md:text-base">{t("Round {n} of {of}", { n: m.no + 1, of: DUO.rounds.length })}</p><h2 className="khand text-6xl font-bold leading-none max-md:text-4xl">{t(move.name)}</h2><p className="mx-auto mt-2 max-w-md text-xl leading-snug max-md:text-base">{t(move.hint)}</p></div></div>}
       {m.phase === "count" && <div className="duo-mid"><b key={Math.ceil(v.left / 1000)} className="duo-three khand">{Math.max(1, Math.ceil(v.left / 1000))}</b></div>}
@@ -134,9 +134,9 @@ export function Result({ v, again, theirs, onAgain, onHome }: { v: DuoView; agai
 
 export function Controls({ sound, cam, canPause, onCam, onPause, onLeave }: { sound: ReactNode; cam: boolean; canPause: boolean; onCam: () => void; onPause: () => void; onLeave: (() => void) | null }) {
   return (
-    <nav aria-label={t("Call controls")} className="duo-controls hud">{sound}
-      <button type="button" className={`btn duo-icon ${cam ? "btn-paper" : "btn-stop"}`} aria-pressed={!cam} aria-label={cam ? t("Hide my picture") : t("Show my picture")} title={cam ? t("Hide my picture") : t("Show my picture")} onClick={onCam}>{cam ? <Camera aria-hidden className="size-6" /> : <CameraOff aria-hidden className="size-6" />}</button>
-      {canPause && <button type="button" className="btn btn-paper duo-icon wide" onClick={onPause}><Pause aria-hidden className="size-5" fill="currentColor" strokeWidth={0} />{t("Pause")}</button>}
+    <nav aria-label={t("Call controls")} className="duo-controls hud"><div data-tour="call" className="duo-sound">{sound}</div>
+      <button type="button" data-tour="call" className={`btn duo-icon ${cam ? "btn-paper" : "btn-stop"}`} aria-pressed={!cam} aria-label={cam ? t("Hide my picture") : t("Show my picture")} title={cam ? t("Hide my picture") : t("Show my picture")} onClick={onCam}>{cam ? <Camera aria-hidden className="size-6" /> : <CameraOff aria-hidden className="size-6" />}</button>
+      {canPause && <button type="button" data-tour="pause" className="btn btn-paper duo-icon wide" onClick={onPause}><Pause aria-hidden className="size-5" fill="currentColor" strokeWidth={0} />{t("Pause")}</button>}
       {onLeave && <button type="button" className="btn btn-stop duo-icon wide" onClick={onLeave}><DoorOpen aria-hidden className="size-5" />{t("Leave")}</button>}
     </nav>
   );

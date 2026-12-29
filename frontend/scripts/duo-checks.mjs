@@ -5,7 +5,7 @@ const prefs = JSON.stringify({ level: "easy", sore: which === "gentle" ? ["knees
 const player = async (path, w = 1000, h = 640) => {
   const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, protocolTimeout: 60000, args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio", "--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${out}/friend.mjpeg`] });
   const p = await b.newPage(); await p.setViewport({ width: w, height: h }); p.on("pageerror", (e) => console.log("PAGEERROR", String(e).slice(0, 300)));
-  await p.evaluateOnNewDocument((s, block) => { localStorage.setItem("akhri.prefs", s); if (block) { const R = RTCPeerConnection; window.RTCPeerConnection = function (c) { return new R({ ...c, iceTransportPolicy: "relay" }); }; } }, prefs, which === "blocked");
+  await p.evaluateOnNewDocument((s, block) => { localStorage.setItem("akhri.prefs", s); localStorage.setItem("akhri.tour", JSON.stringify({ duo: true })); if (block) { const R = RTCPeerConnection; window.RTCPeerConnection = function (c) { return new R({ ...c, iceTransportPolicy: "relay" }); }; } }, prefs, which === "blocked");
   await p.goto(URL + path); return { b, p };
 };
 const press = (p, x) => p.waitForFunction((x) => { const el = [...document.querySelectorAll("button, a")].find((y) => (y.textContent.trim() || y.getAttribute("aria-label")).startsWith(x) && !y.disabled); el?.click(); return !!el; }, { timeout: 20000 }, x);
