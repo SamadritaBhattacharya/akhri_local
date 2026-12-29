@@ -50,6 +50,17 @@ Choose **Story Mode** before you start. The last train has been stuck at 00:58 f
 
 The full plan, with spoilers, is in [docs/STORY_MODE.md](docs/STORY_MODE.md).
 
+### With a friend
+
+Choose **With a friend**, then send the link on WhatsApp. No login. Two people race on the same train, each with their own camera.
+
+1. Tell Aunty what to call you: your own name, or a funny one like "Bahana Master".
+2. See and hear each other, then both press ready.
+3. Three rounds of 45 seconds: squats, march, handle grabs. Only clean reps count, each on that player's own level.
+4. Aunty stands between you, teases both by name, and the winner gets the seat. Then ask for a rematch.
+
+Safety warnings are shown only to the player they are about, and pain stops the match for both. If the network blocks the direct video line, your friend is drawn as a moving figure and the race goes on. This mode needs no AI calls. If typed names are switched on with `DUO_NAMES`, Bulbul says them.
+
 ### Things to say
 
 - **Shout the line** to start the train, and again when you get home.
@@ -159,7 +170,8 @@ If Sarvam cannot be reached or the credits run out, the game says so on the scre
 
 ## Privacy and safety
 
-- Camera video is processed in your browser. It is never uploaded, recorded or stored.
+- Camera video is processed in your browser. It is never uploaded to our server, recorded or stored.
+- Only when you ride **with a friend**: your voice and your cut-out picture, without your room, go straight from your browser to your friend's. Our server passes on the connection details, names, scores and, if there is no direct line, the points of your body. It stores none of it. Public servers from Google and Cloudflare help the two browsers find each other, and see only their internet addresses.
 - Voice clips go to Sarvam through our backend. We do not store them. With the always-on mic, a clip is sent only when it hears speech, at most eight a minute, and only while the mic light is on.
 - To answer you, Aunty gets your ride numbers, such as reps, money and streak. She never gets your health answers.
 - A YouTube link is used to ask YouTube for the title, and goes to Google Gemini if a Gemini key is set.

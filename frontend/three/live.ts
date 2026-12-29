@@ -13,6 +13,7 @@ export const live = {
   treatLeft: 0, // how much of the chai or water is left, 1 = full
   broke: false,
   reduced: false,
+  turn: 0, // whom Aunty faces when two friends play: -1 the left one, 1 the right one
   look: 0, // where the mouse is in the lobby, -1 left .. 1 right
 };
 export const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-k * dt));

@@ -17,6 +17,9 @@ const BONES: [Joint, Joint][] = [["lSho", "rSho"], ["lHip", "rHip"], ["lSho", "l
 export class Stage {
   private person = document.createElement("canvas"); private line = document.createElement("canvas"); private tint = document.createElement("canvas");
   private rough = document.createElement("canvas");
+  private made: ImageBitmap | null = null; private faded = false;
+  /** The cut-out made for the newest camera picture, and the same shape in white. */
+  get cutout() { return this.made && { person: this.person, white: this.tint }; }
   /** Which part of the screen the camera picture fills. The same for the whole ride. */
   view: View = { z: 1, y: 0 };
   constructor(private el: HTMLCanvasElement) {}
@@ -43,19 +46,23 @@ export class Stage {
     const c = this.el.getContext("2d")!, { k, x, y } = this.map(t.aspect), w = Math.round(t.aspect * k);
     if (!t.frame) return;
     if (!t.mask) {
+      this.made = null;
       c.save(); c.globalAlpha = 0.92; c.translate(x + w, y); c.scale(-1, 1); c.drawImage(t.frame, 0, 0, w, k); c.restore(); return;
     }
-    const W = Math.round(t.aspect * 720), H = 720;
-    for (const e of [this.person, this.tint]) if (e.width !== W) { e.width = W; e.height = H; }
-    const p = this.person.getContext("2d")!, q = this.tint.getContext("2d")!;
-    p.save(); p.clearRect(0, 0, W, H); p.translate(W, 0); p.scale(-1, 1); p.filter = "blur(1.5px)"; p.drawImage(t.mask, 0, 0, W, H); p.filter = "none"; p.globalCompositeOperation = "source-in"; p.drawImage(t.frame, 0, 0, W, H); p.restore();
-    if (cut) { const g = p.createLinearGradient(0, H * 0.94, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "#000"); p.save(); p.globalCompositeOperation = "destination-out"; p.fillStyle = g; p.fillRect(0, H * 0.94, W, H * 0.06); p.restore(); }
-    // a thin light rim so the player reads clearly against the busy train
-    q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, W, H); q.drawImage(this.person, 0, 0); q.globalCompositeOperation = "source-in"; q.fillStyle = "#fbf4e6"; q.fillRect(0, 0, W, H);
+    if (this.made !== t.frame || this.faded !== cut) { this.compose(t, cut); this.made = t.frame; this.faded = cut; } // the screen is faster than the camera, so each picture is cut out only once
     const o = k * 0.0028; c.globalAlpha = 0.55;
     for (let i = 0; i < 6; i++) c.drawImage(this.tint, x + Math.cos((i * Math.PI) / 3) * o, y + Math.sin((i * Math.PI) / 3) * o, w, k);
     c.globalAlpha = 1;
     c.drawImage(this.person, x, y, w, k);
+  }
+  private compose(t: PoseTracker, cut: boolean) {
+    const W = Math.round(t.aspect * 720), H = 720;
+    for (const e of [this.person, this.tint]) if (e.width !== W) { e.width = W; e.height = H; }
+    const p = this.person.getContext("2d")!, q = this.tint.getContext("2d")!;
+    p.save(); p.clearRect(0, 0, W, H); p.translate(W, 0); p.scale(-1, 1); p.filter = "blur(1.5px)"; p.drawImage(t.mask!, 0, 0, W, H); p.filter = "none"; p.globalCompositeOperation = "source-in"; p.drawImage(t.frame!, 0, 0, W, H); p.restore();
+    if (cut) { const g = p.createLinearGradient(0, H * 0.94, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "#000"); p.save(); p.globalCompositeOperation = "destination-out"; p.fillStyle = g; p.fillRect(0, H * 0.94, W, H * 0.06); p.restore(); }
+    // a thin light rim so the player reads clearly against the busy train
+    q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, W, H); q.drawImage(this.person, 0, 0); q.globalCompositeOperation = "source-in"; q.fillStyle = "#fbf4e6"; q.fillRect(0, 0, W, H);
   }
 
   /** Every point the tracker has found, so the player can see what the game sees. Hollow red means it is not sure. */

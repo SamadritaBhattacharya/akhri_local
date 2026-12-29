@@ -40,6 +40,8 @@ const StoryRide = dynamic(() => import("./StoryRide"), { ssr: false, loading: ()
 /** The guided tour, downloaded when it is needed. */
 const getTour = () => import("./Tour");
 const Tour = dynamic(getTour, { ssr: false });
+/** Two friends in one train, downloaded only for them. */
+const DuoRide = dynamic(() => import("./DuoRide"), { ssr: false });
 type Screen = "setup" | "tour" | "loading" | "calibrate" | "ride" | "card" | "unwell" | "urgent";
 
 const says = (...ids: LineId[]) => ids.map(lineText); // tap replies, in the player's language
@@ -79,6 +81,7 @@ export default function Play() {
   const [plan, setPlan] = useState<Plan>(NO_PLAN); const [before, setBefore] = useState<Progress>(PROGRESS);
   const [tour, setTour] = useState<{ mode: Mode; before: boolean; knows: boolean } | null>(null); // before: the ride starts when it ends
   const [saga, setSaga] = useState<{ sample: boolean; no: number } | null>(null);
+  const [duo, setDuo] = useState<{ code: string | null } | null>(null);
   const [treat, setTreat] = useState<Treat>(null); const [stamp, setStamp] = useState<Mark>(null); const [ear, setEar] = useState<Ear>({ state: "off", heard: "" });
 
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -597,9 +600,11 @@ export default function Play() {
   useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try") || q.has("story") || q.has("tour"))) { auto.current = true; if (q.has("tour")) { void Promise.resolve().then(() => learn(q.get("tour") === "story" ? "story" : "ride", false)); return; } if (q.has("story")) { void Promise.resolve().then(() => setSaga({ sample: true, no: 0 })); return; } void Promise.resolve().then(() => start(true, q.has("try"))); } });
 
   const endStory = useCallback((why?: string) => { if (why !== "again") setError(why ?? ""); setSaga((s) => (why === "again" && s ? { ...s, no: s.no + 1 } : null)); }, []);
+  const endDuo = useCallback((why?: string) => { setError(why ?? ""); setDuo(null); }, []);
+  if (duo) return <DuoRide prefs={prefs} code={duo.code} progress={progress} onProgress={setProgress} onExit={endDuo} />;
   if (saga) return <StoryRide key={saga.no} prefs={prefs} sample={saga.sample} intro={saga.no === 0} progress={progress} onProgress={setProgress} onExit={endStory} />;
 
-  const setup = screen === "setup" && <Setup onStory={(s) => (s ? openStory(true) : board("story"))} onTour={(m) => learn(m, false)} offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => (s ? void start(s, scenes) : board("ride"))} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
+  const setup = screen === "setup" && <Setup onDuo={(code) => { setError(""); audio(); setDuo({ code }); }} onStory={(s) => (s ? openStory(true) : board("story"))} onTour={(m) => learn(m, false)} offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => (s ? void start(s, scenes) : board("ride"))} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;
   if (screen === "card" && final) return <Scorecard g={final} progress={progress} before={before} sample={sample} gentle={prefs.gentle} onAgain={() => setScreen("setup")} />;
   const station = STATIONS[Math.min(LEGS, (hud?.leg ?? 0) + 1)];

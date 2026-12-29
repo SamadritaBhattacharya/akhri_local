@@ -64,6 +64,17 @@ A second ride chosen in setup (`/play?story=1` is its sample, `&ch=0..4` starts 
 - Never add, remove or hide a light during the story: that rebuilds every material and freezes the picture.
 - Look at every scene after a change: `node scripts/story.mjs <outDir> <w> <h> <chapter> <picks>`.
 
+### With a friend
+
+A live race for two, chosen in setup (`/play?ride=duo` invites, `?duo=CODE` joins). Rules, names and Aunty's choices are in `frontend/core/duo.ts`, lines in `duo.lines.json`, the line between the browsers in `frontend/game/link.ts`, the screen in `frontend/game/DuoRide.tsx` and `DuoHud.tsx`, the rooms in `backend/duo.py` (memory only, so one server process).
+
+- It must work with no Sarvam at all. `backend/make_duo.py` records the lines once into `frontend/public/duo` (dry run by default, `--record` spends credits: ask first). Other clips are asked with `saved=1`, which never records.
+- Typed names use the browser's voice unless `DUO_NAMES` allows that many Bulbul calls. The count starts again when the server restarts.
+- Each device counts its own reps with the normal rules. The host keeps the clock and picks Aunty's lines, and both play the same one.
+- Voice and the cut-out go browser to browser. Never send the room behind the player, and never send video through our server.
+- Safety warnings go only to the player they are about. Gentle for one means gentle for both. Pain stops the match.
+- Look at a whole match after a change: `node scripts/duo.mjs play <outDir> <port> 240`, then `node scripts/duo-checks.mjs <outDir> <port> <blocked|pause|leave|gentle>`, one at a time.
+
 ### Timer rules
 
 - Show a 3-second countdown before each station.
@@ -238,7 +249,7 @@ Hinglish by default, an Auto choice that follows the spoken language, plus Engli
 ## Screens
 
 1. **Home:** the logo (a train as the middle of a dumbbell, `frontend/public/logo.svg`, used through `components/Logo.tsx`), an English-only hero with one hook line and no box, a barbell on the front of the 3D train (`Barbell` in `three/landing/Train.tsx`), Start, "Argue with Aunty" (`/play?try=1`, no camera needed), Sample mode. A frosted-glass loader (`components/Loader.tsx`) shows real progress and opens as soon as the outside of the train can be drawn; the coach is built afterwards in small slices (`Later` in `LandingScene.tsx`), and a quick scroller sees Aunty at her door until then. The bar moves in CSS only, so a busy page cannot make it stutter. Any new picture used by a custom shader must be in its uniforms or `userData.pics`, or the first frame freezes. Never put opacity on `.loader` itself, that switches the blur off. Styles and the Anek Latin font are in `components/landing.css` and only used here. Text stands straight on the scene, with no paper cards and no coins. After changing the scene, make `still-wide.webp` and `still-tall.webp` again. `/play?ride=story` opens the lobby on Story Mode
-2. **Setup:** a game lobby. The ride's own 3D train fills the screen, the coach does the first exercise on the right, and a glass form floats on the left (a bottom sheet on tall screens). Level, health check, sore areas, then folded rows for own workout, language, voice and records. Home and Sound buttons stay on top. The scene is never reloaded when boarding. `aside()` in `frontend/three/RideScene.tsx` must match the size of `.lobby-panel` in `globals.css`. The loading pictures are `frontend/public/landing/still-lobby*.webp`.
+2. **Setup:** a game lobby. The ride's own 3D train fills the screen, the coach does the first exercise on the right, and a glass form floats on the left (a bottom sheet on tall screens). The three rides side by side in a gold frame, level, sore areas, folded rows for own workout, language, voice and records, and the health check last. Pressing Board before answering it scrolls there. Home and Sound buttons stay on top. The scene is never reloaded when boarding. `aside()` in `frontend/three/RideScene.tsx` must match the size of `.lobby-panel` in `globals.css`. The loading pictures are `frontend/public/landing/still-lobby*.webp`.
    - **How to play** (`frontend/game/Tour.tsx`, steps in `core/tour.ts`): runs once before the first ride in each mode, before the camera opens, and can always be skipped. It shows the real `Hud` or `StoryHud` with a made-up game, and finds parts by their `data-tour` names, so keep those names. Replay it from the lobby or `/play?tour=ride` and `?tour=story`. If a colour on the player changes, change `game/Legend.tsx` too. Look at every step after a change: `node scripts/tour.mjs <outDir> <w> <h> <ride|story>`.
 3. **Ride:** big clock, rep counter, hold ring, camera view with joints, character and subtitle, Trust Meter, mic icon, Pause, Stop
 4. **Scorecard:** one screen on a laptop: clean reps, stats, what to fix, today, best excuse, Aunty's verdict, Home. Beating an own record (`recordsOf` in `save.ts`) shows a badge and confetti. The PDF (`frontend/game/pdf.ts`) is that page without its buttons, one wide sheet, so change both together
@@ -272,4 +283,4 @@ If time runs out, cut extra languages first, then dodges, then sample mode.
 
 ## Not now
 
-Friends' multiplayer, new cities, Chaiwala Memory, Ulta Announcement, Antakshari Squats, Dadar boss, dialogue cards, extra characters, sleep and water tracking, accounts. Show a few as "coming soon".
+More than two players, new cities, Chaiwala Memory, Ulta Announcement, Antakshari Squats, Dadar boss, dialogue cards, extra characters, sleep and water tracking, accounts. Show a few as "coming soon".

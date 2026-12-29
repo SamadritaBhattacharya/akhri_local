@@ -14,11 +14,13 @@ export class PoseTracker {
   /** Going down into a plank moves the hips a long way, so then the nearest-to-last rule must not lose the player. */
   loose = false;
   private video = document.createElement("video"); private worker: Worker | null = null; private stream: MediaStream | null = null;
-  private steady = new SteadyBody(); private last = -1; private at = 0; private busy = false; private closed = false;
+  private steady = new SteadyBody(); private last = -1; private at = 0; private busy = false; private closed = false; private sharp = false; private big: ImageBitmap | null = null;
 
-  async open(onStep: (s: string) => void) {
+  /** `sharp` keeps a bigger picture for the cut-out. The tracker still gets a small copy, so counting is just as fast. */
+  async open(onStep: (s: string) => void, sharp = false) {
+    this.sharp = sharp;
     onStep("Asking for the camera");
-    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }, audio: false });
+    this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: sharp ? 960 : 640 }, height: { ideal: sharp ? 720 : 480 }, frameRate: { ideal: 30 } }, audio: false });
     if (this.closed) { this.close(); return; }
     this.video.srcObject = this.stream; this.video.muted = true; this.video.playsInline = true;
     await this.video.play();
@@ -35,7 +37,7 @@ export class PoseTracker {
   private send(m: ToWorker, t: Transferable[] = []) { this.worker?.postMessage(m, t); }
   private take(r: Extract<FromWorker, { type: "result" }>) {
     this.busy = false; this.frame?.close(); this.mask?.close();
-    this.frame = r.frame; this.mask = r.mask; this.aspect = r.frame.width / r.frame.height;
+    if (this.big) { r.frame.close(); this.frame = this.big; this.big = null; } else this.frame = r.frame; this.mask = r.mask; this.aspect = this.frame.width / this.frame.height;
     const now = performance.now(), dt = now - this.at;
     this.world = r.world;
     if (r.body) this.at = now; // the time since the last picture with a player in it
@@ -46,10 +48,11 @@ export class PoseTracker {
   read(now: number): Body | null {
     if (!this.worker || this.busy || this.video.readyState < 2 || this.video.currentTime === this.last) return this.body;
     this.last = this.video.currentTime; this.busy = true;
-    createImageBitmap(this.video).then((frame) => { if (this.closed) frame.close(); else this.send({ type: "frame", frame, now, locked: this.locked && !this.loose }, [frame]); }, () => { this.busy = false; });
+    const v = this.video, small = this.sharp && Math.max(v.videoWidth, v.videoHeight) > 640 ? 640 / Math.max(v.videoWidth, v.videoHeight) : 0;
+    (small ? Promise.all([createImageBitmap(v, { resizeWidth: Math.round(v.videoWidth * small), resizeHeight: Math.round(v.videoHeight * small) }), createImageBitmap(v)]).then(([frame, big]) => { if (this.closed) big.close(); else this.big = big; return frame; }) : createImageBitmap(v)).then((frame) => { if (this.closed) frame.close(); else this.send({ type: "frame", frame, now, locked: this.locked && !this.loose }, [frame]); }, () => { this.busy = false; });
     return this.body;
   }
-  close() { this.closed = true; this.stream?.getTracks().forEach((t) => t.stop()); this.worker?.terminate(); this.worker = null; this.frame?.close(); this.mask?.close(); this.frame = this.mask = null; }
+  close() { this.closed = true; this.stream?.getTracks().forEach((t) => t.stop()); this.worker?.terminate(); this.worker = null; this.frame?.close(); this.mask?.close(); this.big?.close(); this.frame = this.mask = this.big = null; }
 }
 
 /** Why the camera did not start, in words the player can act on. */

@@ -84,6 +84,12 @@ async function play(who: Who | null, src: Promise<string> | null, speech: string
 export const sayLine = (id: LineId) => play(LINES[id].who, filed(id) ? lineUrl(id) : null, lineSpeech(id), LINES[id].text);
 export const sayReply = (who: Who, r: { text: string; audio: string | null }) => play(who, r.audio ? Promise.resolve(`data:audio/mpeg;base64,${r.audio}`) : null, r.text);
 
+/** One of Aunty's saved files, or the browser's voice when there is none. Never makes the server record anything. */
+export const sayClip = (url: string | null, speech: string, text: string) => play("aunty", url ? clip(url) : null, speech, text, "hinglish");
+
+/** Can this device read Hinglish by itself? */
+export const canRead = () => !!deviceVoice("", "", "hinglish");
+
 /** Hinglish words read by the browser for free, whatever language the screen is in. */
 export const sayAloud = (who: Who, text: string, speech: string) => play(who, null, speech, text, "hinglish");
 
@@ -127,7 +133,7 @@ export class Mic {
     if (this.closed || mine !== this.turn) { stream.getTracks().forEach((t) => t.stop()); return; }
     const old = this.stream; this.rec?.cancel(); this.src?.disconnect(); this.stream = stream;
     if (!this.ctx) { this.ctx = new AudioContext(); this.an = this.ctx.createAnalyser(); this.an.fftSize = 1024; }
-    this.src = this.ctx.createMediaStreamSource(stream); this.src.connect(this.an!); this.mute(this.off);
+    this.src = this.ctx.createMediaStreamSource(stream); this.src.connect(this.an!); this.mute(this.off); this.onTrack?.(this.track);
     for (const t of stream.getAudioTracks()) t.onended = () => { if (this.stream === stream) void this.swap(); }; // pulled out mid-ride
     old?.getTracks().forEach((t) => t.stop());
   }
@@ -135,6 +141,9 @@ export class Mic {
   /** A muted mic hears nothing at all: the browser sends silence. */
   mute(off: boolean) { this.off = off; if (off) this.rec?.cancel(); this.stream?.getAudioTracks().forEach((t) => { t.enabled = !off; }); }
   get ready() { return !!this.stream; }
+  /** The sound itself, for a call. `onTrack` hears about a new one when the player changes mics. */
+  get track(): MediaStreamTrack | null { return this.stream?.getAudioTracks()[0] ?? null; }
+  onTrack: ((t: MediaStreamTrack | null) => void) | null = null;
   level(): number { if (!this.an) return 0; const b = new Float32Array(this.an.fftSize); this.an.getFloatTimeDomainData(b); let s = 0; for (const v of b) s += v * v; return Math.sqrt(s / b.length); }
   /** Up to 8 s to start talking, then until a 1.5 s pause. Resolves null only if the mic picked up nothing at all. */
   record(onLevel: (l: number) => void, open = false): Recording {

@@ -88,6 +88,8 @@ export const sfx = {
   doors: () => { hiss(0, 0.5, 0.2, 2400, 0.8, 0.3, 700); tone(95, 0.45, 0.16, 0.4, "sine", 50, 0.5); },
   /** A soft tick for menu buttons. */
   tap: () => { tone(1250, 0, 0.045, 0.07, "triangle", 900); hiss(0, 0.02, 0.05, 3800, 2); },
+  /** A clear button click for the lobby, well above its quiet music. */
+  press: () => { tone(1150, 0, 0.06, 0.34, "triangle", 720); tone(320, 0, 0.05, 0.2, "sine", 190); hiss(0, 0.02, 0.16, 3800, 2); },
   mic: (on = true) => (on ? [660, 990] : [880, 590]).forEach((f, i) => tone(f, i * 0.07, 0.1, 0.32, "sine")),
 };
 
@@ -167,6 +169,8 @@ export class Radio {
   private static tape: Promise<AudioBuffer> | null = null;
   private src: AudioBufferSourceNode | null = null; private gain: GainNode | null = null; private wanted = false;
 
+  /** `level` is how loud, 1 is the landing page's. */
+  constructor(private level = 1) {}
   /** False when the file could not be loaded. */
   async start(): Promise<boolean> {
     const c = audio(); if (!c || !out) return false;
@@ -176,7 +180,7 @@ export class Radio {
       const tape = await (Radio.tape ??= fetch("/sounds/landing.mp3").then((r) => { if (!r.ok) throw new Error(`landing sound: ${r.status}`); return r.arrayBuffer(); }).then((b) => c.decodeAudioData(b)));
       if (!this.wanted || this.src) return true; // switched off, or off and on again, while it loaded
       const src = c.createBufferSource(), g = c.createGain(); src.buffer = tape; src.loop = true; src.loopStart = 0.1; src.loopEnd = 0.1 + Radio.LOOP;
-      g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(1, c.currentTime + 0.25); src.connect(g); g.connect(out); src.start();
+      g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(this.level, c.currentTime + 0.25); src.connect(g); g.connect(out); src.start();
       this.src = src; this.gain = g; return true;
     } catch (e) { console.warn(e); Radio.tape = null; this.wanted = false; return false; }
   }

@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
 
+import duo
 import gemini
 import prompts
 import sarvam
@@ -36,6 +37,7 @@ MAX_BODY = 1_700_000
 MAX_TEXT = 300
 
 app = FastAPI(title="Akhri Local", docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(duo.router)
 talk_limit = RateLimiter(20)
 line_limit = RateLimiter(90)
 status_limit = RateLimiter(3)
@@ -86,15 +88,15 @@ async def words(lang: str):
 
 
 @app.get("/api/line/{line_id}")
-async def line(line_id: str, request: Request, lang: str = "hinglish"):
-    """A ready-made line. Bulbul speaks it once, then it is served from disk."""
+async def line(line_id: str, request: Request, lang: str = "hinglish", saved: bool = False):
+    """A ready-made line. Bulbul speaks it once, then it is served from disk. `saved` asks for a file that is already there, so it never costs credits."""
     _guard(line_limit, request)
     if line_id not in LINES or LINES[line_id]["who"] == "player":
         raise HTTPException(404, "Unknown line.")
     path = (AUDIO if _lang(lang) in ("hinglish", "hi-IN") else AUDIO / lang) / f"{line_id}.mp3"
     async with _line_locks.setdefault(f"{lang}/{line_id}", asyncio.Lock()):
         if not path.exists():
-            if LINES[line_id].get("device"):  # read by the browser for free until someone records it with make_audio.py
+            if saved or LINES[line_id].get("device"):  # read by the browser for free until someone records it with make_audio.py
                 raise HTTPException(404, "No recording yet.")
             audio = await sarvam.speak(_words(line_id, lang), LINES[line_id]["who"], lang)
             path.parent.mkdir(exist_ok=True)

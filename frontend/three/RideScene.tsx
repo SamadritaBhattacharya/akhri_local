@@ -92,6 +92,19 @@ function Cast({ guest, sample, lobby, level }: { guest: Guest; sample: boolean; 
   );
 }
 
+/** Two friends in front, Aunty between them, turned to the one she is teasing. */
+function Referee({ level }: { level: number }) {
+  const tall = useThree((s) => slim(s.size)), at = useRef<THREE.Group>(null!);
+  useFrame((_, dt) => { at.current.rotation.y = damp(at.current.rotation.y, tall ? -0.3 : live.turn * 0.75, 4, dt); });
+  return (
+    <>
+      <group ref={at} position={tall ? [0.42, 0, -1] : [0, 0, -0.25]}><Human cast="aunty" who="aunty" clip="aidle" talk="scold" akimbo mood={() => live.mood} /></group>
+      <Human cast="man2" clip="msit" fps={15} position={[-1.3, 0, -2.75]} rotation={[0, Math.PI / 2, 0]} seed={2} shadow={level > 0} />
+      <Human cast="woman1" clip="fsit" fps={15} position={[1.3, 0, -2.1]} rotation={[0, -Math.PI / 2, 0]} seed={3} shadow={level > 0} />
+    </>
+  );
+}
+
 /** Dust floating through the tube light. */
 function Dust() {
   const n = 90, geo = useMemo(() => { const p = new Float32Array(n * 3); let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < n; i++) p.set([(r() - 0.5) * 3, r() * 2.4, 2.6 - r() * 7], i * 3); return new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(p, 3)); }, []);
@@ -132,7 +145,7 @@ class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
 }
 
 /** Memoised: the HUD updates ten times a second and must not re-render the train. */
-export default memo(function RideScene({ next, guest, sample, treat, lobby = false }: { next: string; guest: Guest; sample: boolean; treat: Treat; lobby?: boolean }) {
+export default memo(function RideScene({ next, guest, sample, treat, lobby = false, duo = false }: { duo?: boolean; next: string; guest: Guest; sample: boolean; treat: Treat; lobby?: boolean }) {
   const coach = useRef<THREE.Group>(null!), none = useRef<THREE.Group>(null!);
   const [first] = useState(guess), [level, setLevel] = useState(first.level), [ready, setReady] = useState(false);
   return (
@@ -143,7 +156,7 @@ export default memo(function RideScene({ next, guest, sample, treat, lobby = fal
           <Light />
           <Suspense fallback={null}>
             <group ref={coach}>
-              <Room next={next} level={level}><Cast lobby={lobby} guest={lobby ? "coach" : sample && guest === "coach" ? "tc" : guest} sample={sample && !lobby} level={level} /></Room>
+              <Room next={next} level={level}>{duo ? <Referee level={level} /> : <Cast lobby={lobby} guest={lobby ? "coach" : sample && guest === "coach" ? "tc" : guest} sample={sample && !lobby} level={level} />}</Room>
               <Treats treat={treat} />
               {level > 0 && <Dust />}
             </group>

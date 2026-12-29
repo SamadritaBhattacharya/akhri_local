@@ -34,6 +34,10 @@ After 5 s without a rep Aunty speaks up ("Khade kyun ho? Chalo, shuru karo!"), t
 
 A second way to ride, chosen in the lobby: five chapters, two ways out of each problem, four endings. It uses the same rep counting and safety checks, with no fare and no AI calls. See [STORY_MODE.md](STORY_MODE.md).
 
+### With a friend
+
+Two friends race over a link: three rounds of 45 seconds, and the most clean reps wins the seat. Each device counts its own player, the host's device keeps the clock, and Aunty referees between them. No fare and no AI calls.
+
 ## Money
 
 | Thing | Effect |
