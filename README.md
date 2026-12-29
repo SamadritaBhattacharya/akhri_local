@@ -87,6 +87,8 @@ Stand still for too long and Aunty will ask: "Khade kyun ho?" At the end, **Shar
 
 ### Story Mode
 
+![Story Mode: the player squats on Churchgate platform to save a cat, next to a box of birthday ladoos, while Aunty talks](docs/screen-story.jpg)
+
 The last train has been stuck at 00:58 for years, and you carry 12 ladoos to a birthday at the end of the line.
 
 - Five chapters. In each one something goes wrong, and you pick one of two ways out by raising a hand or tapping. Each way is an exercise.
@@ -96,7 +98,18 @@ The last train has been stuck at 00:58 for years, and you carry 12 ladoos to a b
 
 <!-- The full plan, with spoilers, is in [docs/STORY_MODE.md](docs/STORY_MODE.md). -->
 
-### With a friend
+### With a friend (Duo)
+
+![Duo on the real match screen, with 3D sample players: two friends squat in the same train coach with live scores, and Aunty stands between them as referee](docs/screen-duo.jpg)
+
+*The match screen, shown with 3D sample players. In a real match, you and your friend stand here, live from your own cameras.*
+
+**Real-time audio and video, like a video call inside the train:**
+
+- **Live video:** your friend's camera picture is cut out from their room and placed in your coach, moving as they move.
+- **Live audio:** talk, laugh and tease each other while you exercise. Mute, pick a mic or speaker, or turn the picture off at any time.
+- **Live score:** reps, points, the clock and Aunty's lines stay in step on both screens.
+- **Direct and private:** sound and picture go straight from browser to browser (WebRTC), never through our server. Your room is never sent.
 
 Choose **With a friend**, then send the link on WhatsApp. No login. Two people race on the same train, each with their own camera.
 
@@ -244,6 +257,8 @@ Render's free server sleeps after 15 quiet minutes and takes about a minute to w
 </details>
 
 ## How it is built
+
+![How it grew up: a pencil sketch, then a cartoon train that counted real reps, then the realistic 3D coach](docs/how-it-grew.jpg)
 
 Next.js, Tailwind CSS, Three.js (React Three Fiber), GSAP, MediaPipe and FastAPI. No database and no login.
 
