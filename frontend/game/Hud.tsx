@@ -39,7 +39,7 @@ export function snap(g: Game): Snap {
 
 function Route({ s }: { s: Snap }) {
   return (
-    <div className="glass w-[min(45rem,48vw)] px-14 pb-3 pt-4 max-md:w-full max-md:px-6 max-md:pb-2 max-md:pt-3">
+    <div data-tour="route" className="glass w-[min(45rem,48vw)] px-14 pb-3 pt-4 max-md:w-full max-md:px-6 max-md:pb-2 max-md:pt-3">
       <div className="relative h-1.5 rounded-full bg-cream/20">
         <div className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-signal transition-transform duration-200 ease-linear" style={{ transform: `scaleX(${s.progress})` }} />
         {STATIONS.map((st, i) => <span key={st.name} className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 max-md:size-2.5 ${i <= s.leg ? "border-signal bg-signal" : "border-[#8fb0b0] bg-ink"}`} style={{ left: `${(i / LEGS) * 100}%` }} />)}
@@ -113,7 +113,7 @@ export function Hud({ offline, s, form, miss, onSkipTask, pays, onBuy, onTalk, o
     <div className="hud pointer-events-none absolute inset-0 z-20 text-cream">
       {s.broke !== null && <div aria-hidden className="broke absolute inset-0" />}
       <div className="absolute inset-x-5 top-5 flex items-start justify-between gap-3 max-md:inset-x-3 max-md:top-3 max-md:flex-wrap max-md:gap-2">
-        <div className={`relative flex items-center gap-4 px-5 py-3 max-md:gap-3 max-md:px-3 max-md:py-2 ${s.broke !== null ? "rounded-2xl bg-stop text-white" : "glass"}`} role="status" aria-label={`Wallet ${s.wallet} rupees, ${s.points} points`}>
+        <div data-tour="fare" className={`relative flex items-center gap-4 px-5 py-3 max-md:gap-3 max-md:px-3 max-md:py-2 ${s.broke !== null ? "rounded-2xl bg-stop text-white" : "glass"}`} role="status" aria-label={`Wallet ${s.wallet} rupees, ${s.points} points`}>
           <p key={pays.at(-1)?.id ?? 0} className={`khand text-5xl font-bold tabular-nums max-md:text-3xl ${pays.at(-1)?.good ? "bump" : ""} ${s.broke !== null ? "" : "text-signal"}`}>₹{s.wallet}</p>
           <div className="border-l border-current/20 pl-4 text-base font-semibold leading-snug max-md:pl-3 max-md:text-xs"><p>{s.broke !== null ? t("Pay up in {n} seconds", { n: s.broke }) : t("for your fare")}</p><p className="flex items-center gap-1.5 opacity-80"><Gift aria-hidden className="size-4 max-md:size-3.5" strokeWidth={2} />{t("{n} ladoos safe", { n: s.ladoos })}</p></div>
           {pays.slice(-1).map((p) => <span aria-hidden key={p.id} className={`khand paid absolute left-5 top-full mt-2 whitespace-nowrap text-4xl font-bold max-md:left-full max-md:top-3 max-md:ml-2 max-md:mt-0 max-md:text-xl ${p.good ? "text-signal" : "text-[#ffb3a5]"}`}>{p.text}</span>)}
@@ -126,16 +126,16 @@ export function Hud({ offline, s, form, miss, onSkipTask, pays, onBuy, onTalk, o
           {s.inspect && riding && <p role="status" className={`${chip} pop !bg-paper text-stop`}><TicketCheck aria-hidden className="size-6 shrink-0" />{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
           {riding && s.idle >= RIDE.nudge.helpAfter && s.canSkip && <div className={`${chip} pop flex-wrap justify-center`}><span>{t("Tired? That's fine.")}</span><button className="btn btn-go pointer-events-auto" onClick={onSkipTask}>{t("Skip this exercise")}</button>{s.task.kind !== "pose" && s.move !== "reach" && <span className="w-full text-center text-base max-md:text-xs">{t("Far away? Hold both hands up to skip.")}</span>}</div>}
         </div>
-        <div className="flex flex-col items-end gap-2"><div className="pointer-events-auto flex gap-2">{sound}<button className="btn btn-paper" aria-label={t("Pause")} onClick={onPause}><Pause aria-hidden className="size-5" fill="currentColor" strokeWidth={0} /><span className="max-md:hidden">{t("Pause")}</span></button></div></div>
+        <div className="flex flex-col items-end gap-2"><div className="pointer-events-auto flex gap-2">{sound}<button data-tour="pause" className="btn btn-paper" aria-label={t("Pause")} onClick={onPause}><Pause aria-hidden className="size-5" fill="currentColor" strokeWidth={0} /><span className="max-md:hidden">{t("Pause")}</span></button></div></div>
       </div>
 
       {s.phase === "countdown" && <div className="absolute inset-x-0 bottom-5 flex justify-center max-md:bottom-4"><div className="glass flex items-center gap-6 px-8 py-3 max-md:gap-4 max-md:px-5 max-md:py-2"><p key={s.left} className="khand pop w-[.6em] text-center text-8xl font-bold tabular-nums text-signal max-md:text-6xl">{s.left}</p><p className="khand text-3xl font-bold max-md:text-lg"><span className="block text-xl text-cream/75 max-md:text-sm">{t("Get ready:")}</span>{s.next?.text}</p></div></div>}
 
       {!talking && <>
-        <div className="absolute right-5 top-28 w-[min(23rem,26vw)] max-md:inset-x-3 max-md:bottom-[4.9rem] max-md:top-auto max-md:w-auto"><Break s={s} /></div>
-        {showTask && <div className="absolute bottom-6 left-6 max-md:bottom-[4.9rem] max-md:left-3"><Count s={s} form={form} /></div>}
-        {showTask && !(s.phase === "warmup" && s.depth === null) && <div className="absolute inset-x-0 bottom-5 flex justify-center max-md:bottom-[5rem] max-md:left-auto max-md:right-3 max-md:w-[42vw] max-md:justify-end"><Cue s={s} form={form} miss={miss} /></div>}
-        <div className="pointer-events-auto absolute bottom-5 right-5 flex flex-col items-end gap-3 max-md:inset-x-3 max-md:bottom-3 max-md:flex-row max-md:justify-end max-md:gap-2">
+        <div className="absolute right-5 top-28 w-[min(23rem,26vw)] max-md:inset-x-3 max-md:bottom-[4.9rem] max-md:top-auto max-md:w-auto"><div data-tour="next"><Break s={s} /></div></div>
+        {showTask && <div className="absolute bottom-6 left-6 max-md:bottom-[4.9rem] max-md:left-3" data-tour="count"><Count s={s} form={form} /></div>}
+        {showTask && !(s.phase === "warmup" && s.depth === null) && <div className="absolute inset-x-0 bottom-5 flex justify-center max-md:bottom-[5rem] max-md:left-auto max-md:right-3 max-md:w-[42vw] max-md:justify-end"><div data-tour="cue"><Cue s={s} form={form} miss={miss} /></div></div>}
+        <div data-tour="shop" className="pointer-events-auto absolute bottom-5 right-5 flex flex-col items-end gap-3 max-md:inset-x-3 max-md:bottom-3 max-md:flex-row max-md:justify-end max-md:gap-2">
           {(riding || s.phase === "chai" || s.phase === "rest") && <p className="khand text-3xl font-bold tabular-nums drop-shadow-lg max-md:mr-auto max-md:self-center max-md:text-lg" aria-label={`Train speed ${Math.round(s.speed * 40)} kilometres an hour`}>{Math.round(s.speed * 40)} <span className="text-lg text-cream/75 max-md:text-xs">km/h</span></p>}
           {(next || s.phase === "warmup") && <button className="btn btn-go" onClick={onSkip}><SkipForward aria-hidden className="size-5" fill="currentColor" />{s.phase === "cooldown" ? t("Finish") : s.phase === "warmup" ? t("Skip warm-up") : t("Go now")}</button>}
           {(shop || (s.canSkip && s.phase !== "warmup")) && <div className="glass flex overflow-hidden !rounded-2xl p-1">

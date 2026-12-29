@@ -10,6 +10,7 @@ import { POINTS, STATIONS } from "@/core/config";
 import { formal, lang, t, translated } from "@/core/i18n";
 import { challengeDone, rankOf, recordsOf, today, type Progress } from "@/core/save";
 import { Confetti } from "./Confetti";
+import { Legend } from "./Legend";
 import { SplitFlap } from "@/components/SplitFlap";
 import { english, roast } from "./api";
 import { facts } from "./facts";
@@ -31,7 +32,7 @@ export function Modal({ title, wide = false, onClose, children }: { title: strin
 const Both = ({ text }: { text: string }) => <>{formal(text)}{translated() && formal(text) !== text && <span lang="en" className="mt-1 block text-[.8em] font-normal">{text}</span>}</>;
 
 export function PauseDialog({ facts, onResume, onUnwell, onEnd }: { facts: [string, string][] | null; onResume: () => void; onUnwell: () => void; onEnd: () => void }) {
-  return <Modal title={t("The train is waiting")}><p className="mt-3 text-xl">{t("No fare while you are paused. Take as long as you need.")}</p>{facts && <dl className="khand mt-5 grid grid-cols-3 gap-3 text-base font-bold [&_dd]:text-4xl [&_dd]:tabular-nums max-md:[&_dd]:text-2xl">{facts.map(([v, l]) => <div key={l} className="rounded-2xl bg-ink/6 px-4 py-3"><dd>{v}</dd><dt className="mt-1 opacity-75">{l}</dt></div>)}</dl>}<div className="mt-6 grid gap-3"><button autoFocus className="btn btn-go" onClick={onResume}>{t("Keep going")}</button><button className="btn btn-paper" onClick={onUnwell}>{formal("I don't feel well")}</button><button className="btn btn-stop" onClick={onEnd}>{t("Stop the ride")}</button></div></Modal>;
+  return <Modal title={t("The train is waiting")}><p className="mt-3 text-xl">{t("No fare while you are paused. Take as long as you need.")}</p>{facts && <dl className="khand mt-5 grid grid-cols-3 gap-3 text-base font-bold [&_dd]:text-4xl [&_dd]:tabular-nums max-md:[&_dd]:text-2xl">{facts.map(([v, l]) => <div key={l} className="rounded-2xl bg-ink/6 px-4 py-3"><dd>{v}</dd><dt className="mt-1 opacity-75">{l}</dt></div>)}</dl>}<div className="mt-6 grid gap-3"><button autoFocus className="btn btn-go" onClick={onResume}>{t("Keep going")}</button><button className="btn btn-paper" onClick={onUnwell}>{formal("I don't feel well")}</button><button className="btn btn-stop" onClick={onEnd}>{t("Stop the ride")}</button></div><details className="mt-4"><summary className="flex min-h-11 cursor-pointer items-center text-lg font-bold underline underline-offset-4">{t("What do the colours mean?")}</summary><div className="mt-2 text-base"><Legend of={["yellow", "green", "you", "red", "going", "full", "careful"]} /></div></details></Modal>;
 }
 export function PainDialog({ heard, onExcuse, onReal }: { heard: string; onExcuse: () => void; onReal: () => void }) {
   return <Modal title={formal("Is that real pain?")}><p className="mt-3 text-xl">“{heard}”</p><p className="mt-3 text-xl"><Both text="Stand still for a moment. Which one is it?" /></p><div className="mt-6 grid gap-4"><button className="btn btn-stop !min-h-20" onClick={onReal}><span><Both text="Real pain" /></span></button><button className="btn btn-paper !min-h-20" onClick={onExcuse}><span><Both text="Just an excuse" /></span></button></div></Modal>;

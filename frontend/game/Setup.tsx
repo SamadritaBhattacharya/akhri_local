@@ -1,6 +1,6 @@
 "use client";
 // The lobby. The live train fills the screen, the coach already moves on the right, and the form floats on glass on the left.
-import { BookOpen, Camera, Check, ChevronDown, Flame, Hand, Heart, Home, Languages, ListChecks, Mic, Ear as EarIcon, Play, Plus, SkipForward, Snail, Sparkles, TrainFront, Trophy, Volume2, VolumeX, type LucideIcon } from "lucide-react";
+import { BookOpen, Camera, Check, ChevronDown, CircleHelp, Flame, Hand, Heart, Home, Languages, ListChecks, Mic, Ear as EarIcon, Play, Plus, SkipForward, Snail, Sparkles, TrainFront, Trophy, Volume2, VolumeX, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -11,6 +11,7 @@ import { swap, type Plan, type Sore } from "@/core/engine";
 import { ENGLISH, LANGS, borrowedVoice, browserLang, formal, t, translated } from "@/core/i18n";
 import { homeSpec, moveSpec } from "@/core/sample";
 import { rankOf, soreOf, streakNow, type Prefs, type Progress } from "@/core/save";
+import type { Mode } from "@/core/tour";
 import { live } from "@/three/live";
 import { AudioBar, useSound } from "./AudioBar";
 import { readTicket, type Ticket } from "./api";
@@ -51,7 +52,7 @@ function useMusic(): [boolean, () => void] {
   return [on, () => setSound(on ? { muted: true } : { muted: false, volume: s.volume || 1 })];
 }
 
-export function Setup({ onStory, offline, prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { onStory: (sample: boolean) => void; offline: boolean; prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
+export function Setup({ onStory, onTour, offline, prefs, set, progress, onStart, error, ticket, onTicket, plan, onPlan }: { onStory: (sample: boolean) => void; onTour: (mode: Mode) => void; offline: boolean; prefs: Prefs; set: (p: Partial<Prefs>) => void; progress: Progress; onStart: (sample: boolean, scenes?: boolean) => void; plan: Plan; onPlan: (p: Plan | null) => void; error: string; ticket: Ticket | null; onTicket: (t: Ticket | null) => void }) {
   const first = plan.items.find((i) => i.use in MOVES)?.use as MoveId | undefined, move = swap(first ?? "squat", soreOf(prefs));
   useCoach(move, prefs.level); const [soundOn, flipSound] = useMusic();
   const [story, setStory] = useState(false);
@@ -153,7 +154,7 @@ export function Setup({ onStory, offline, prefs, set, progress, onStart, error, 
             </Fold>
             {(progress.rides > 0 || progress.log.length > 0) && <Fold icon={Trophy} title={t("Your progress")} now={t(rankOf(progress.points).label)}><Today p={progress} /><Records p={progress} /></Fold>}
           </div>
-          <div className="lobby-more"><button type="button" className="chip" onClick={() => (story ? onStory(true) : onStart(true))}><Play aria-hidden className="mr-1.5 inline size-3.5" fill="currentColor" strokeWidth={0} />{story ? t("Watch a sample story") : t("Watch a sample ride")}</button><button type="button" className="chip" onClick={() => onStart(true, true)}><Mic aria-hidden className="mr-1.5 inline size-4" />{t("No camera? Argue with Aunty")}</button></div>
+          <div className="lobby-more"><button type="button" className="chip" onClick={() => onTour(story ? "story" : "ride")}><CircleHelp aria-hidden className="mr-1.5 inline size-4" />{t("How to play")}</button><button type="button" className="chip" onClick={() => (story ? onStory(true) : onStart(true))}><Play aria-hidden className="mr-1.5 inline size-3.5" fill="currentColor" strokeWidth={0} />{story ? t("Watch a sample story") : t("Watch a sample ride")}</button><button type="button" className="chip" onClick={() => onStart(true, true)}><Mic aria-hidden className="mr-1.5 inline size-4" />{t("No camera? Argue with Aunty")}</button></div>
         </div>
         <div className="lobby-go">
           {offline && !locked && <p role="status" className="mb-2 text-center text-xs text-signal">{t("Aunty's AI is offline. Your reps still count.")}</p>}
