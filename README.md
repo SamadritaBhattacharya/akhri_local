@@ -46,7 +46,7 @@ Choose **Story Mode** before you start. The last train has been stuck at 00:58 f
 - Five chapters. In each one something goes wrong, and you pick one of two ways out by raising a hand or tapping. Each way is an exercise.
 - Your reps move the story: squats lift a cart off a cat, punches open a gap in the crowd, and a long hold keeps the doors open.
 - Choices come back later. Bad form crushes ladoos. There are four endings, one of them secret.
-- No money, no fare and no AI calls. New lines are on the screen and read by your browser's own voice. They are in English for now.
+- No money, no fare and no AI calls. The story is in Hinglish with English subtitles, and every line has its own feeling, pause and music. Voices are saved recordings, or your browser's own voice where a recording is missing. Pick English in the lobby for the English version.
 
 The full plan, with spoilers, is in [docs/STORY_MODE.md](docs/STORY_MODE.md).
 

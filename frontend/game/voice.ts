@@ -4,7 +4,8 @@ import { LINES, type LineId, type Who } from "@/core/lines";
 import { VAD_OPEN, Vad } from "@/core/vad";
 import { live } from "@/three/live";
 import { onSound, route, sound } from "./devices";
-import { duck, listening, sfx } from "./sound";
+import { FEEL, clipOf, type Hing } from "@/core/saga.hinglish";
+import { duck, listening, sfx, stageVoice } from "./sound";
 
 let current: HTMLAudioElement | null = null;
 let token = 0;
@@ -40,7 +41,7 @@ export function hush() {
 }
 
 /** Speak and resolve when the line ends. Falls back to a browser voice in the same language, then to silence with the text on screen. */
-async function play(who: Who, src: Promise<string> | null, speech: string, roman?: string, l?: string): Promise<void> {
+async function play(who: Who | null, src: Promise<string> | null, speech: string, roman?: string, l?: string, act?: Hing): Promise<void> {
   hush();
   const mine = ++token;
   live.speaking = who; duck(true);
@@ -50,14 +51,14 @@ async function play(who: Who, src: Promise<string> | null, speech: string, roman
       if (!src) throw new Error("no audio");
       const url = await Promise.race([src, new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), 3500))]);
       if (mine !== token) return;
-      const a = new Audio(url); current = a; loud(a); await route(a); if (mine !== token) return;
+      const a = new Audio(url); current = a; loud(a); if (!act || !stageVoice(a, act.who === "voice" ? "phone" : act.who === "text" || act.feel === "eerie" ? "far" : "near")) await route(a); if (mine !== token) return;
       await new Promise<void>((res, rej) => { a.onended = () => res(); a.onpause = () => res(); a.onerror = () => rej(new Error("audio")); a.play().catch(rej); });
     } catch {
       if (mine !== token) return;
       const d = deviceVoice(speech, roman, l);
       if (!d) { await readTime(); return; }
-      const u = new SpeechSynthesisUtterance(d.text); u.voice = d.v; u.lang = d.v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85;
-      await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, 7000))]);
+      const u = new SpeechSynthesisUtterance(d.text); u.voice = d.v; u.lang = d.v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85; if (act) { u.rate = FEEL[act.feel].rate; u.pitch *= FEEL[act.feel].pitch; }
+      await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, act ? 14000 : 7000))]);
     }
   } finally { if (mine === token) { live.speaking = null; current = null; duck(false); } }
 }
@@ -67,7 +68,19 @@ export const sayReply = (who: Who, r: { text: string; audio: string | null }) =>
 /** Hinglish words read by the browser for free, whatever language the screen is in. */
 export const sayAloud = (who: Who, text: string, speech: string) => play(who, null, speech, text, "hinglish");
 
-/** Story Mode's narrator: always the browser's own voice, never our server. Resolves when the line ends, or at once when there is no voice. `who` moves that character's lips. */
+const clips = new Map<string, Promise<string>>();
+function clip(url: string): Promise<string> {
+  let p = clips.get(url);
+  if (!p) { p = fetch(url).then(async (r) => { if (!r.ok) throw new Error(String(r.status)); return URL.createObjectURL(await r.blob()); }); p.catch(() => clips.delete(url)); clips.set(url, p); }
+  return p;
+}
+export const preloadClips = (urls: string[]) => { for (const u of urls) void clip(u).catch(() => {}); };
+/** Story Mode in Hinglish: a saved recording, or the browser's voice when there is none. Never our server. The promise ends after the line's own silence. */
+export async function perform(who: Who | null, l: Hing): Promise<void> {
+  const url = clipOf(l); await play(who, url ? clip(url) : null, l.speech, l.text, "hinglish", l); await new Promise((r) => setTimeout(r, FEEL[l.feel].pause));
+}
+
+/** Story Mode's narrator in English: always the browser's own voice, never our server. Resolves when the line ends, or at once when there is no voice. `who` moves that character's lips. */
 export async function narrate(who: Who | null, text: string, pitch = 1, rate = 1): Promise<void> {
   hush(); const mine = ++token; if (typeof speechSynthesis === "undefined" || sound().muted || !sound().volume) return;
   const all = speechSynthesis.getVoices(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find("en-IN") ?? find("en-GB") ?? find("en"); if (!v) return;

@@ -93,7 +93,7 @@ export function Setup({ onStory, offline, prefs, set, progress, onStart, error, 
                   <Icon aria-hidden className="size-5 text-signal" /><span className="khand mt-2 block text-base font-bold">{t(name)}</span><span className="mt-1 block text-xs leading-snug text-cream/75">{t(blurb)}</span>
                 </label>))}
             </div>
-            {story && <p className="hint">{t("Five short chapters and four endings. There is no warm-up, so march on the spot first if you feel stiff. Story voices come from your browser, and the mic stays off.")}</p>}
+            {story && <p className="hint">{t("Five short chapters and four endings. There is no warm-up, so march on the spot first if you feel stiff. The story is in Hinglish with English subtitles, and the mic stays off.")}</p>}
           </fieldset>
           <fieldset className="part"><legend>{t("How fast is your train?")}</legend>
             <div className="grid grid-cols-3 gap-2">

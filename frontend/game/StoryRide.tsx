@@ -9,10 +9,11 @@ import { markOf } from "@/core/fix";
 import { Fitter } from "@/core/fit";
 import { isFull, working, type Fault } from "@/core/form";
 import { HandPick, viewFor } from "@/core/frame";
-import { t as tr } from "@/core/i18n";
+import { lang, t as tr } from "@/core/i18n";
 import { LINES, type LineId } from "@/core/lines";
 import { Posture, RISK } from "@/core/posture";
 import { FLAGS, TALE, canSkipJob, choose, jobOf, ladoosLeft, linesOf, nameOf, newSaga, nextLine, partOf, roadOf, skipJob, tell, timedUse, trainSpeed, type Hand, type Saga, type SagaEvent } from "@/core/saga";
+import { FEEL, clipsOf, hingOf, type Feel } from "@/core/saga.hinglish";
 import { SAGA, type EndingId, type Speaker } from "@/core/saga.lines";
 import { coachSpec, sampleBody, slipSpec, targetSpec } from "@/core/sample";
 import { afterRide, load, save, soreOf, type Prefs, type Progress } from "@/core/save";
@@ -25,12 +26,13 @@ import { AudioBar } from "./AudioBar";
 import { PauseDialog, UnwellScreen } from "./Dialogs";
 import { snap, type Form, type Miss, type Raise, type Snap } from "./Hud";
 import { PoseTracker, cameraProblem } from "./pose";
-import { Beat, audio, sfx } from "./sound";
+import { Beat, Score, audio, sfx } from "./sound";
 import { Stage } from "./stage";
 import { EndingCard, NOTE, StoryHud, type Line, type Offer, type Tale } from "./StoryHud";
-import { hush, isSpeaking, narrate, sayAloud } from "./voice";
+import { hush, isSpeaking, narrate, perform, preloadClips, sayAloud, sayLine } from "./voice";
 
-const VOICE: Record<Speaker, [number, number] | null> = { aunty: [1.35, 1.04], tc: [0.65, 0.92], conductor: [1.05, 1.2], chai: [1.15, 1], voice: [0.45, 0.85], bunty: [0.95, 1], you: null, text: null }; // pitch and speed. Captions and the player's own words are only shown
+const VOICE: Record<Speaker, [number, number] | null> = { aunty: [1.35, 1.04], tc: [0.65, 0.92], conductor: [1.05, 1.2], chai: [1.15, 1], voice: [0.45, 0.85], bunty: [0.95, 1], you: null, text: null }; // the English version: pitch and speed. Captions and the player's own words are only shown there
+const TITLE_FEEL: Feel[] = ["warm", "comic", "stern", "eerie", "tender"]; // the music while a chapter opens
 const AUTO_PICK_MS = 5200, WAIT_FOR_3D_MS = 20000;
 const jobText = (o: { use: Parameters<typeof nameOf>[0]; n: number }) => `${timedUse(o.use) ? tr("{n} seconds", { n: o.n }) : o.n} ${tr(nameOf(o.use).name)}`;
 const offer = (s: Saga, h: Hand): Offer => { const side = h ? SAGA.chapters[s.chapter].right : SAGA.chapters[s.chapter].left, j = jobOf(s, h); return { label: side.label, why: side.why, job: jobText(j), use: j.use }; };
@@ -55,12 +57,13 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
   const canvas = useRef<HTMLCanvasElement>(null), tracker = useRef<PoseTracker | null>(null), fit = useRef(new Fitter()), stand = useRef<Stand | null>(null), held = useRef(false);
   const line = useRef<Line>(null), voiceOn = useRef(false), callAt = useRef(-1e9), missed = useRef<{ fault: Fault; side: "l" | "r" | null; until: number } | null>(null), ids = useRef(0), sent = useRef(0), over = useRef(false);
 
+  const [music] = useState(() => new Score());
   const pause = useCallback((on: boolean) => { held.current = on; setPaused(on); if (on) hush(); }, []);
   const onReady = useCallback(() => setReady(true), []);
 
   // The camera, and the state the scene reads.
   useEffect(() => {
-    let on = true; Object.assign(tale, { s: saga, sample, pull: 0, brake: 0, knock: 0, run: 0, hold: 0, ring: 0, speaker: null }); tale.fx.length = 0; live.speed = 0; live.mood = 0; live.broke = false; live.coach = SPECS.stand; audio();
+    let on = true; Object.assign(tale, { s: saga, sample, pull: 0, brake: 0, knock: 0, run: 0, hold: 0, ring: 0, speaker: null }); tale.fx.length = 0; live.speed = 0; live.mood = 0; live.broke = false; live.coach = SPECS.stand; audio(); preloadClips(clipsOf(SAGA, saga.chapter));
     if (sample) { stand.current = SAMPLE_STAND; void Promise.resolve().then(() => { if (on) setScreen("ride"); }); } // the story waits for its scene
     else { const t = (tracker.current = new PoseTracker()); void t.open((x) => { if (on) setStatus(x); }).then(() => { if (on) setScreen("calibrate"); }, (e) => { console.warn(e); if (on) onExit(cameraProblem(e)); }); }
     return () => { on = false; hush(); tracker.current?.close(); tracker.current = null; tale.s = null; live.sampleStand = null; live.speed = 0; live.mood = 0; };
@@ -70,10 +73,12 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
   const speak = useCallback((who: Speaker, text: string, big: boolean) => {
     if (!big && (voiceOn.current || isSpeaking() || performance.now() - callAt.current < 3500)) return;
     line.current = { who, text }; tale.speaker = who; callAt.current = performance.now(); const v = VOICE[who]; voiceOn.current = false; hush();
-    if (v) { const mine = ++sent.current; voiceOn.current = true; void narrate(FACE[who], tr(text), ...v).then(() => { if (mine === sent.current) voiceOn.current = false; }); } else sent.current++;
-  }, []);
-  /** Aunty corrects the form: the normal game's lines, read by the browser. */
-  const coach = useCallback((id: LineId) => { const l = LINES[id], mine = ++sent.current; line.current = { who: "aunty", text: l.text }; tale.speaker = "aunty"; callAt.current = performance.now(); voiceOn.current = true; void sayAloud(l.who, l.text, l.speech).then(() => { if (mine === sent.current) voiceOn.current = false; }); }, []);
+    const h = hingOf(text), mine = ++sent.current, end = () => { if (mine === sent.current) voiceOn.current = false; };
+    if (h) { voiceOn.current = true; music.set(h.feel); if (who === "aunty" || who === "bunty") live.mood = FEEL[h.feel].face; void perform(FACE[who], h).then(end); }
+    else if (v) { voiceOn.current = true; void narrate(FACE[who], tr(text), ...v).then(end); }
+  }, [music]);
+  /** Aunty corrects the form: the normal game's lines. A saved recording when there is one, so she keeps her voice, else the browser. */
+  const coach = useCallback((id: LineId) => { const l = LINES[id], mine = ++sent.current; line.current = { who: "aunty", text: l.text }; tale.speaker = "aunty"; callAt.current = performance.now(); voiceOn.current = true; void (l.device || id.endsWith("_g") || (lang() !== "hinglish" && lang() !== "hi-IN") ? sayAloud(l.who, l.text, l.speech) : sayLine(id)).then(() => { if (mine === sent.current) voiceOn.current = false; }); }, []);
   const toast = useCallback((text: string) => { const id = ++ids.current; setNote({ id, text }); setTimeout(() => setNote((n) => (n?.id === id ? null : n)), 3600); }, []);
 
   const leave = useCallback((hurt: boolean) => {
@@ -86,7 +91,7 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
     for (const e of events) switch (e.type) {
       case "beat": {
         line.current = null; tale.speaker = null; sent.current++; voiceOn.current = false; setMiss(null); setScene((o) => { const n = { chapter: s.chapter, look: lookOf(s) }; return o.chapter === n.chapter && o.look === n.look ? o : n; });
-        if (e.beat === "title") { tale.run = 0; live.mood = 0; hush(); }
+        if (e.beat === "title") { tale.run = 0; live.mood = 0; hush(); music.set(TITLE_FEEL[s.chapter]); preloadClips(clipsOf(SAGA, s.chapter)); }
         if (e.beat === "choice") { sfx.chime(); hush(); }
         if (e.beat === "ready") { sfx.till(); hush(); }
         if (e.beat === "work") { sfx.whistle(); posture.current = new Posture(); }
@@ -94,7 +99,7 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
         break;
       }
       case "say": speak(e.say.who, e.say.text, true);
-        if (e.say.who === "bunty") live.mood = 0.9; else if (e.say.who === "aunty") live.mood = s.beat === "after" ? 0.6 : 0;
+        if (hingOf(e.say.text)) { /* the line brings its own feeling */ } else if (e.say.who === "bunty") live.mood = 0.9; else if (e.say.who === "aunty") live.mood = s.beat === "after" ? 0.6 : 0;
         if (s.ending !== "alone" && ticked(s) && s.line === (s.ending === "secret" ? 4 : 3)) { sfx.chime(); sfx.cheer(); }
         break;
       case "cheer": speak((s.pick ? SAGA.chapters[s.chapter].right : SAGA.chapters[s.chapter].left).by, e.text, false); break;
@@ -109,12 +114,16 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
       case "done": sfx.win(); live.mood = 0.8; if (s.pick !== null) toast(NOTE[FLAGS[s.chapter][s.pick]]); break;
       case "ending": hush(); break;
     }
-  }, [saga, sample, speak, toast, leave]);
+  }, [saga, sample, speak, toast, leave, music]);
 
   const pick = useCallback((h: Hand) => { if (!held.current) handle(choose(saga, h)); }, [saga, handle]);
   const next = useCallback(() => { if (!held.current && saga.lineMs > 250) handle(nextLine(saga)); }, [saga, handle]);
   const skipScene = useCallback(() => { const was = saga.beat; let guard = 0; while (saga.beat === was && guard++ < 12) handle(nextLine(saga)); }, [saga, handle]);
   const skip = useCallback(() => { if (canSkipJob(saga)) handle(skipJob(saga)); }, [saga, handle]);
+
+  const on = screen === "ride" && ready, busy = view.beat === "work" || view.beat === "ready";
+  useEffect(() => { if (!on) return; music.set(TITLE_FEEL[saga.chapter]); music.start(); return () => music.stop(); }, [on, music, saga]);
+  useEffect(() => { if (on) music.volume(paused ? 0 : busy ? 0.35 : 1); }, [on, music, paused, busy]);
 
   useEffect(() => {
     if (screen !== "calibrate" && screen !== "ride") return;

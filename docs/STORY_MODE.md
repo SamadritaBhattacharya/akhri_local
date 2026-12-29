@@ -1,6 +1,6 @@
 # Story Mode: "00:58"
 
-The player carries 12 ladoos to Bunty's birthday in Borivali. Every choice costs an exercise, and the story moves only when the player does. The lines are in [saga.lines.ts](../frontend/core/saga.lines.ts), the rules in [saga.ts](../frontend/core/saga.ts). If this page and those files differ, the files are right.
+The player carries 12 ladoos to Bunty's birthday in Borivali. Every choice costs an exercise, and the story moves only when the player does. The lines are in [saga.lines.ts](../frontend/core/saga.lines.ts), their Hinglish in [saga.hinglish.json](../frontend/core/saga.hinglish.json), the rules in [saga.ts](../frontend/core/saga.ts). If this page and those files differ, the files are right.
 
 ## Three ideas that hold it together
 

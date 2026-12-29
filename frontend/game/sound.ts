@@ -1,10 +1,13 @@
 // All sound effects are made with Web Audio. Only the landing page's sound is a file.
+import type { Feel } from "@/core/saga.hinglish";
 import { onSound, route, sound } from "./devices";
 
 let ctx: BaseAudioContext | null = null;
 let out: GainNode | null = null; // everything
 let room: GainNode | null = null; // the echo of a train coach
 let noise: AudioBuffer | null = null;
+let hall: GainNode | null = null; // Story Mode voices: their own echo, never turned down
+let score: GainNode | null = null; // Story Mode music
 let talking = false, mic = false;
 
 const loud = () => (sound().muted ? 0 : sound().volume);
@@ -15,6 +18,8 @@ function build(c: BaseAudioContext) {
   const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const r = ir.getChannelData(ch); for (let i = 0; i < n; i++) r[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; }
   const echo = c.createConvolver(); echo.buffer = ir; room = c.createGain(); room.gain.value = 0.35; room.connect(echo); echo.connect(out);
+  const far = c.createConvolver(); far.buffer = ir; hall = c.createGain(); hall.connect(far); far.connect(c.destination);
+  score = c.createGain(); score.gain.value = 0.6 * loud(); score.connect(comp);
 }
 export function audio(): BaseAudioContext | null {
   if (typeof window === "undefined") return null;
@@ -24,13 +29,13 @@ export function audio(): BaseAudioContext | null {
 }
 /** For checking the sounds without speakers: draw them into a buffer instead. */
 export async function renderSfx(name: keyof typeof sfx, seconds = 3): Promise<Float32Array> {
-  const keep = { ctx, out, room, noise }, c = new OfflineAudioContext(1, 44100 * seconds, 44100);
+  const keep = { ctx, out, room, noise, hall, score }, c = new OfflineAudioContext(1, 44100 * seconds, 44100);
   build(c); (sfx[name] as () => void)();
-  ({ ctx, out, room, noise } = keep);
+  ({ ctx, out, room, noise, hall, score } = keep);
   return (await c.startRendering()).getChannelData(0);
 }
 
-const level = () => out && ctx && out.gain.setTargetAtTime((mic ? 0.0001 : talking ? 0.12 : 0.6) * loud(), ctx.currentTime, mic ? 0.03 : 0.08);
+const level = () => { if (score && ctx) score.gain.setTargetAtTime((mic ? 0.0001 : talking ? 0.36 : 0.6) * loud(), ctx.currentTime, 0.25); return out && ctx && out.gain.setTargetAtTime((mic ? 0.0001 : talking ? 0.12 : 0.6) * loud(), ctx.currentTime, mic ? 0.03 : 0.08); };
 onSound((s, changed) => { level(); if ("speaker" in changed) void route(ctx, s.speaker); });
 /** Turn effects down while someone is talking. */
 export function duck(on: boolean) { talking = on; level(); }
@@ -117,6 +122,42 @@ export class Beat {
     }, 40);
   }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; try { this.bed?.src.stop(); } catch { /* never started */ } this.bed = null; }
+}
+
+/** Puts a Story Mode voice in its place: through a phone, far away with an echo, or close. False when Web Audio is asleep, and then the file plays plainly. */
+export function stageVoice(a: HTMLAudioElement, place: "phone" | "far" | "near"): boolean {
+  const c = audio(); if (!(c instanceof AudioContext) || c.state !== "running" || !hall) return false;
+  let n: AudioNode = c.createMediaElementSource(a);
+  if (place === "phone") for (const [type, f] of [["highpass", 420], ["lowpass", 3000]] as const) { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; n.connect(b); n = b; if (type === "lowpass") { const g = c.createGain(); g.gain.value = 1.7; n.connect(g); n = g; } }
+  const wet = c.createGain(); wet.gain.value = { phone: 0.4, far: 0.36, near: 0.1 }[place]; n.connect(wet); wet.connect(hall); n.connect(c.destination);
+  return true;
+}
+
+const CHORDS: Record<Feel, number[][]> = { // two chords that take turns, in hertz
+  warm: [[174.6, 220, 261.6, 329.6], [130.8, 196, 261.6, 293.7]], tender: [[146.8, 220, 261.6, 349.2], [116.5, 174.6, 233.1, 293.7]], sad: [[146.8, 220, 293.7, 349.2], [98, 196, 233.1, 293.7]], joy: [[130.8, 196, 329.6, 392], [174.6, 261.6, 349.2, 440]],
+  comic: [[130.8, 196, 246.9, 329.6], [146.8, 220, 261.6, 349.2]], urgent: [[110, 164.8, 220, 233.1], [98, 146.8, 196, 220]], eerie: [[73.4, 110, 155.6, 220], [77.8, 116.5, 155.6, 233.1]], stern: [[73.4, 110, 146.8, 174.6], [69.3, 110, 146.8, 164.8]],
+};
+/** Aunty's lullaby: a few notes of one tune, heard only when it matters. */
+const TUNE = [587.3, 523.3, 440, 392, 440, 349.2], SINGS: Feel[] = ["tender", "sad", "warm", "joy"], CHORD_S = 6.5;
+/** A soft bed of music under the story. Every line sets its feeling. */
+export class Score {
+  private timer: ReturnType<typeof setInterval> | null = null; private feel: Feel = "eerie"; private turn = 0; private pads = new Set<GainNode>(); private all: GainNode | null = null;
+  start() { const c = audio(); if (!c || !score || this.timer) return; this.all = c.createGain(); this.all.connect(score); this.chord(); this.timer = setInterval(() => this.chord(), CHORD_S * 1000); }
+  set(feel: Feel) { if (feel === this.feel) return; this.feel = feel; this.turn = 0; if (this.timer) { clearInterval(this.timer); this.chord(); this.timer = setInterval(() => this.chord(), CHORD_S * 1000); } }
+  /** 1 in the film, lower while the body works, 0 on pause. */
+  volume(v: number) { if (this.all && ctx) this.all.gain.setTargetAtTime(v, ctx.currentTime, 0.4); }
+  private chord() {
+    const c = ctx, all = this.all; if (!c || !all) return; const now = c.currentTime, notes = CHORDS[this.feel][this.turn % 2], pad = c.createGain(), soft = c.createBiquadFilter();
+    for (const p of this.pads) { p.gain.cancelScheduledValues(now); p.gain.setTargetAtTime(0, now, 0.7); } this.pads.clear(); this.pads.add(pad);
+    soft.type = "lowpass"; soft.frequency.value = this.feel === "eerie" || this.feel === "stern" ? 520 : 950; soft.connect(pad); pad.connect(all); pad.gain.setValueAtTime(0, now); pad.gain.setTargetAtTime(0.055, now, 0.9);
+    for (const f of notes) for (const off of [-3, 4]) { const o = c.createOscillator(); o.type = "triangle"; o.frequency.value = f; o.detune.value = off; o.connect(soft); o.start(now); o.stop(now + CHORD_S + 4); }
+    if (SINGS.includes(this.feel)) for (let i = 0; i < 3; i++) this.pluck(TUNE[(this.turn * 3 + i) % TUNE.length], now + 0.8 + i * 1.05);
+    this.turn++;
+  }
+  private pluck(f: number, at: number) {
+    const c = ctx!; for (const [k, v] of [[1, 0.07], [2, 0.022], [3.01, 0.008]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(v, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + 2.2 / k); o.connect(g); g.connect(this.all!); o.start(at); o.stop(at + 2.3); }
+  }
+  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; this.volume(0); const a = this.all; this.all = null; this.pads.clear(); setTimeout(() => a?.disconnect(), 2500); }
 }
 
 /** The landing page's music: a stormy night ride. "The Complex" by Kevin MacLeod (CC BY 4.0), mixed with real rain, thunder, a train and a far horn.

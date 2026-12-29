@@ -56,7 +56,9 @@ Keep all of these numbers in one config file so they are easy to tune.
 
 A second ride chosen in setup (`/play?story=1` is its sample, `&ch=0..4` starts at a chapter). Plan in `docs/STORY_MODE.md`, rules in `frontend/core/saga.ts`, lines in `saga.lines.ts`, screen in `frontend/game/StoryRide.tsx`, 3D in `frontend/three/story/`.
 
-- No Sarvam calls. Lines use the browser's voice (`narrate`).
+- Hinglish by default (`frontend/core/saga.hinglish.json`: screen text, Devanagari for the voice, and a feeling per line). English is only for someone who picks English, in the browser's voice (`narrate`). The English line is the key, so change both.
+- No Sarvam calls during a ride. `backend/make_story.py` records the lines once into `frontend/public/story` (dry run by default, `--record` spends credits: ask first). A line without a recording uses the browser's voice.
+- The feeling sets the delivery, the silence after the line, Aunty's face and the music (`FEEL`, `Score` in `sound.ts`).
 - Jolt, Recast and Effekseer load only here, and each one may fail without stopping the ride.
 - Never add, remove or hide a light during the story: that rebuilds every material and freezes the picture.
 - Look at every scene after a change: `node scripts/story.mjs <outDir> <w> <h> <chapter> <picks>`.

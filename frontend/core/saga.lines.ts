@@ -1,4 +1,4 @@
-// Every line of Story Mode: text on the screen, read by the browser's own voice. No Sarvam call. The rules are in saga.ts.
+// Every line of Story Mode in English. The Hinglish that people see and hear is in saga.hinglish.json. No Sarvam call during a ride. The rules are in saga.ts.
 export type Speaker = "aunty" | "tc" | "conductor" | "chai" | "voice" | "you" | "bunty" | "text"; // text: a caption nobody says
 export type Flag = "cat" | "ran" | "boxSafe" | "respect" | "truth" | "hid" | "woke" | "alone" | "door" | "crossed";
 export type Say = { who: Speaker; text: string; if?: Flag; unless?: Flag };
@@ -17,6 +17,7 @@ export const SAGA: SagaLines = {
         { who: "aunty", text: "Twelve ladoos, beta. My Bunty turns eight tonight. Take them to Borivali." },
         { who: "text", text: "Somewhere close, a hidden phone crackles." },
         { who: "voice", text: "Don't stop moving. Everyone who stopped is still on this train..." },
+        { who: "aunty", text: "That voice? Nothing, beta. Just promise me one thing. You will reach." },
         { who: "conductor", text: "Last local! Leaving now! Now means now!" },
         { who: "text", text: "A cat is caught under a luggage cart. More annoyed than hurt." },
       ],
@@ -54,6 +55,7 @@ export const SAGA: SagaLines = {
         { who: "conductor", text: "Move inside! There is no inside! Move anyway!" },
         { who: "aunty", text: "This seat is taken. Yes, I can see it is empty." },
         { who: "aunty", text: "It is for Bunty. I kept it so long, I forgot which night it is." },
+        { who: "aunty", text: "Crying? Me? No, no. Something went into my eye." },
         { who: "text", text: "The crowd pushes in. The ladoo box starts to bend." },
       ],
       ask: "How do you save the box?",
@@ -127,6 +129,7 @@ export const SAGA: SagaLines = {
         { who: "conductor", text: "Shh. The motor is dead. Now this train runs on legs." },
         { who: "conductor", text: "It has been 00:58 since 1998. Nobody got past this tunnel." },
         { who: "aunty", text: "Bunty was eight that night, beta. I gave up right here." },
+        { who: "aunty", text: "I only sat down for one minute. Just one minute." },
         { who: "voice", text: "They are not gone. They only forgot where they were going." },
         { who: "conductor", text: "We are slowing down. If we stop here, we stay here." },
       ],

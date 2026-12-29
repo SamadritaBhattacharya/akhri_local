@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_STAND, SPECS, buildShape, shapeToBody } from "./body";
 import { sampleBody } from "./sample";
-import { SAGA } from "./saga.lines";
+import { SAGA, type Say } from "./saga.lines";
+import { hingOf, st } from "./saga.hinglish";
+import hing from "./saga.hinglish.json";
+import recorded from "./saga.recorded.json";
+import { existsSync } from "node:fs";
 import { FLAGS, TALE, choose, endingOf, jobOf, ladoosLeft, linesOf, newSaga, nextLine, readMs, roadOf, skipJob, tell, trainSpeed, workOf, type Hand, type Saga, type SagaEvent } from "./saga";
 
 /** Plays the whole story with a make-believe player who does every exercise cleanly. */
@@ -74,4 +78,14 @@ describe("story mode", () => {
     expect(workOf(s)).toBeGreaterThan(0.6); expect(trainSpeed(s)).toBeGreaterThan(slow + 0.6); expect(roadOf(s)).toBeGreaterThan(0.75);
   });
   it("gives every choice its own flag", () => { expect(new Set(FLAGS.flat()).size).toBe(10); expect(TALE.jobs).toHaveLength(SAGA.chapters.length); expect(endingOf(newSaga("normal"))).toBe("alone"); });
+  it("has Hinglish, a voice and a feeling for every line, and no line nobody says", () => {
+    const say: Say[] = [...SAGA.chapters.flatMap((c) => [...c.scene, ...c.left.after, ...c.right.after, ...c.skipped, ...c.hook, ...[c.left, c.right].flatMap((x) => x.doing.map((text) => ({ who: x.by, text })))]), ...Object.values(SAGA.endings).flatMap((e) => e.lines), ...[...SAGA.crush, ...SAGA.rest].map((text) => ({ who: "aunty" as const, text })), ...SAGA.brake.map((text) => ({ who: "conductor" as const, text }))];
+    for (const l of say) expect(hingOf(l.text)?.who, l.text).toBe(l.who);
+    expect(Object.values(hing.lines).filter((h) => !say.some((l) => l.text === h.en)).map((h) => h.en)).toEqual([]);
+    for (const h of Object.values(hing.lines)) { expect(h.speech, h.en).toMatch(/[\u0900-\u097f]/); expect(h.text.split(/\s+/).length, h.text).toBeLessThanOrEqual(18); }
+    for (const c of SAGA.chapters) for (const x of [c.title, c.ask, c.left.label, c.left.why, c.right.label, c.right.why]) if (x !== "00:59") expect(st(x), x).not.toBe(x);
+    for (const e of Object.values(SAGA.endings)) for (const x of [e.title, e.share]) expect(st(x), x).not.toBe(x);
+    expect(st(SAGA.message.whole).startsWith(st(SAGA.message.half).replace("...", ""))).toBe(true);
+    for (const id of recorded as string[]) expect(existsSync(`public/story/${id}.mp3`), id).toBe(true);
+  });
 });
