@@ -4,6 +4,8 @@
 
 [**Play it now**](https://akhri-local.onrender.com) · [Demo video, 2 min](https://github.com/SamadritaBhattacharya/akhri_local/raw/main/docs/akhri-local-demo.mp4) · [Story Mode trailer, 1.5 min](https://github.com/SamadritaBhattacharya/akhri_local/raw/main/docs/akhri-local-story-mode.mp4)
 
+![Your commute is the workout: it counts your reps, judges your form, tells stories, races a friend, and takes your own workout in your own language](docs/overview.png)
+
 Made for the Sarvam Year-End Hackathon, "Hit the Gym" track. The videos are about 50 MB each and may download before they play.
 
 ![Pick your ride: Daily Commute, where your reps pay the fare; Story Mode, with five chapters and four endings; and Duo, a live race with a friend](docs/modes-poster.jpg)
@@ -92,7 +94,7 @@ The last train has been stuck at 00:58 for years, and you carry 12 ladoos to a b
 - Choices come back later. There are four endings, one of them secret.
 - No fare and no AI calls during the ride. The story is in Hinglish with English subtitles, and every line has its own feeling, pause and music. Voices are saved recordings, or your browser's own voice where a recording is missing. Pick English in the lobby for the English version.
 
-The full plan, with spoilers, is in [docs/STORY_MODE.md](docs/STORY_MODE.md).
+<!-- The full plan, with spoilers, is in [docs/STORY_MODE.md](docs/STORY_MODE.md). -->
 
 ### With a friend
 
