@@ -69,7 +69,7 @@ A second ride chosen in setup (`/play?story=1` is its sample, `&ch=0..4` starts 
 A live race for two, chosen in setup (`/play?ride=duo` invites, `?duo=CODE` joins). Rules, names and Aunty's choices are in `frontend/core/duo.ts`, lines in `duo.lines.json`, the line between the browsers in `frontend/game/link.ts`, the screen in `frontend/game/DuoRide.tsx` and `DuoHud.tsx`, the rooms in `backend/duo.py` (memory only, so one server process).
 
 - It must work with no Sarvam at all. `backend/make_duo.py` records the lines once into `frontend/public/duo` (dry run by default, `--record` spends credits: ask first). Other clips are asked with `saved=1`, which never records.
-- Typed names use the browser's voice unless `DUO_NAMES` allows that many Bulbul calls. The count starts again when the server restarts.
+- Typed names are said by Bulbul, at most `DUO_NAMES` of them (50, under ₹2). With no key, no credit or no names left, the browser's voice is the backup. The count starts again when the server restarts.
 - Each device counts its own reps with the normal rules. The host keeps the clock and picks Aunty's lines, and both play the same one.
 - Voice and the cut-out go browser to browser. Never send the room behind the player, and never send video through our server.
 - Safety warnings go only to the player they are about. Gentle for one means gentle for both. Pain stops the match.

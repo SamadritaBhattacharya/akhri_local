@@ -30,7 +30,7 @@ export function NameCard({ host, first, note, onHear, onGo, onHome }: { host: bo
       <button type="button" disabled={!ok} className="mt-2 inline-flex min-h-11 items-center gap-2 font-bold text-signal" onClick={() => onHear(clean)}><Volume2 aria-hidden className="size-5" />{t("Hear Aunty say it")}</button>
       <div className="mt-3 rounded-xl bg-cream/8 px-4 py-3 text-sm leading-snug">
         <p><b>{t("Your friend will see and hear you.")}</b> {t("Only your cut-out is sent, never your room. It goes straight from your device to theirs and nothing is saved. Play with somebody you know.")}</p>
-        <p className="mt-1.5 text-cream/75">{t("Earphones make the call much clearer.")}</p>
+        <p className="mt-1.5 text-cream/75">{t("A name you type goes to Sarvam, so Aunty can say it.")} {t("Earphones make the call much clearer.")}</p>
       </div>
       {note && <p role="alert" className="mt-3 rounded-lg bg-stop px-3 py-2 text-sm font-bold text-white">{t(note)}</p>}
       <div className="mt-4 flex gap-2"><button type="submit" disabled={!ok} className="btn btn-go flex-1">{t("Turn on camera and mic")}</button><button type="button" className="btn btn-paper" aria-label={t("Home")} onClick={onHome}><House aria-hidden className="size-5" /></button></div>

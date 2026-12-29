@@ -231,7 +231,7 @@ export default function DuoRide({ prefs, code, progress, onProgress, onExit }: {
   }, [on, camReady, prefs, go, tell, names, order, keep, pause]);
   useEffect(() => { if (net.friend && view) preloadClips(clipsFor(view.names)); }, [net.friend, view?.names.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps -- only when a name changes
 
-  // A typed name in Aunty's own voice. The server says no unless its owner has allowed a few (DUO_NAMES), and then the browser reads it.
+  // A typed name in Aunty's own voice. The server makes only a few (DUO_NAMES). When it says no, the browser reads it.
   useEffect(() => { if (screen !== "fit") return; for (const n of names()) if (!callOf(n).clip && !nameIdOf(n) && !c.voices[n]) void fetch(`/api/duo/${room}/name`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: n }) }).then(async (r) => { if (r.status === 200) c.voices[n] = URL.createObjectURL(await r.blob()); }).catch(() => {}); }, [screen, room, names]);
 
   if (screen === "hurt") return <UnwellScreen urgent={false} onHome={() => out()} />;

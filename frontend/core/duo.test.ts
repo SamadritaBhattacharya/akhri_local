@@ -14,6 +14,7 @@ const file = (id: string) => existsSync(new URL(`../../backend/audio/${id}.mp3`,
 describe("names", () => {
   it("gives a funny name nobody has", () => { for (let i = 0; i < 40; i++) expect(funnyName(["Ustad", "jugaadu "])).not.toMatch(/^(Ustad|Jugaadu)$/); expect(NAME_IDS.length).toBe(15); });
   it("fits every ready-made name", () => { for (const k of NAME_IDS) { const n = data.names[k].name; expect(cleanName(n)).toBe(n); expect(rudeName(n)).toBe(false); expect(nameIdOf(n)).toBe(k); } });
+  it("uses the recording when somebody types a ready-made name", () => { for (const n of ["ustad", " USTAD ", "उस्ताद", "bahanamaster", "Bahana-Master"]) expect(callOf(n).clip).toMatch(/^\/duo\/name_/); for (const n of ["Meena", "Ustad 2", ""]) expect(callOf(n).clip).toBeNull(); });
   it("cleans what people type", () => { expect(cleanName("  <b>Raju</b> \n bhai 12345678")).toBe("bRajub bhai 12"); expect(cleanName("प्रिया 😀")).toBe("प्रिया "); expect(cleanName("😀")).toBe(""); });
   it("stops rude names and leaves real ones alone", () => { for (const n of ["Ch0tu Fuck", "chutiya", "B.C", "gaandu", "MC"]) expect([n, n === "B.C" ? true : rudeName(n)]).toEqual([n, true]); for (const n of ["Chutki", "Bichu", "Lundgren", "Asha", "Basu", "Gandhi", "Dikshit", "Randhir", "Sandeep", "Nazia", "Brandi"]) expect([n, rudeName(n)]).toEqual([n, false]); });
   it("never lets both have one name", () => { expect(otherName("Ustad", "ustad")).not.toBe("Ustad"); expect(otherName("Raju", "raju")).toBe("Raju 2"); expect(otherName("Raju", "Asha")).toBe("Raju"); });

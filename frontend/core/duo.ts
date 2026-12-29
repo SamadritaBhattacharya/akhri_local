@@ -26,7 +26,9 @@ const NAMES = data.names as Record<NameId, { name: string; speech: string; joke:
 export const NAME_IDS = Object.keys(NAMES) as NameId[];
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** The ready-made name with this text, if it is one. */
-export const nameIdOf = (name: string) => NAME_IDS.find((k) => same(NAMES[k].name, name)) ?? null;
+const letters = (s: string) => s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+/** The ready-made name this is, also when typed in small letters, without the space or in Hindi. It has a recording, so it costs nothing. */
+export const nameIdOf = (name: string) => { const x = letters(name); return NAME_IDS.find((k) => letters(NAMES[k].name) === x || letters(NAMES[k].speech) === x) ?? null; };
 /** Another funny name, never one of `not`. */
 export function funnyName(not: string[], random = Math.random): string {
   const free = NAME_IDS.map((k) => NAMES[k].name).filter((n) => !not.some((x) => same(x, n)));

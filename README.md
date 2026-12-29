@@ -59,7 +59,7 @@ Choose **With a friend**, then send the link on WhatsApp. No login. Two people r
 3. Three rounds of 45 seconds: squats, march, handle grabs. Only clean reps count, each on that player's own level.
 4. Aunty stands between you, teases both by name, and the winner gets the seat. Then ask for a rematch.
 
-Safety warnings are shown only to the player they are about, and pain stops the match for both. If the network blocks the direct video line, your friend is drawn as a moving figure and the race goes on. This mode needs no AI calls. If typed names are switched on with `DUO_NAMES`, Bulbul says them.
+Safety warnings are shown only to the player they are about, and pain stops the match for both. If the network blocks the direct video line, your friend is drawn as a moving figure and the race goes on. This mode works without any AI. The only live call is Bulbul saying a name you typed, at most 50 for each server start (`DUO_NAMES`). With no key or credit, your browser's voice says it.
 
 ### Things to say
 
@@ -177,6 +177,7 @@ If Sarvam cannot be reached or the credits run out, the game says so on the scre
 - A YouTube link is used to ask YouTube for the title, and goes to Google Gemini if a Gemini key is set.
 - A workout list that our code can't read may also go to Google Gemini. On its free tier Google may use that text to improve its products. Lists that mention pain are never sent, unless only Gemini could tell that they do. **Say it instead** uses your browser's own speech service.
 - A ticket photo is sent only if you add one. We read two station names from it and do not keep it.
+- In a ride with a friend, a name you type is sent to Sarvam so Aunty can say it. The ready-made names are not.
 - Health answers stay in your browser. So does anything you type about a sore area.
 - The Sarvam key stays on the backend. The browser never sees it.
 - Mentioning pain stops the exercise and the jokes. Chest pain, fainting or trouble breathing ends the ride and tells you to get urgent help.

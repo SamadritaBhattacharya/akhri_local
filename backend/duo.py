@@ -74,23 +74,25 @@ _paid = 0
 
 @router.post("/api/duo/{code}/name")
 async def name(code: str, body: Name, request: Request):
-    """A typed name in Aunty's voice. Off unless DUO_NAMES says how many this server may make: each one costs a little credit. 204 means the browser reads it."""
+    """A typed name in Aunty's voice. 204 means the browser reads it: no key, no credit, or this server has made its share.
+    DUO_NAMES changes the share, 0 switches it off. A name costs at most Rs 0.036 with tax, so 50 stay under Rs 2."""
     global _paid
     text = "".join(c for c in body.name if c in " .'-" or unicodedata.category(c)[0] in "LMN").strip()  # \w would drop the vowel signs of Hindi
     room = rooms.get(code.upper())
     if room is None or not room.seats or not 0 < len(text) <= 14:
         raise HTTPException(404, "No such room or name.")
     async with _name_lock:  # both friends ask for the same name at the same moment
-        if text not in _names:
-            allowed = int(os.getenv("DUO_NAMES") or 0)
-            if _paid >= allowed or not name_limit.allow(_ip(request)):
+        key = text.casefold()  # "raju" and "Raju" are one recording
+        if key not in _names:
+            allowed = int(os.getenv("DUO_NAMES") or 50)
+            if _paid >= allowed or not sarvam.working() or not name_limit.allow(_ip(request)):
                 return Response(status_code=204)
             _paid += 1  # also when it fails, so a broken line never tries for ever
             try:
-                _names[text] = await sarvam.speak(f"{text}!", "aunty")
+                _names[key] = await sarvam.speak(f"{text}!", "aunty")
             except sarvam.SarvamError:
                 return Response(status_code=204)
-    return Response(_names[text], media_type="audio/mpeg")
+    return Response(_names[key], media_type="audio/mpeg")
 
 
 async def _tell(ws: WebSocket, note: dict) -> None:

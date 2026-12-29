@@ -80,7 +80,7 @@ def test_old_empty_rooms_are_forgotten(client):
     assert code not in duo.rooms and len(duo.rooms) == 1
 
 
-def test_typed_names_are_off_and_capped(client, monkeypatch):
+def test_typed_names_are_capped_and_have_a_backup(client, monkeypatch):
     said = []
 
     async def speak(text, who):
@@ -90,16 +90,21 @@ def test_typed_names_are_off_and_capped(client, monkeypatch):
     monkeypatch.setattr(duo, "_names", {})
     monkeypatch.setattr(duo, "_paid", 0)
     monkeypatch.setattr(duo, "name_limit", RateLimiter(1000))
-    monkeypatch.delenv("DUO_NAMES", raising=False)
+    monkeypatch.setenv("DUO_NAMES", "2")
+    working = [False]  # no key, or no credit left
+    monkeypatch.setattr(duo.sarvam, "working", lambda: working[0])
     code = client.post("/api/duo").json()["code"]
     ask = lambda n: client.post(f"/api/duo/{code}/name", json={"name": n}).status_code  # noqa: E731
     assert ask("Raju") == 404  # nobody is in the room
     with seat(client, code, "aaaaaaaa") as a:
         a.receive_json()
         assert ask("Raju") == 204 and not said
-        monkeypatch.setenv("DUO_NAMES", "2")
-        assert [ask(n) for n in ("Raju", "Raju", "प्रिया", "Asha", "x" * 15, "<>")] == [200, 200, 200, 204, 404, 404]
+        working[0] = True
+        assert [ask(n) for n in ("Raju", "raju", "प्रिया", "Asha", "x" * 15, "<>")] == [200, 200, 200, 204, 404, 404]
         assert said == [("Raju!", "aunty"), ("प्रिया!", "aunty")]
+        monkeypatch.delenv("DUO_NAMES")
+        monkeypatch.setattr(duo, "_paid", 49)
+        assert [ask("Meena"), ask("Kabir")] == [200, 204]  # 50 when nothing is set
 
 
 def test_a_race_never_makes_a_recording(client, monkeypatch):
