@@ -9,6 +9,7 @@ import type { Fault } from "@/core/form";
 import { CHAPTERS, beat } from "@/core/story";
 import { ENGLISH, formal, t, translated, type Lang } from "@/core/i18n";
 import { WHO_NAME, type Who } from "@/core/lines";
+import { SampleKey } from "./Legend";
 
 export type Talk = { who: Who; text: string } | null;
 export type Story = { stage: "speaking" | "listening" | "thinking"; heard: string; trust: number | null; options: string[]; mic: boolean; title?: string; say?: string; missed?: boolean; recorded?: boolean; mark?: string } | null;
@@ -120,7 +121,7 @@ export function Hud({ offline, s, form, miss, onSkipTask, pays, onBuy, onTalk, o
         </div>
         <div className="flex flex-col items-center gap-2 md:absolute md:left-1/2 md:-translate-x-1/2 max-md:order-last max-md:w-full">
           <Route s={s} />
-          <div className="flex flex-wrap items-center justify-center gap-2 max-md:gap-1.5">{sample && <p className="rounded-full bg-mauve px-3.5 py-1 text-sm font-semibold text-white max-md:px-2.5 max-md:text-[11px]">{t("Sample ride, no real workout")}</p>}
+          <div className="flex flex-wrap items-center justify-center gap-2 max-md:gap-1.5">{sample && <p className="rounded-full bg-mauve px-3.5 py-1 text-sm font-semibold text-white max-md:px-2.5 max-md:text-[11px]">{t("Sample ride, no real workout")}</p>}{sample && !talking && s.phase !== "cooldown" && <SampleKey wrong={!!miss} />}
             {offline && !story && s.phase !== "cooldown" && <p role="status" className="flex w-fit items-center gap-2 rounded-full bg-ink/85 px-3.5 py-1 text-sm font-semibold max-md:px-2.5 max-md:text-[11px]"><WifiOff aria-hidden className="size-4 shrink-0 text-signal max-md:size-3" /><span>{t("Aunty's AI is offline. Your reps still count.")} {!sample && formal("If something hurts, press Pause.")}</span></p>}</div>
           {showTask && s.task.rush && <p className={`${chip} pop !bg-coral text-ink`}>{t("Dhakka! Hold for ₹{n}", { n: RIDE.rush.pay })}</p>}
           {s.inspect && riding && <p role="status" className={`${chip} pop !bg-paper text-stop`}><TicketCheck aria-hidden className="size-6 shrink-0" />{t("The ticket checker is watching: {n} clean reps, {s} seconds", { n: s.inspect.need, s: s.inspect.left })}</p>}
@@ -166,11 +167,12 @@ export function Stamp({ mark }: { mark: Mark }) {
 }
 
 /** The tail points at whoever is talking: Aunty stands on the left, everybody else on the right. */
-export function Bubble({ talk }: { talk: Talk }) {
+/** `low`: on a phone the sample ride has its colour key where the bubble normally is. */
+export function Bubble({ talk, low = false }: { talk: Talk; low?: boolean }) {
   if (!talk) return null;
   const left = talk.who === "aunty";
   return (
-    <div aria-live="polite" className={`pointer-events-none absolute z-20 max-md:inset-x-3 max-md:top-[8.6rem] md:top-[27%] md:w-[min(23rem,25vw)] ${left ? "md:left-5" : "md:right-5"}`}>
+    <div aria-live="polite" className={`pointer-events-none absolute z-20 max-md:inset-x-3 ${low ? "max-md:top-[12.2rem]" : "max-md:top-[8.6rem]"} md:top-[27%] md:w-[min(23rem,25vw)] ${left ? "md:left-5" : "md:right-5"}`}>
       <div key={talk.text} className={`say pop max-md:w-fit max-md:max-w-[72%] ${left ? "say-r" : "say-l max-md:ml-auto"}`}><p className="khand text-xl font-bold text-mauve max-md:text-sm">{t(WHO_NAME[talk.who])}</p><p className="mt-1 text-[clamp(1.25rem,1.9vw,1.9rem)] font-bold leading-tight max-md:text-[15px]">{talk.text}</p></div>
     </div>
   );

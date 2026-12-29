@@ -193,5 +193,8 @@
   "ch_3": {"who": "tc", "text": "Ladoo ki khushboo aa rahi hai. Aur kisi ke ticket pe mujhe shak hai.", "speech": "लड्डू की ख़ुशबू आ रही है। और किसी के टिकट पे मुझे शक है।", "gentle": true, "device": true},
   "ch_4": {"who": "conductor", "text": "Motor band! Ab poori train tumhare pairon pe chalegi. Aakhri zor!", "speech": "मोटर बंद! अब पूरी ट्रेन तुम्हारे पैरों पे चलेगी। आख़री ज़ोर!", "gentle": true, "device": true},
   "end_full": {"who": "aunty", "text": "Barah ke barah ladoo salaamat! Pehla ladoo tumhara.", "speech": "बारह के बारह लड्डू सलामत! पहला लड्डू तुम्हारा।", "gentle": true, "device": true},
-  "end_some": {"who": "aunty", "text": "Kuch ladoo choor ho gaye, par Bunty khush hai. Kal form pakki rakhna!", "speech": "कुछ लड्डू चूर हो गए, पर बंटी ख़ुश है। कल फ़ॉर्म पक्की रखना!", "gentle": true, "device": true}
+  "end_some": {"who": "aunty", "text": "Kuch ladoo choor ho gaye, par Bunty khush hai. Kal form pakki rakhna!", "speech": "कुछ लड्डू चूर हो गए, पर बंटी ख़ुश है। कल फ़ॉर्म पक्की रखना!", "gentle": true, "device": true},
+  "sample_hi": {"who": "aunty", "text": "Neeli line tumhara shareer, peele dots copy karo. Laal dikha, matlab pakde gaye!", "speech": "नीली लाइन तुम्हारा शरीर, पीले डॉट्स कॉपी करो। लाल दिखा, मतलब पकड़े गए!", "gentle": true, "device": true},
+  "sample_ok": {"who": "aunty", "text": "Laal gaya, paisa aaya! Aadhe rep ka ek rupaya bhi nahi milta.", "speech": "लाल गया, पैसा आया! आधे रेप का एक रुपया भी नहीं मिलता।", "gentle": true, "device": true},
+  "sample_end": {"who": "aunty", "text": "Usne kar liya. Ab tumhari baari! Camera on, bahane off.", "speech": "उसने कर लिया। अब तुम्हारी बारी! कैमरा ऑन, बहाने ऑफ़।", "gentle": true, "device": true}
 }

@@ -15,6 +15,11 @@ function Picture({ of }: { of: Swatch }) {
       : [4, 13, 22, 31, 40].map((x) => <circle key={x} cx={x} cy="9" r="2.7" fill={of === "yellow" ? "#ffc61a" : "#3fcf9b"} stroke={of === "yellow" ? "#b98a00" : "none"} strokeWidth=".7" />)}
   </svg>;
 }
+/** One short row for the sample ride. The part that matters now is lit. */
+export function SampleKey({ wrong }: { wrong: boolean }) {
+  const all = [["#4aa8ff", "Blue: the body"], ["#ffc61a", "Yellow: copy this"], ["#ff4630", "Red: a mistake"]] as const;
+  return <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 rounded-full bg-ink/85 px-3.5 py-1 text-sm [@media(max-height:500px)]:hidden font-semibold max-md:px-2.5 max-md:text-[11px]">{all.map(([c, words], i) => <li key={c} className={`flex items-center gap-1.5 whitespace-nowrap rounded-full transition-colors ${i === 2 && wrong ? "bg-stop px-2 text-white" : ""}`}><span aria-hidden className={i === 1 ? "w-4 border-t-4 border-dotted" : "h-1 w-4 rounded-full"} style={i === 1 ? { borderColor: c } : { background: i === 2 && wrong ? "#fff" : c }} />{t(words)}</li>)}</ul>;
+}
 export function Legend({ of }: { of: Swatch[] }) {
   return <ul className="grid gap-2 text-left">{of.map((k) => <li key={k} className="grid grid-cols-[3rem_1fr] items-center gap-3 leading-snug"><span aria-hidden className="grid justify-items-center"><Picture of={k} /></span><span><b>{t(WORDS[k][0])}</b>: {t(WORDS[k][1])}</span></li>)}</ul>;
 }

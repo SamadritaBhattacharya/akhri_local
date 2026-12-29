@@ -14,7 +14,13 @@ const LIMBS: [string, Joint, Joint, number][] = [
 const BONES: [Joint, Joint][] = [["lSho", "rSho"], ["lHip", "rHip"], ["lSho", "lHip"], ["rSho", "rHip"], ["lSho", "lElb"], ["lElb", "lWri"], ["rSho", "rElb"], ["rElb", "rWri"],
   ["lHip", "lKne"], ["lKne", "lAnk"], ["lAnk", "lHee"], ["lHee", "lToe"], ["lAnk", "lToe"], ["rHip", "rKne"], ["rKne", "rAnk"], ["rAnk", "rHee"], ["rHee", "rToe"], ["rAnk", "rToe"]];
 
+/** What the lines on the player look like: `line` between the joints, `good` for joints and for anything that is right. */
+const GREENS = { line: "rgba(160,245,212,.85)", good: GREEN, wide: 0.6 };
+/** The sample ride shows the body in blue, so it reads as blue for you, yellow to copy, red for a mistake. */
+export const BLUES: typeof GREENS = { line: "rgba(96,176,255,.95)", good: "#4aa8ff", wide: 1.1 };
+
 export class Stage {
+  colours = GREENS;
   private person = document.createElement("canvas"); private line = document.createElement("canvas"); private tint = document.createElement("canvas");
   private rough = document.createElement("canvas");
   private made: ImageBitmap | null = null; private faded = false;
@@ -71,11 +77,11 @@ export class Stage {
     const at = (j: Joint) => [x + b[j].x * k, y + b[j].y * k] as const;
     c.save(); c.lineCap = "round"; c.beginPath();
     for (const [p, q] of BONES) if (b[p].v >= 0.5 && b[q].v >= 0.5) { c.moveTo(...at(p)); c.lineTo(...at(q)); }
-    for (const [colour, width] of [["rgba(16,38,43,.4)", r * 1.5], ["rgba(160,245,212,.85)", r * 0.6]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.stroke(); } // a dark edge keeps the lines clear on any shirt
+    for (const [colour, width] of [["rgba(16,38,43,.4)", r * (this.colours.wide + 0.9)], [this.colours.line, r * this.colours.wide]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.stroke(); } // a dark edge keeps the lines clear on any shirt
     for (const j of Object.keys(b) as Joint[]) {
       const sure = b[j].v >= 0.5; if (small && !sure) continue;
       c.beginPath(); c.arc(...at(j), r, 0, 7); c.fillStyle = "#10262b"; c.fill();
-      c.lineWidth = r * 0.5; c.strokeStyle = sure ? GREEN : "#ff6b57"; if (sure) { c.fillStyle = GREEN; c.fill(); } c.stroke();
+      c.lineWidth = r * 0.5; c.strokeStyle = sure ? this.colours.good : "#ff6b57"; if (sure) { c.fillStyle = this.colours.good; c.fill(); } c.stroke();
     }
     c.restore();
   }
@@ -101,10 +107,10 @@ export class Stage {
     c.save(); c.font = `700 ${size}px ${getComputedStyle(this.el).fontFamily}`; c.textAlign = "center"; c.textBaseline = "middle";
     for (const { joint, deg, ok } of list) {
       const px = x + b[joint].x * k, py = y + b[joint].y * k, out = b[joint].x < mid ? -1 : 1, text = `${deg}°`, w = c.measureText(text).width + size * 0.8, h = size * 1.35, cx = Math.max(w / 2 + 4, Math.min(this.el.width - w / 2 - 4, px + out * (w / 2 + k * 0.035)));
-      c.fillStyle = risky ? "#c5301f" : ok ? GREEN : "rgba(12,28,33,.86)";
+      c.fillStyle = risky ? "#c5301f" : ok ? this.colours.good : "rgba(12,28,33,.86)";
       c.beginPath(); c.roundRect(cx - w / 2, py - h / 2, w, h, h / 2); c.fill();
       c.fillStyle = risky ? "#fff" : ok ? "#10262b" : YELLOW; c.fillText(text, cx, py + size * 0.06);
-      c.beginPath(); c.arc(px, py, Math.max(4, k * 0.009), 0, 7); c.lineWidth = Math.max(1.5, k * 0.003); c.strokeStyle = risky ? "#ff6b57" : ok ? GREEN : YELLOW; c.stroke();
+      c.beginPath(); c.arc(px, py, Math.max(4, k * 0.009), 0, 7); c.lineWidth = Math.max(1.5, k * 0.003); c.strokeStyle = risky ? "#ff6b57" : ok ? this.colours.good : YELLOW; c.stroke();
     }
     c.restore();
   }
@@ -129,13 +135,13 @@ export class Stage {
     const green = (i: number) => { const p = path[i], n = PARTS[Math.round(px[(p.y * W + p.x) * 4] / 40) - 1] ?? "torso"; return !!opts.ok[n === "legs" || n === "torso" ? "hips" : n]; };
     if (opts.fill > 0) { // the shape fills from the feet up while the pose is held
       const L = this.line, h = this.el.height; if (L.width !== this.el.width || L.height !== h) { L.width = this.el.width; L.height = h; }
-      const f = L.getContext("2d")!; f.clearRect(0, 0, L.width, h); paint(f, (v) => x + v * k, (v) => y + v * k, k, 0, () => GREEN);
+      const f = L.getContext("2d")!; f.clearRect(0, 0, L.width, h); paint(f, (v) => x + v * k, (v) => y + v * k, k, 0, () => this.colours.good);
       const top = y + (s.nose.y - tor * 0.5) * k, bottom = y + (Math.max(s.lToe.y, s.rToe.y) + tor * 0.12) * k, line = bottom - (bottom - top) * Math.min(1, opts.fill);
       c.save(); c.globalAlpha = 0.32; c.beginPath(); c.rect(0, line, L.width, h); c.clip(); c.drawImage(L, 0, 0); c.restore();
     }
     c.save();
     for (const [size, alpha] of [[0.0085, 0.16], [0.0036, 0.95]]) for (const good of [false, true]) { // a soft glow, then the dots
-      c.globalAlpha = alpha; c.fillStyle = good ? GREEN : LIGHT; c.beginPath(); const r = Math.max(1.4, k * size);
+      c.globalAlpha = alpha; c.fillStyle = good ? this.colours.good : LIGHT; c.beginPath(); const r = Math.max(1.4, k * size);
       for (const d of dots) if (green(d.at) === good) { const a = x + (d.x / S + x0) * k, b = y + (d.y / S + y0) * k; c.moveTo(a + r, b); c.arc(a, b, r, 0, 7); }
       c.fill();
     }
