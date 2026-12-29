@@ -40,6 +40,18 @@
     "round_tie": { "text": "Barabar! Dono ko aadhi aadhi seat milegi.", "speech": "बराबर! दोनों को आधी आधी सीट मिलेगी।", "gentle": true },
     "win": { "text": "Jeet gaye! Seat tumhari. Ab mera thaila bhi uthao!", "speech": "जीत गए! सीट तुम्हारी। अब मेरा थैला भी उठाओ!", "gentle": true },
     "lose": { "text": "Haar gaye? Koi baat nahi. Kal phir aana, isi dabbe mein!", "speech": "हार गए? कोई बात नहीं। कल फिर आना, इसी डब्बे में!", "gentle": true },
-    "draw": { "text": "Faisla: barabar! Toh seat meri. Dono khade raho!", "speech": "फ़ैसला: बराबर! तो सीट मेरी। दोनों खड़े रहो!", "gentle": true }
+    "draw": { "text": "Faisla: barabar! Toh seat meri. Dono khade raho!", "speech": "फ़ैसला: बराबर! तो सीट मेरी। दोनों खड़े रहो!", "gentle": true },
+    "end_close": { "text": "Itna kaanta muqabla! Meri chai thandi ho gayi, par nazar nahi hati.", "speech": "इतना काँटा मुक़ाबला! मेरी चाय ठंडी हो गई, पर नज़र नहीं हटी।", "gentle": true },
+    "end_big": { "text": "Itna gap? Churchgate se Virar bhi isse paas hai!", "speech": "इतना गैप? चर्चगेट से विरार भी इससे पास है!" },
+    "end_lazy": { "text": "Itne kam reps? Isse zyada toh main chai ke liye uthti hoon!", "speech": "इतने कम रेप्स? इससे ज़्यादा तो मैं चाय के लिए उठती हूँ!" },
+    "end_bad": { "text": "Galtiyon ka record tumhara! Reps kam, acting zyada.", "speech": "ग़लतियों का रिकॉर्ड तुम्हारा! रेप्स कम, एक्टिंग ज़्यादा।" },
+    "end_tease": { "text": "Agli baar jaldi aana. Seat ke liye nahi, practice ke liye!", "speech": "अगली बार जल्दी आना। सीट के लिए नहीं, प्रैक्टिस के लिए!" },
+    "end_back": { "text": "Pehla round haare, phir bhi jeete! Picture abhi baaki thi!", "speech": "पहला राउंड हारे, फिर भी जीते! पिक्चर अभी बाक़ी थी!", "gentle": true },
+    "end_sweep": { "text": "Teeno round tumhare! Dusron ke liye bhi kuch chhod dete!", "speech": "तीनों राउंड तुम्हारे! दूसरों के लिए भी कुछ छोड़ देते!" },
+    "end_clean": { "text": "Ek bhi galti nahi! Sharma ji ke bete ko phone lagao!", "speech": "एक भी ग़लती नहीं! शर्मा जी के बेटे को फ़ोन लगाओ!", "gentle": true },
+    "end_streak": { "text": "Lagataar itne saaf reps? Ab toh TC bhi salaam karega!", "speech": "लगातार इतने साफ़ रेप्स? अब तो टीसी भी सलाम करेगा!", "gentle": true },
+    "end_both": { "text": "Dono seat ke liye aaye the, ya sone ke liye?", "speech": "दोनों सीट के लिए आए थे, या सोने के लिए?" },
+    "end_kind": { "text": "Dono ne mehnat ki. Mujhe tum dono par naaz hai!", "speech": "दोनों ने मेहनत की। मुझे तुम दोनों पर नाज़ है!", "gentle": true },
+    "end_again": { "text": "Himmat hai toh ek aur ho jaaye? Main yahin khadi hoon!", "speech": "हिम्मत है तो एक और हो जाए? मैं यहीं खड़ी हूँ!", "gentle": true }
   }
 }

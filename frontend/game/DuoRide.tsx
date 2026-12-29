@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Angles, goalOf, labels } from "@/core/angles";
 import { SPECS, buildShape, mix, standingStraight, visible, type Stand } from "@/core/body";
 import { LEVELS, MOVES, type Level } from "@/core/config";
-import { DUO, Referee, RISKY, callOf, clipsFor, duoGame, easier, funnyName, leftOf, nameIdOf, newMatch, newPlay, openRound, otherName, play, roadOf, startMatch, tick, wordsOf, type Match, type Play, type Say, type SayId, type Seat } from "@/core/duo";
+import { DUO, Referee, RISKY, addDuel, callOf, clipsFor, duoGame, easier, funnyName, leftOf, nameIdOf, newMatch, newPlay, openRound, otherName, play, roadOf, startMatch, tick, winnerOf, wordsOf, type Duel, type Match, type Play, type Say, type SayId, type Seat } from "@/core/duo";
 import { noteAngle, type Game } from "@/core/engine";
 import { Fitter } from "@/core/fit";
 import { markOf } from "@/core/fix";
@@ -32,13 +32,13 @@ const WHY: Record<Why, string> = { full: "Two friends are already on that train.
 type Side = { name: string; level: Level; gentle: boolean; ready: boolean; fit: boolean; again: boolean; paused: boolean; cam: boolean; body: [number, number] | null }; // body: how high the nose and the feet are in their picture
 const side = (name: string, level: Level, gentle: boolean): Side => ({ name, level, gentle, ready: false, fit: false, again: false, paused: false, cam: true, body: null });
 /** Everything that changes many times a second lives here, outside React. */
-type Core = { seat: Seat; me: Side; them: Side; plays: [Play, Play]; m: Match; g: Game; ref: Referee; dots: number[]; dotsAt: number[]; say: DuoView["say"]; queue: number; talking: boolean; theirMiss: number; micOn: boolean; voices: Record<string, string> }; // voices: typed names in Aunty's own voice, when the server may make them
+type Core = { seat: Seat; me: Side; them: Side; plays: [Play, Play]; m: Match; g: Game; ref: Referee; dots: number[]; dotsAt: number[]; say: DuoView["say"]; queue: number; talking: boolean; theirMiss: number; micOn: boolean; voices: Record<string, string>; roast: Say[]; duel: Duel | null }; // voices: typed names in Aunty's own voice, when the server may make them
 
 let c = null as unknown as Core; // one ride at a time, and React never needs to know about it
 /** A new ride. Returns the name to offer: the last one, or a funny one. */
 function board(prefs: Prefs, code: string | null): string {
   const name = load<{ name: string }>("duo", { name: "" }).name || funnyName([]);
-  c = { seat: code ? 1 : 0, me: side(name, prefs.level, prefs.gentle), them: side("", prefs.level, false), plays: [newPlay(), newPlay()], m: newMatch(), g: duoGame(prefs.level, soreOf(prefs)), ref: new Referee(prefs.gentle, ["", ""]), dots: [], dotsAt: [], say: null, queue: 0, talking: false, theirMiss: 0, micOn: true, voices: {} };
+  c = { seat: code ? 1 : 0, me: side(name, prefs.level, prefs.gentle), them: side("", prefs.level, false), plays: [newPlay(), newPlay()], m: newMatch(), g: duoGame(prefs.level, soreOf(prefs)), ref: new Referee(prefs.gentle, ["", ""]), dots: [], dotsAt: [], say: null, queue: 0, talking: false, theirMiss: 0, micOn: true, voices: {}, roast: [], duel: null };
   return name;
 }
 
@@ -58,6 +58,7 @@ export default function DuoRide({ prefs, code, progress, onProgress, onExit }: {
 
   /** Aunty speaks: the name, then the line. Both devices run this with the same list. */
   const perform = useCallback(async (list: Say[]) => {
+    if (list.some((s) => String(s.id).startsWith("own:end_"))) c.roast = list.filter((s) => wordsOf(s.id)); // stays on the result page
     const mine = ++c.queue; c.talking = true; const v = video.current; if (v) v.volume = sound().volume * 0.3;
     for (const s of list) {
       const w = wordsOf(s.id); if (!w || mine !== c.queue) continue; const name = s.to === 2 ? "" : names()[s.to], call = name ? callOf(name) : null;
@@ -143,10 +144,12 @@ export default function DuoRide({ prefs, code, progress, onProgress, onExit }: {
     /** A new part of the match, on both devices. */
     const enter = () => {
       const { m, g } = c; miss.current = null; slip = null; tock = -1; const no = m.no;
-      if (m.phase === "intro") { c.plays = [newPlay(), newPlay()]; c.g = duoGame(easier(c.me.level, c.them.level), soreOf(prefs)); finished.current = false; c.me.again = c.them.again = false; go("match"); sfx.horn(); tell(); }
+      if (m.phase === "intro") { c.roast = []; c.duel = null; c.plays = [newPlay(), newPlay()]; c.g = duoGame(easier(c.me.level, c.them.level), soreOf(prefs)); finished.current = false; c.me.again = c.them.again = false; go("match"); sfx.horn(); tell(); }
       if (m.phase === "break" || (m.phase === "count" && g.task.kind === "reps" && g.task.target !== 999)) { openRound(c.g, no); posture = new Posture(); }
       if (m.phase === "round") { if (c.g.task.kind !== "reps" || c.g.task.target !== 999) openRound(c.g, no); c.g.phase = "ride"; sfx.whistle(); } else c.g.phase = "rest";
-      if (m.phase === "settle") { sfx.brake(); send(); } if (m.phase === "verdict") sfx.chime(); if (m.phase === "over") { sfx.cheer(); keep(false); }
+      if (m.phase === "settle") { sfx.brake(); send(); } if (m.phase === "verdict") sfx.chime(); if (m.phase === "over") {
+        sfx.cheer(); keep(false); const w = winnerOf(m, ...c.plays), all = addDuel(load<{ all: Duel[] }>("duels", { all: [] }).all, c.me.name, c.them.name, w === 2 ? "tied" : w === c.seat ? "won" : "lost"); save("duels", { all }); c.duel = all[0];
+      }
       if (c.seat === 0) { if (m.phase === "intro") c.ref = new Referee(c.me.gentle || c.them.gentle, names()); link.current?.send({ t: "m", m }); order(c.ref.phase(m, ...c.plays)); }
     };
     const send = () => { sentAt = performance.now(); link.current?.send({ t: "sc", p: c.plays[c.seat] }); };
@@ -246,7 +249,7 @@ export default function DuoRide({ prefs, code, progress, onProgress, onExit }: {
       {screen === "room" && net.friend && view && <CallCheck v={view} ready={c.me.ready} theirs={c.them.ready} level={tr(LEVELS[easier(c.me.level, c.them.level)].label)} talk={talk} onReady={ready} />}
       {screen === "fit" && <div className="hud absolute inset-x-0 top-5 z-20 text-center text-cream max-md:top-3"><p role="status" className="glass khand mx-auto w-fit max-w-[92%] px-7 py-3 text-4xl font-bold max-md:px-4 max-md:py-2 max-md:text-xl">{c.me.fit ? tr("Perfect. Waiting for {name} to stand in place", { name: other }) : tr(status)}</p></div>}
       {playing && view && !over && <DuoHud v={view} sore={c.g.sore} />}
-      {over && view && <Result v={view} again={c.me.again} theirs={c.them.again} onAgain={again} onHome={() => out()} />}
+      {over && view && <Result v={view} roast={c.roast} duel={c.duel} sore={c.g.sore} again={c.me.again} theirs={c.them.again} onAgain={again} onHome={() => out()} />}
       {risk && <div role="alert" className="cue pop absolute left-1/2 top-1/3 z-30 -translate-x-1/2 bg-stop text-white"><p className="khand">{formal(risk)}</p>{translated() && <span lang="en" className="mt-1 block text-base">{risk}</span>}</div>}
       {playing && legs && <p role="alert" className="glass khand pointer-events-none absolute inset-x-0 top-1/3 z-30 mx-auto w-fit max-w-[90%] px-8 py-4 text-center text-3xl font-bold text-cream max-md:text-xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
       {on && <Controls sound={<AudioBar micOn={micOn} onMic={setMicOn} />} cam={c.me.cam} canPause={playing && !over} onCam={() => { c.me.cam = !c.me.cam; tell(); }} onPause={() => pause(true)} onLeave={over ? null : () => { keep(false); out(); }} />}

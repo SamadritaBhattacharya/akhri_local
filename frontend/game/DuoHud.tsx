@@ -3,7 +3,7 @@
 import { Camera, CameraOff, Check, Copy, Dices, DoorOpen, House, MessageCircle, Pause, RotateCcw, Share2, Trophy, Volume2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { STATIONS } from "@/core/config";
-import { DUO, cleanName, funnyName, moveName, ropeOf, rudeName, totalOf, winnerOf, type Match, type Play, type Seat, type Who } from "@/core/duo";
+import { DUO, cleanName, funnyName, moveName, ropeOf, rudeName, totalOf, winnerOf, wordsOf, type Duel, type Match, type Play, type Say, type Seat, type Who } from "@/core/duo";
 import type { Sore } from "@/core/engine";
 import { t } from "@/core/i18n";
 import { Confetti } from "./Confetti";
@@ -115,7 +115,7 @@ export function DuoHud({ v, sore }: { v: DuoView; sore: Sore[] }) {
   );
 }
 
-export function Result({ v, again, theirs, onAgain, onHome }: { v: DuoView; again: boolean; theirs: boolean; onAgain: () => void; onHome: () => void }) {
+export function Result({ v, roast, duel, sore, again, theirs, onAgain, onHome }: { v: DuoView; roast: Say[]; duel: Duel | null; sore: Sore[]; again: boolean; theirs: boolean; onAgain: () => void; onHome: () => void }) {
   const w = winnerOf(v.m, ...v.plays), them = (1 - v.seat) as Seat, order: Seat[] = w === 1 ? [1, 0] : [0, 1], all = v.plays.map(totalOf), rows: [string, (s: Seat) => number][] = [["points", (s) => all[s].pts], ["clean reps", (s) => all[s].reps], ["best streak", (s) => v.plays[s].best], ["mistakes", (s) => all[s].bad]];
   return (
     <div className="duo-result">
@@ -123,10 +123,13 @@ export function Result({ v, again, theirs, onAgain, onHome }: { v: DuoView; agai
       <div className="glass w-full p-6 text-cream max-md:p-4">
         <p className="text-base font-bold text-signal">{t("Aunty ka faisla")}</p>
         <h1 className="khand text-5xl font-bold leading-none max-md:text-3xl">{w === 2 ? t("Nobody gets the seat") : t("{name} gets the seat!", { name: v.names[w] })}</h1>
-        <table className="mt-4 w-full border-collapse text-left"><thead><tr className="text-sm text-cream/75"><th scope="col"><span className="sr-only">{t("Player")}</span></th>{rows.map(([l]) => <th key={l} scope="col" className="pb-1 text-right font-semibold">{t(l)}</th>)}</tr></thead>
+        {roast.length > 0 && <div role="status" className="duo-roast"><b className="khand">{t("Aunty")}</b>{roast.map((s) => <p key={s.id} className={v.say && v.say.text !== wordsOf(s.id)!.text ? "opacity-60" : ""}>{s.to !== 2 && <b className="mr-1.5 whitespace-nowrap rounded px-1" style={{ background: COLOUR[s.to] }}>{v.names[s.to]}!</b>}{wordsOf(s.id)!.text}</p>)}</div>}
+        <ol className="duo-rounds">{DUO.rounds.map((r, i) => { const x = v.m.wins[i] ?? 2; return <li key={r} style={{ borderColor: x === 2 ? undefined : COLOUR[x] }}><span className="block truncate text-sm text-cream/75">{t(moveName(i, sore).name)}</span><span className="khand text-xl font-bold leading-tight tabular-nums">{order.map((s, k) => <span key={s}>{k > 0 && <span className="mx-1 opacity-50">:</span>}<span style={{ color: COLOUR[s] }}>{v.plays[s].rounds[i].pts}</span></span>)}</span><span className="block truncate text-xs">{x === 2 ? t("A tie!") : v.names[x]}</span></li>; })}</ol>
+        <table className="mt-3 w-full border-collapse text-left"><thead><tr className="text-sm text-cream/75"><th scope="col"><span className="sr-only">{t("Player")}</span></th>{rows.map(([l]) => <th key={l} scope="col" className="pb-1 pl-2 text-right align-bottom font-semibold leading-tight max-md:text-xs">{t(l)}</th>)}</tr></thead>
           <tbody>{order.map((s, i) => <tr key={s} className="border-t border-cream/15"><th scope="row" className="khand max-w-[9.5rem] py-2.5 pr-2 text-2xl font-bold max-md:max-w-[6.5rem] max-md:text-lg"><span className="flex items-center gap-1.5">{i === 0 && w !== 2 && <Trophy aria-label={t("Winner")} className="size-5 shrink-0 text-signal" />}<Named s={s} name={v.names[s]} /></span></th>{rows.map(([l, f]) => <td key={l} className="khand py-2.5 text-right text-2xl font-bold tabular-nums max-md:text-lg">{f(s)}</td>)}</tr>)}</tbody></table>
+        {duel && <p className="duo-duel"><Trophy aria-hidden className="size-4 shrink-0 text-signal" /><span className="font-semibold">{t("All your races")}</span><b className="khand ml-auto flex max-md:ml-0 max-md:w-full max-md:order-last max-md:justify-between min-w-0 items-center gap-2 text-lg"><Named s={v.seat} name={duel.me} /><span className="shrink-0 tabular-nums">{duel.won} : {duel.lost}</span><Named s={them} name={duel.them} /></b>{duel.tied > 0 && <span className="shrink-0 text-cream/75">{t("{n} tied", { n: duel.tied })}</span>}</p>}
         {theirs && !again && <p role="status" className="mt-3 font-bold text-signal">{t("{name} wants a rematch", { name: v.names[them] })}</p>}
-        <div className="mt-4 flex flex-wrap gap-2"><button type="button" autoFocus disabled={again} className="btn btn-go flex-1" onClick={onAgain}><RotateCcw aria-hidden className="size-5" />{again ? t("Waiting for {name}…", { name: v.names[them] }) : t("Rematch")}</button><button type="button" className="btn btn-paper" onClick={onHome}><House aria-hidden className="size-5" />{t("Home")}</button></div>
+        <div className="duo-foot mt-4 flex flex-wrap gap-2"><button type="button" autoFocus disabled={again} className="btn btn-go flex-1" onClick={onAgain}><RotateCcw aria-hidden className="size-5" />{again ? t("Waiting for {name}…", { name: v.names[them] }) : t("Rematch")}</button><button type="button" className="btn btn-paper" onClick={onHome}><House aria-hidden className="size-5" />{t("Home")}</button></div>
       </div>
     </div>
   );

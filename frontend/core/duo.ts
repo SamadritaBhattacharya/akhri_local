@@ -152,10 +152,25 @@ export class Referee {
     if (m.phase === "intro") return [...this.say(2, "own:hello"), ...([0, 1] as Seat[]).flatMap((s) => { const k = nameIdOf(this.names[s]); return k && !this.gentle ? this.say(s, `joke:${k}`) : this.say(s, "own:own_1", "own:own_2"); })];
     if (m.phase === "break") return this.say(2, `own:${DUO.rounds[m.no] as "squat" | "march" | "reach"}`);
     if (m.phase === "count") { this.last = DUO.roastGapMs * 0.45; this.leader = 2; this.closing = false; this.bad = [a, b].map((p) => p.rounds[m.no].bad); this.combo = [0, 0]; this.slowAt = -1e9; return []; }
+    if (m.phase === "over") return this.finale(m, a, b);
     if (m.phase !== "verdict") return [];
     const end = m.no === DUO.rounds.length - 1, w = end ? winnerOf(m, a, b) : m.wins[m.no];
     if (w === 2) return this.say(2, end ? "own:draw" : "own:round_tie");
     const l = (1 - w) as Seat; return [...this.say(w, end ? "own:win" : "own:round_win"), ...this.say(l, end ? "own:lose" : "own:round_lose")];
+  }
+  /** Her last words, about what really happened: one for praise, one for a tease, and a dare to play again. */
+  private finale(m: Match, a: Play, b: Play): Say[] {
+    const w = winnerOf(m, a, b), p = [a, b], sum = p.map(totalOf), low = sum.map((x) => x.reps < 5), praise: Say[] = [], tease: Say[] = []; type End = `own:${Own}`;
+    const add = (to: Say[], id: End, who: Who) => { if (!this.gentle || wordsOf(id)!.gentle) to.push({ id, to: who }); }, any = (list: Say[]) => (list.length ? [list[Math.floor(this.random() * list.length)]] : []);
+    if (low[0] && low[1]) return [...this.say(2, this.gentle ? "own:end_kind" : "own:end_both"), ...this.say(2, "own:end_again")];
+    if (w !== 2) {
+      const l = (1 - w) as Seat; if (m.wins[0] === l) add(praise, "own:end_back", w); if (m.wins.length === DUO.rounds.length && m.wins.every((x) => x === w)) add(praise, "own:end_sweep", w);
+      if (low[l]) add(tease, "own:end_lazy", l); else if (sum[w].pts >= sum[l].pts * 2) add(tease, "own:end_big", l);
+    }
+    for (const s of [0, 1] as Seat[]) { if (!sum[s].bad && sum[s].reps >= 15) add(praise, "own:end_clean", s); else if (p[s].best >= 10) add(praise, "own:end_streak", s); if (sum[s].bad >= 6 && sum[s].bad > sum[1 - s].bad) add(tease, "own:end_bad", s); }
+    if (Math.abs(sum[0].pts - sum[1].pts) <= DUO.repPoints * 2) add(praise, "own:end_close", 2);
+    if (!tease.length && w !== 2) add(tease, "own:end_tease", (1 - w) as Seat); if (!praise.length) add(praise, "own:end_kind", 2);
+    return [...any(praise), ...any(tease), ...this.say(2, "own:end_again")];
   }
   /** During a round. `free` is false while anybody is talking: then the remark waits, and is dropped if it gets old. */
   round(m: Match, a: Play, b: Play, dt: number, free: boolean): Say | null {
@@ -180,3 +195,11 @@ export class Referee {
   }
 }
 export const moveName = (no: number, sore: Sore[]) => MOVES[swap(DUO.rounds[no], sore)];
+
+// ---- The two of them, over many races. Kept on this device only ----
+export type Duel = { me: string; them: string; won: number; lost: number; tied: number };
+/** Adds one race and puts it on top. The same two names are the same two friends. */
+export function addDuel(all: Duel[], me: string, them: string, result: "won" | "lost" | "tied"): Duel[] {
+  const is = (d: Duel) => letters(d.me) === letters(me) && letters(d.them) === letters(them), old = all.find(is) ?? { me, them, won: 0, lost: 0, tied: 0 };
+  return [{ ...old, me, them, [result]: old[result] + 1 }, ...all.filter((d) => !is(d))].slice(0, 20);
+}

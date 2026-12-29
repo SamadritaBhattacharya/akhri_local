@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { lift, measureAngles } from "./angles";
 import { SAMPLE_STAND, buildShape, shapeToBody } from "./body";
-import { DUO, NAME_IDS, RISKY, Referee, SLOW, STREAK, callOf, cleanName, duoGame, easier, fixLines, funnyName, leftOf, nameIdOf, newMatch, newPlay, openRound, otherName, play, ropeOf, roadOf, rudeName, startMatch, tick, winnerOf, wordsOf, worth, type Match, type Play, type SayId } from "./duo";
+import { DUO, addDuel, NAME_IDS, RISKY, Referee, SLOW, STREAK, callOf, cleanName, duoGame, easier, fixLines, funnyName, leftOf, nameIdOf, newMatch, newPlay, openRound, otherName, play, ropeOf, roadOf, rudeName, startMatch, tick, winnerOf, wordsOf, worth, type Match, type Play, type SayId } from "./duo";
 import data from "./duo.lines.json";
 import recorded from "./duo.recorded.json";
 import type { Fault } from "./form";
@@ -74,6 +74,18 @@ describe("Aunty", () => {
     for (let t = 0; t < 200000; t += 500) { b.rounds[0].bad++; const s = r.round(m, a, b, 500, true); if (s) all.push(s.id); }
     for (const phase of ["intro", "break", "verdict"] as const) all.push(...r.phase({ ...m, phase, wins: [0] }, a, b).map((x) => x.id));
     expect(all.length).toBeGreaterThan(8); for (const id of all) expect([id, wordsOf(id)!.gentle]).toEqual([id, true]);
+  });
+  it("ends with words about what really happened", () => {
+    const mk = (reps: number[], bad = 0, best = 0) => { const p = newPlay(); reps.forEach((r, i) => { p.rounds[i] = { reps: r, pts: r * 10, bad: i ? 0 : bad }; }); p.best = best; return p; }, end = (a: Play, b: Play, wins: Match["wins"], g = false, r = () => 0) => new Referee(g, names, r).phase({ ...newMatch(), phase: "over", no: 2, wins }, a, b).map((s) => `${s.to} ${s.id.slice(8)}`);
+    expect(end(mk([9, 9, 9], 1), mk([3, 3, 3], 1), [0, 0, 0])).toEqual(["0 sweep", "1 big", "2 again"]);
+    expect(end(mk([5, 9, 9], 1), mk([8, 7, 7], 1), [1, 0, 0])).toEqual(["0 back", "1 tease", "2 again"]);
+    expect(end(mk([1, 1, 0]), mk([0, 0, 0]), [0, 0, 2])).toEqual(["2 both", "2 again"]);
+    expect(end(mk([8, 8, 8], 9), mk([8, 8, 8], 2), [2, 2, 2])).toEqual(["2 close", "0 bad", "2 again"]);
+    for (const [a, b, w] of [[mk([9, 9, 9], 0, 20), mk([1, 0, 0], 9), [0, 0, 0]], [mk([5, 9, 9], 7), mk([8, 7, 7]), [1, 0, 0]], [mk([0, 0, 0]), mk([0, 0, 0]), [2, 2, 2]]] as [Play, Play, Match["wins"]][]) for (const r of [() => 0, () => 0.99]) { const x = end(a, b, w, true, r); expect(x.length).toBeGreaterThan(1); for (const s of x) expect(wordsOf(`own:end_${s.slice(2)}` as SayId)!.gentle, s).toBe(true); }
+  });
+  it("keeps one score for the same two friends", () => {
+    let d = addDuel([], "Ustad", "Meena", "won"); d = addDuel(d, "Ustad", "Raju", "tied"); d = addDuel(d, "ustad", "MEENA", "lost");
+    expect(d).toEqual([{ me: "ustad", them: "MEENA", won: 1, lost: 1, tied: 0 }, { me: "Ustad", them: "Raju", won: 0, lost: 0, tied: 1 }]);
   });
   it("has words for the voice in every line", () => { for (const l of Object.values(data.lines)) { expect(l.speech).toMatch(/[\u0900-\u097f]/); expect(l.speech).not.toMatch(/[a-z]/i); } expect(wordsOf("tc_open" as LineId)).toBeNull(); expect(wordsOf("nope" as LineId)).toBeNull(); });
 });

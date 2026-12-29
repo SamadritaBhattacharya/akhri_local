@@ -72,6 +72,8 @@ A live race for two, chosen in setup (`/play?ride=duo` invites, `?duo=CODE` join
 - Typed names are said by Bulbul, at most `DUO_NAMES` of them (50, under ₹2). With no key, no credit or no names left, the browser's voice is the backup. The count starts again when the server restarts.
 - Each device counts its own reps with the normal rules. The host keeps the clock and picks Aunty's lines, and both play the same one.
 - Voice and the cut-out go browser to browser. Never send the room behind the player, and never send video through our server.
+- Outline, joint lines, angles and red marks are only on that player's own screen. The friend sees at most a small "Not counted".
+- The end: the winner, Aunty's last words (`finale` in `duo.ts`, lines `end_*`, about what really happened and only about effort), each round, the table, and the score of these two over all their races (`addDuel`, kept in `localStorage` as `duels`).
 - Safety warnings go only to the player they are about. Gentle for one means gentle for both. Pain stops the match.
 - Look at a whole match after a change: `node scripts/duo.mjs play <outDir> <port> 240`, then `node scripts/duo-checks.mjs <outDir> <port> <blocked|pause|leave|gentle>`, one at a time.
 

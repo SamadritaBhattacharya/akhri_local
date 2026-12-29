@@ -10,7 +10,8 @@ import { LEVELS, MOVES, type Level, type MoveId } from "@/core/config";
 import { swap, type Plan, type Sore } from "@/core/engine";
 import { ENGLISH, LANGS, borrowedVoice, browserLang, formal, t, translated } from "@/core/i18n";
 import { homeSpec, moveSpec } from "@/core/sample";
-import { rankOf, soreOf, streakNow, type Prefs, type Progress } from "@/core/save";
+import type { Duel } from "@/core/duo";
+import { load, rankOf, soreOf, streakNow, type Prefs, type Progress } from "@/core/save";
 import type { Mode } from "@/core/tour";
 import { live } from "@/three/live";
 import { AudioBar, useSound } from "./AudioBar";
@@ -94,6 +95,7 @@ export function Setup({ onDuo, onStory, onTour, offline, prefs, set, progress, o
                   <Icon aria-hidden className="size-6 text-signal" /><span className="khand mt-2 block text-lg leading-tight font-bold max-md:text-base">{t(name)}</span><span className="mt-1 block text-xs leading-snug text-cream/75">{t(blurb)}</span>
                 </label>))}
             </div>
+            {duo && <Duels />}
             {duo && <p className="hint">{code ? t("Your friend is waiting on the train. Answer the health check, then join.") : t("You get a link to send. Two players, three rounds, about five minutes. There is no warm-up, so march on the spot first if you feel stiff.")}</p>}
             {story && <p className="hint">{t("Five short chapters and four endings. There is no warm-up, so march on the spot first if you feel stiff. The story is in Hinglish with English subtitles, and the mic stays off.")}</p>}
           </fieldset>
@@ -166,6 +168,12 @@ export function Setup({ onDuo, onStory, onTour, offline, prefs, set, progress, o
       </form>
     </div>
   );
+}
+
+/** The friends raced from this device, latest first. */
+function Duels() {
+  const [all] = useState(() => load<{ all: Duel[] }>("duels", { all: [] }).all.slice(0, 5)); if (!all.length) return null;
+  return <div className="duels"><p className="khand flex items-center gap-1.5 text-base font-bold"><Trophy aria-hidden className="size-4 text-signal" />{t("Your races")}</p><ol>{all.map((d) => <li key={`${d.me}|${d.them}`}><span className="truncate">{d.me}</span><b className="khand tabular-nums">{d.won} : {d.lost}</b><span className="truncate text-right">{d.them}</span></li>)}</ol></div>;
 }
 
 /** One extra choice, folded away with its current answer in sight, so nobody has to scroll past what they do not need. Opening one closes the others. */

@@ -57,7 +57,10 @@ Choose **With a friend**, then send the link on WhatsApp. No login. Two people r
 1. Tell Aunty what to call you: your own name, or a funny one like "Bahana Master".
 2. See and hear each other, then both press ready.
 3. Three rounds of 45 seconds: squats, march, handle grabs. Only clean reps count, each on that player's own level.
-4. Aunty stands between you, teases both by name, and the winner gets the seat. Then ask for a rematch.
+4. Aunty stands between you, teases both by name, and the winner gets the seat. She ends with a roast about what really happened in your match. Then ask for a rematch.
+5. Your score against each friend is kept on your own device and shown on the ticket page.
+
+You see your own posture lines and corrections. Your friend does not.
 
 Safety warnings are shown only to the player they are about, and pain stops the match for both. If the network blocks the direct video line, your friend is drawn as a moving figure and the race goes on. This mode works without any AI. The only live call is Bulbul saying a name you typed, at most 50 for each server start (`DUO_NAMES`). With no key or credit, your browser's voice says it.
 
