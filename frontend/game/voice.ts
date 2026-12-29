@@ -15,12 +15,29 @@ onSound((s, changed) => { if (current) { loud(current); if ("speaker" in changed
 
 /** The browser's own voices load late, so ask for them early. */
 if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices();
+const WOMAN = /swara|kalpana|lekha|neerja|heera|aditi|raveena|ananya|kavya|female|google \u0939\u093f/i, MAN = /madhur|hemant|aarav|kunal|rehaan|prabhat|ravi|rishi|\bmale/i;
+/** The most natural voice this device has in a language, a woman's or a man's to fit the character. */
+function bestVoice(tag: string, woman: boolean): SpeechSynthesisVoice | undefined {
+  const score = (v: SpeechSynthesisVoice) => (/natural|neural|enhanced|premium/i.test(v.name) ? 4 : /google|siri|online/i.test(v.name) ? 2 : 0) + ((woman ? WOMAN : MAN).test(v.name) ? 5 : (woman ? MAN : WOMAN).test(v.name) ? -5 : 0);
+  return speechSynthesis.getVoices().filter((v) => v.lang.replace("_", "-").startsWith(tag)).sort((a, b) => score(b) - score(a))[0];
+}
+/** A voice that already fits is hardly bent, because bending is what makes it sound like a robot. */
+const pitchFor = (v: SpeechSynthesisVoice, woman: boolean) => ((woman ? WOMAN : MAN).test(v.name) ? 1.02 : (woman ? MAN : WOMAN).test(v.name) ? (woman ? 1.35 : 0.7) : woman ? 1.15 : 0.85);
+/** The browser reads one sentence at a time: a shout goes up and faster, a question ends higher, a trailing "..." slows down. */
+function speakActed(text: string, v: SpeechSynthesisVoice, pitch: number, rate: number): Promise<void> {
+  const parts = text.match(/[^\u0964.!?\u2026]+[\u0964.!?\u2026]*/g)?.map((x) => x.trim()).filter((x) => /[\p{L}\p{N}]/u.test(x)) ?? [text];
+  return new Promise((done) => parts.forEach((x, i) => {
+    const u = new SpeechSynthesisUtterance(x), shout = x.endsWith("!"), ask = x.endsWith("?"), trail = x.endsWith("\u2026"); u.voice = v; u.lang = v.lang; u.volume = sound().muted ? 0 : sound().volume;
+    u.pitch = Math.min(2, pitch * (shout ? 1.1 : ask ? 1.12 : trail ? 0.94 : 1)); u.rate = rate * (shout ? 1.08 : trail ? 0.88 : 1);
+    if (i === parts.length - 1) u.onend = () => done(); u.onerror = () => done(); speechSynthesis.speak(u);
+  }));
+}
 /** A free voice from the browser. Without a Hindi one, an Indian English voice reads the Hinglish spelling. */
-function deviceVoice(speech: string, roman?: string, l: string = lang()): { v: SpeechSynthesisVoice; text: string } | null {
+function deviceVoice(speech: string, roman?: string, l: string = lang(), woman = true): { v: SpeechSynthesisVoice; text: string } | null {
   if (typeof speechSynthesis === "undefined") return null;
-  const all = speechSynthesis.getVoices(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find(l === "hinglish" ? "hi" : l.split("-")[0]);
+  const v = bestVoice(l === "hinglish" ? "hi" : l.split("-")[0], woman);
   if (v) return { v, text: speech };
-  const en = l === "hinglish" && roman ? find("en-IN") : undefined;
+  const en = l === "hinglish" && roman ? bestVoice("en-IN", woman) : undefined;
   return en ? { v: en, text: roman! } : null;
 }
 
@@ -33,7 +50,9 @@ function lineUrl(id: LineId): Promise<string> {
   }
   return p;
 }
-export const preload = (ids: LineId[]) => { for (const id of ids) if (!LINES[id].device) void lineUrl(id).catch(() => {}); };
+/** A "device" line has a Hindi recording or nothing: the server never makes one, it answers 404 and the browser's voice reads it. */
+const filed = (id: LineId) => !LINES[id].device || lang() === "hinglish" || lang() === "hi-IN";
+export const preload = (ids: LineId[]) => { for (const id of ids) if (filed(id)) void lineUrl(id).catch(() => {}); };
 export const isSpeaking = () => live.speaking !== null;
 export function hush() {
   token++; current?.pause(); current = null; live.speaking = null; duck(false);
@@ -55,14 +74,14 @@ async function play(who: Who | null, src: Promise<string> | null, speech: string
       await new Promise<void>((res, rej) => { a.onended = () => res(); a.onpause = () => res(); a.onerror = () => rej(new Error("audio")); a.play().catch(rej); });
     } catch {
       if (mine !== token) return;
-      const d = deviceVoice(speech, roman, l);
+      const woman = act ? act.who === "aunty" : who === "aunty" || who === "announcer", d = deviceVoice(speech, roman, l, woman);
       if (!d) { await readTime(); return; }
-      const u = new SpeechSynthesisUtterance(d.text); u.voice = d.v; u.lang = d.v.lang; u.rate = 1.1; u.volume = sound().muted ? 0 : sound().volume; u.pitch = who === "aunty" ? 1.25 : 0.85; if (act) { u.rate = FEEL[act.feel].rate; u.pitch *= FEEL[act.feel].pitch; }
-      await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, act ? 14000 : 7000))]);
+      const f = act ? FEEL[act.feel] : { rate: 1.08, pitch: 1 };
+      await Promise.race([speakActed(d.text, d.v, pitchFor(d.v, woman) * f.pitch, f.rate), new Promise<void>((r) => setTimeout(r, act ? 14000 : 7000))]);
     }
   } finally { if (mine === token) { live.speaking = null; current = null; duck(false); } }
 }
-export const sayLine = (id: LineId) => play(LINES[id].who, LINES[id].device ? null : lineUrl(id), lineSpeech(id), LINES[id].text);
+export const sayLine = (id: LineId) => play(LINES[id].who, filed(id) ? lineUrl(id) : null, lineSpeech(id), LINES[id].text);
 export const sayReply = (who: Who, r: { text: string; audio: string | null }) => play(who, r.audio ? Promise.resolve(`data:audio/mpeg;base64,${r.audio}`) : null, r.text);
 
 /** Hinglish words read by the browser for free, whatever language the screen is in. */
@@ -83,10 +102,9 @@ export async function perform(who: Who | null, l: Hing): Promise<void> {
 /** Story Mode's narrator in English: always the browser's own voice, never our server. Resolves when the line ends, or at once when there is no voice. `who` moves that character's lips. */
 export async function narrate(who: Who | null, text: string, pitch = 1, rate = 1): Promise<void> {
   hush(); const mine = ++token; if (typeof speechSynthesis === "undefined" || sound().muted || !sound().volume) return;
-  const all = speechSynthesis.getVoices(), find = (x: string) => all.find((v) => v.lang.replace("_", "-").startsWith(x)), v = find("en-IN") ?? find("en-GB") ?? find("en"); if (!v) return;
+  const woman = who === "aunty", v = bestVoice("en-IN", woman) ?? bestVoice("en-GB", woman) ?? bestVoice("en", woman); if (!v) return;
   live.speaking = who; duck(true);
-  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = pitch; u.rate = rate; u.volume = sound().volume;
-  await Promise.race([new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); speechSynthesis.speak(u); }), new Promise<void>((r) => setTimeout(r, 1500 + text.length * 95))]);
+  await Promise.race([speakActed(text, v, woman && WOMAN.test(v.name) ? Math.min(pitch, 1.08) : pitch, rate), new Promise<void>((r) => setTimeout(r, 1500 + text.length * 95))]);
   if (mine === token) { live.speaking = null; duck(false); }
 }
 

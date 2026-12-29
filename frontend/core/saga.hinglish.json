@@ -1,5 +1,14 @@
 {
   "lines": {
+    "i_1": {"who": "text", "feel": "eerie", "en": "This is Mumbai's last local. They say whoever fell asleep on it never got off.", "text": "Yeh Mumbai ki aakhri local hai. Kehte hain, jo isme so gaya, woh kabhi utra nahi.", "speech": "ये मुंबई की आख़िरी लोकल है। कहते हैं, जो इसमें सो गया, वो कभी उतरा नहीं।"},
+    "i_2": {"who": "text", "feel": "warm", "en": "You must carry twelve ladoos to Borivali. A birthday is waiting there.", "text": "Tumhe barah ladoo Borivali pahunchane hain. Wahan ek birthday tumhara intezaar kar raha hai.", "speech": "तुम्हें बारह लड्डू बोरीवली पहुँचाने हैं। वहाँ एक बर्थडे तुम्हारा इंतज़ार कर रहा है।"},
+    "i_3": {"who": "aunty", "feel": "comic", "en": "I am Aunty. One half squat, and I will tell the whole coach.", "text": "Main Aunty hoon. Aadha squat kiya na, toh poore dabbe ko bata dungi!", "speech": "मैं आंटी हूँ। आधा स्क्वॉट किया ना, तो पूरे डब्बे को बता दूँगी!"},
+    "i_4": {"who": "conductor", "feel": "comic", "en": "I am the conductor! No space, no time, no brakes. Welcome!", "text": "Main conductor! Na jagah hai, na time, na brake. Swagat hai!", "speech": "मैं कंडक्टर! ना जगह है, ना टाइम, ना ब्रेक। स्वागत है!"},
+    "i_5": {"who": "tc", "feel": "stern", "en": "Ticket checker. You may lie to me. I will remember it.", "text": "Ticket checker. Jhooth bol sakte ho. Main yaad rakhunga.", "speech": "टिकट चेकर। झूठ बोल सकते हो। मैं याद रखूँगा।"},
+    "i_6": {"who": "text", "feel": "comic", "en": "And one cat. She trusts nobody. After meeting you, even less.", "text": "Aur ek billi. Usko kisi pe bharosa nahi. Tumse mil kar, aur bhi kam.", "speech": "और एक बिल्ली। उसको किसी पे भरोसा नहीं। तुमसे मिलकर, और भी कम।"},
+    "i_7": {"who": "text", "feel": "warm", "en": "At every turn, raise a hand to choose. Then exercise. Your effort moves the story.", "text": "Har mod pe haath utha kar raasta chuno. Phir kasrat karo. Kahani tumhari mehnat se aage badhegi.", "speech": "हर मोड़ पे हाथ उठाकर रास्ता चुनो। फिर कसरत करो। कहानी तुम्हारी मेहनत से आगे बढ़ेगी।"},
+    "i_8": {"who": "text", "feel": "urgent", "en": "Three wrong reps, and one ladoo is crushed. Five chapters, four endings. Yours is up to you.", "text": "Teen galat rep, aur ek ladoo choor! Paanch chapter, chaar ant. Tumhara kaunsa hoga?", "speech": "तीन ग़लत रेप, और एक लड्डू चूर! पाँच चैप्टर, चार अंत। तुम्हारा कौन सा होगा?"},
+    "i_9": {"who": "aunty", "feel": "warm", "en": "Come on, stand up, beta. The sofa will not miss you. Camera on, and let's go!", "text": "Chalo, khade ho jao, beta. Sofa tumhe miss nahi karega. Camera on karo, aur chalo!", "speech": "चलो, खड़े हो जाओ, बेटा। सोफ़ा तुम्हें मिस नहीं करेगा। कैमरा ऑन करो, और चलो!"},
     "c1_a1": {"who": "aunty", "feel": "warm", "en": "Twelve ladoos, beta. My Bunty turns eight tonight. Take them to Borivali.", "text": "Baarah ladoo hain, beta. Aaj raat mera Bunty aath saal ka ho raha hai. Borivali pahuncha doge na?", "speech": "बारह लड्डू हैं, बेटा। आज रात मेरा बंटी आठ साल का हो रहा है… बोरीवली पहुँचा दोगे ना?"},
     "c1_n1": {"who": "text", "feel": "eerie", "en": "Somewhere close, a hidden phone crackles.", "text": "Paas hi kahin... ek chhupa hua phone kharkharata hai.", "speech": "पास ही कहीं… एक छुपा हुआ फ़ोन खरखराता है।"},
     "c1_v1": {"who": "voice", "feel": "eerie", "en": "Don't stop moving. Everyone who stopped is still on this train...", "text": "Rukna mat. Jo ruk gaya, woh aaj bhi isi train mein hai...", "speech": "रुकना मत। जो रुक गया… वो आज भी, इसी ट्रेन में है…"},
@@ -123,6 +132,12 @@
     "ea_5": {"who": "text", "feel": "eerie", "en": "You put down the phone. At Churchgate, a box starts ringing.", "text": "Tum phone rakh dete ho. Aur Churchgate pe, ek dabba bajne lagta hai.", "speech": "तुम, फ़ोन रख देते हो। …और चर्चगेट पे, एक डब्बा बजने लगता है।"}
   },
   "labels": {
+    "The last local": "Aakhri Local",
+    "Your job": "Tumhara Kaam",
+    "The cat": "Billi",
+    "What you do": "Karna Kya Hai",
+    "What you can lose": "Daav Pe Kya Hai",
+    "Ready?": "Taiyaar?",
     "Don't Stop": "Rukna Mat",
     "This Seat Is Taken": "Yeh Seat Bhari Hai",
     "One Honest Rider": "Ek Imaandaar Musafir",

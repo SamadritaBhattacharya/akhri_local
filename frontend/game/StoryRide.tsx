@@ -23,6 +23,7 @@ import { DOOR_Z } from "@/three/story/nav";
 import { FACE, lookOf, playing, tale, ticked } from "@/three/story/state";
 import StoryScene from "@/three/story/StoryScene";
 import { AudioBar } from "./AudioBar";
+import { Intro } from "./Intro";
 import { PauseDialog, UnwellScreen } from "./Dialogs";
 import { snap, type Form, type Miss, type Raise, type Snap } from "./Hud";
 import { PoseTracker, cameraProblem } from "./pose";
@@ -48,11 +49,12 @@ const copy = (s: Saga, line: Line): Tale => {
     helped: s.beat === "work" && s.g.idleN >= RIDE.nudge.helpAfter, ending: s.ending, clock: s.ending && ticked(s) ? SAGA.endings[s.ending].clock : "00:58" };
 };
 
-export default function StoryRide({ prefs, sample, progress, onProgress, onExit }: { prefs: Prefs; sample: boolean; progress: Progress; onProgress: (p: Progress) => void; onExit: (error?: string) => void }) {
+export default function StoryRide({ prefs, sample, intro, progress, onProgress, onExit }: { prefs: Prefs; sample: boolean; intro: boolean; progress: Progress; onProgress: (p: Progress) => void; onExit: (error?: string) => void }) {
   const [saga] = useState(() => { const s = newSaga(prefs.level, soreOf(prefs)), from = sample ? Number(new URLSearchParams(location.search).get("ch")) || 0 : 0; s.chapter = Math.min(4, Math.max(0, from)); return s; });
-  const [screen, setScreen] = useState<"loading" | "calibrate" | "ride" | "unwell">("loading"), [status, setStatus] = useState("Opening the doors"), [ready, setReady] = useState(false);
+  const [screen, setScreen] = useState<"intro" | "loading" | "calibrate" | "ride" | "unwell">(() => (intro && !new URLSearchParams(location.search).has("ch") ? "intro" : "loading")), [status, setStatus] = useState("Opening the doors"), [ready, setReady] = useState(false);
   const [view, setView] = useState<Tale>(() => copy(saga, null)), [hud, setHud] = useState<Snap>(() => snapOf(saga)), [form, setForm] = useState<Form>(null), [miss, setMiss] = useState<Miss>(null);
   const [raise, setRaise] = useState<Raise>(null), [note, setNote] = useState<{ id: number; text: string } | null>(null), [paused, setPaused] = useState(false), [legsLost, setLegsLost] = useState(false);
+  const [begun, setBegun] = useState(screen !== "intro"); // the camera stays off until the introduction ends
   const [found, setFound] = useState<EndingId[]>([]), [scene, setScene] = useState({ chapter: saga.chapter, look: lookOf(saga) });
   const canvas = useRef<HTMLCanvasElement>(null), tracker = useRef<PoseTracker | null>(null), fit = useRef(new Fitter()), stand = useRef<Stand | null>(null), held = useRef(false);
   const line = useRef<Line>(null), voiceOn = useRef(false), callAt = useRef(-1e9), missed = useRef<{ fault: Fault; side: "l" | "r" | null; until: number } | null>(null), ids = useRef(0), sent = useRef(0), over = useRef(false);
@@ -64,10 +66,12 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
   // The camera, and the state the scene reads.
   useEffect(() => {
     let on = true; Object.assign(tale, { s: saga, sample, pull: 0, brake: 0, knock: 0, run: 0, hold: 0, ring: 0, speaker: null }); tale.fx.length = 0; live.speed = 0; live.mood = 0; live.broke = false; live.coach = SPECS.stand; audio(); preloadClips(clipsOf(SAGA, saga.chapter));
-    if (sample) { stand.current = SAMPLE_STAND; void Promise.resolve().then(() => { if (on) setScreen("ride"); }); } // the story waits for its scene
+    if (!begun) { /* the scene loads behind the introduction */ }
+    else if (sample) { stand.current = SAMPLE_STAND; void Promise.resolve().then(() => { if (on) setScreen("ride"); }); } // the story waits for its scene
     else { const t = (tracker.current = new PoseTracker()); void t.open((x) => { if (on) setStatus(x); }).then(() => { if (on) setScreen("calibrate"); }, (e) => { console.warn(e); if (on) onExit(cameraProblem(e)); }); }
     return () => { on = false; hush(); tracker.current?.close(); tracker.current = null; tale.s = null; live.sampleStand = null; live.speed = 0; live.mood = 0; };
-  }, [saga, sample, onExit]);
+  }, [saga, sample, begun, onExit]);
+  const begin = useCallback(() => { setScreen("loading"); setBegun(true); }, []), feel = useCallback((f: Feel) => music.set(f), [music]);
 
   /** Somebody speaks. `big` interrupts, small talk waits its turn. */
   const speak = useCallback((who: Speaker, text: string, big: boolean) => {
@@ -78,7 +82,7 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
     else if (v) { voiceOn.current = true; void narrate(FACE[who], tr(text), ...v).then(end); }
   }, [music]);
   /** Aunty corrects the form: the normal game's lines. A saved recording when there is one, so she keeps her voice, else the browser. */
-  const coach = useCallback((id: LineId) => { const l = LINES[id], mine = ++sent.current; line.current = { who: "aunty", text: l.text }; tale.speaker = "aunty"; callAt.current = performance.now(); voiceOn.current = true; void (l.device || id.endsWith("_g") || (lang() !== "hinglish" && lang() !== "hi-IN") ? sayAloud(l.who, l.text, l.speech) : sayLine(id)).then(() => { if (mine === sent.current) voiceOn.current = false; }); }, []);
+  const coach = useCallback((id: LineId) => { const l = LINES[id], mine = ++sent.current; line.current = { who: "aunty", text: l.text }; tale.speaker = "aunty"; callAt.current = performance.now(); voiceOn.current = true; void ((!l.device && id.endsWith("_g")) || (lang() !== "hinglish" && lang() !== "hi-IN") ? sayAloud(l.who, l.text, l.speech) : sayLine(id)).then(() => { if (mine === sent.current) voiceOn.current = false; }); }, []);
   const toast = useCallback((text: string) => { const id = ++ids.current; setNote({ id, text }); setTimeout(() => setNote((n) => (n?.id === id ? null : n)), 3600); }, []);
 
   const leave = useCallback((hurt: boolean) => {
@@ -122,7 +126,7 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
   const skip = useCallback(() => { if (canSkipJob(saga)) handle(skipJob(saga)); }, [saga, handle]);
 
   const on = screen === "ride" && ready, busy = view.beat === "work" || view.beat === "ready";
-  useEffect(() => { if (!on) return; music.set(TITLE_FEEL[saga.chapter]); music.start(); return () => music.stop(); }, [on, music, saga]);
+  useEffect(() => { if (!on && screen !== "intro") return; if (on) music.set(TITLE_FEEL[saga.chapter]); music.start(); return () => music.stop(); }, [on, screen, music, saga]);
   useEffect(() => { if (on) music.volume(paused ? 0 : busy ? 0.35 : 1); }, [on, music, paused, busy]);
 
   useEffect(() => {
@@ -203,6 +207,7 @@ export default function StoryRide({ prefs, sample, progress, onProgress, onExit 
     <main className="play fixed inset-0 overflow-hidden bg-ink">
       <StoryScene chapter={scene.chapter} look={scene.look} onReady={onReady} /><canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 z-10 size-full" />
       {screen === "ride" && legsLost && <p role="alert" className="glass khand pointer-events-none absolute inset-x-0 top-1/3 z-30 mx-auto w-fit max-w-[90%] px-8 py-4 text-center text-4xl font-bold text-cream max-md:text-xl">{tr("I can't see your legs. Step back or tilt the camera down")}</p>}
+      {screen === "intro" && <Intro sample={sample} onFeel={feel} onDone={begin} />}
       {wait && <div className="absolute inset-0 z-20 grid place-items-center text-center text-cream"><div><div aria-hidden className="mx-auto mb-6 flex h-1.5 w-56 overflow-hidden rounded-full bg-cream/20"><i className="loadbar h-full w-1/3 rounded-full bg-signal" /></div><p role="status" className="khand px-6 text-4xl font-bold max-md:text-2xl">{tr(status)}</p></div></div>}
       {(screen === "calibrate" || wait) && <button className="btn btn-paper fixed bottom-5 right-5 z-30 max-md:bottom-3 max-md:right-3" onClick={() => onExit()}>{tr("Go back")}</button>}
       {screen === "calibrate" && <p role="status" className="hud glass khand absolute inset-x-0 top-5 z-20 mx-auto w-fit max-w-[92%] px-7 py-3 text-center text-4xl font-bold text-cream max-md:text-xl">{tr(status)}</p>}

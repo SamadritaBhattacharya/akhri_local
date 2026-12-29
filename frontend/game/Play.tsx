@@ -597,7 +597,7 @@ export default function Play() {
   useEffect(() => { const q = new URLSearchParams(location.search); if (!auto.current && (q.has("sample") || q.has("try") || q.has("story") || q.has("tour"))) { auto.current = true; if (q.has("tour")) { void Promise.resolve().then(() => learn(q.get("tour") === "story" ? "story" : "ride", false)); return; } if (q.has("story")) { void Promise.resolve().then(() => setSaga({ sample: true, no: 0 })); return; } void Promise.resolve().then(() => start(true, q.has("try"))); } });
 
   const endStory = useCallback((why?: string) => { if (why !== "again") setError(why ?? ""); setSaga((s) => (why === "again" && s ? { ...s, no: s.no + 1 } : null)); }, []);
-  if (saga) return <StoryRide key={saga.no} prefs={prefs} sample={saga.sample} progress={progress} onProgress={setProgress} onExit={endStory} />;
+  if (saga) return <StoryRide key={saga.no} prefs={prefs} sample={saga.sample} intro={saga.no === 0} progress={progress} onProgress={setProgress} onExit={endStory} />;
 
   const setup = screen === "setup" && <Setup onStory={(s) => (s ? openStory(true) : board("story"))} onTour={(m) => learn(m, false)} offline={offline} prefs={prefs} set={change} progress={progress} onStart={(s, scenes) => (s ? void start(s, scenes) : board("ride"))} plan={plan} onPlan={changePlan} error={error && tr(error)} ticket={ticket} onTicket={setTicket} />;
   if (screen === "unwell" || screen === "urgent") return <UnwellScreen urgent={screen === "urgent"} onHome={() => setScreen("setup")} />;

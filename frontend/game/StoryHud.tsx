@@ -15,8 +15,8 @@ export type Offer = { label: string; why: string; job: string; use: Use };
 /** A plain copy of the story for the screen, taken ten times a second. */
 export type Tale = { chapter: number; beat: Beat; ladoos: number; road: number; line: Line; offers: [Offer, Offer] | null; next: { job: string; use: Use; hint: string; why: string; left: number } | null; helped: boolean; ending: EndingId | null; clock: string };
 
-const NAME: Record<Speaker, string> = { aunty: "Aunty", tc: "Ticket checker", conductor: "Conductor", chai: "Chai seller", voice: "The phone", you: "You", bunty: "Bunty", text: "" };
-const COLOUR: Record<Speaker, string> = { aunty: "#ff9ecf", tc: "#9fd2ff", conductor: "#ffc61a", chai: "#ffb27a", voice: "#7df0c0", you: "#fff", bunty: "#ffc61a", text: "#f6ead6" };
+export const NAME: Record<Speaker, string> = { aunty: "Aunty", tc: "Ticket checker", conductor: "Conductor", chai: "Chai seller", voice: "The phone", you: "You", bunty: "Bunty", text: "" };
+export const COLOUR: Record<Speaker, string> = { aunty: "#ff9ecf", tc: "#9fd2ff", conductor: "#ffc61a", chai: "#ffb27a", voice: "#7df0c0", you: "#fff", bunty: "#ffc61a", text: "#f6ead6" };
 const STOPS = ["Churchgate", "Dadar", "Bandra", "Andheri", "Borivali"];
 const ENDINGS: EndingId[] = ["secret", "home", "alone", "passenger"];
 export const NOTE: Record<string, string> = { cat: "The cat will remember this", ran: "The cat will remember this", boxSafe: "The box can't slide any more", respect: "Aunty will remember this", truth: "The checker will remember this", hid: "The checker will remember this", woke: "Everyone is awake", alone: "They are still asleep", door: "The door stays open", crossed: "The door has closed" };

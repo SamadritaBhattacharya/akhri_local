@@ -79,7 +79,7 @@ describe("story mode", () => {
   });
   it("gives every choice its own flag", () => { expect(new Set(FLAGS.flat()).size).toBe(10); expect(TALE.jobs).toHaveLength(SAGA.chapters.length); expect(endingOf(newSaga("normal"))).toBe("alone"); });
   it("has Hinglish, a voice and a feeling for every line, and no line nobody says", () => {
-    const say: Say[] = [...SAGA.chapters.flatMap((c) => [...c.scene, ...c.left.after, ...c.right.after, ...c.skipped, ...c.hook, ...[c.left, c.right].flatMap((x) => x.doing.map((text) => ({ who: x.by, text })))]), ...Object.values(SAGA.endings).flatMap((e) => e.lines), ...[...SAGA.crush, ...SAGA.rest].map((text) => ({ who: "aunty" as const, text })), ...SAGA.brake.map((text) => ({ who: "conductor" as const, text }))];
+    const say: Say[] = [...SAGA.intro, ...SAGA.chapters.flatMap((c) => [...c.scene, ...c.left.after, ...c.right.after, ...c.skipped, ...c.hook, ...[c.left, c.right].flatMap((x) => x.doing.map((text) => ({ who: x.by, text })))]), ...Object.values(SAGA.endings).flatMap((e) => e.lines), ...[...SAGA.crush, ...SAGA.rest].map((text) => ({ who: "aunty" as const, text })), ...SAGA.brake.map((text) => ({ who: "conductor" as const, text }))];
     for (const l of say) expect(hingOf(l.text)?.who, l.text).toBe(l.who);
     expect(Object.values(hing.lines).filter((h) => !say.some((l) => l.text === h.en)).map((h) => h.en)).toEqual([]);
     for (const h of Object.values(hing.lines)) { expect(h.speech, h.en).toMatch(/[\u0900-\u097f]/); expect(h.text.split(/\s+/).length, h.text).toBeLessThanOrEqual(18); }

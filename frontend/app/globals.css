@@ -208,3 +208,13 @@ a.pill:hover, button.pill:hover { background: rgba(28,52,58,.85); border-color: 
 @media (max-width: 767px) { .tour-card { padding: .8rem 1rem 1rem; border-radius: 18px; } .tour-try { min-height: 48px; margin-top: .7rem; } }
 .tour-foot { position: sticky; bottom: 0; background: #fbf4e6; box-shadow: 0 0 0 6px #fbf4e6, 0 1.3rem 0 6px #fbf4e6; }
 @media (max-height: 520px) { .tour-card { width: min(18rem, calc(100vw - 32px)); padding: .6rem .9rem .8rem; } .tour-card h2 { margin-top: .3rem; font-size: 1.35rem; } .tour-card .tour-in > p, .tour-card .tour-in > div { font-size: .875rem; } .tour-foot { margin-top: .7rem; } }
+
+/* ---- The introduction to the story: one full picture per page, told like a film. ---- */
+.intro > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 30%; opacity: 0; transition: opacity .6s ease; } .intro > img.on { opacity: 1; animation: intro-drift 12s ease-out both; }
+@keyframes intro-drift { from { transform: scale(1.09); } to { transform: scale(1.01); } }
+.intro-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,8,12,.92), rgba(4,8,12,.68) 38%, transparent 68%), linear-gradient(rgba(4,8,12,.55), transparent 18%); }
+.intro-text { left: 5vw; bottom: 11vh; width: min(38rem, 46vw); } .intro-text h2 { font-size: clamp(2.6rem, 5.6vw, 5.4rem); line-height: .9; }
+.intro-text > div { animation: tour-in .45s ease-out; } .intro-line { margin-top: 1rem; font-size: clamp(1.4rem, 2.1vw, 2.1rem); font-weight: 700; line-height: 1.25; } .intro-en { margin-top: .5rem; font-size: clamp(1rem, 1.25vw, 1.25rem); font-weight: 500; color: #ffd76a; }
+@media (max-width: 767px) { .intro-shade { background: linear-gradient(rgba(4,8,12,.6), transparent 16%, transparent 38%, rgba(4,8,12,.94) 68%); } .intro > img { object-position: 74% 0; } .intro-text { left: 1.1rem; right: 1.1rem; bottom: 1.4rem; width: auto; } }
+@media (max-height: 520px) { .intro-text { bottom: 1rem; width: 56vw; } .intro-text .btn { margin-top: .8rem; } }
+@media (prefers-reduced-motion: reduce) { .intro > img.on, .intro-text > div { animation: none; } }

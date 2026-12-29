@@ -26,6 +26,6 @@ export const FEEL: Record<Feel, { pause: number; face: number; rate: number; pit
 /** Everything one chapter may say, so its voices are ready before they are needed. */
 export function clipsOf(s: SagaLines, chapter: number): string[] {
   const c = s.chapters[chapter], last = chapter === s.chapters.length - 1;
-  const all = [...[...c.scene, ...c.left.after, ...c.right.after, ...c.skipped, ...c.hook, ...(last ? Object.values(s.endings).flatMap((e) => e.lines) : [])].map((l) => l.text), ...c.left.doing, ...c.right.doing, ...(chapter ? [] : [...s.crush, ...s.rest, ...s.brake])];
+  const all = [...[...c.scene, ...c.left.after, ...c.right.after, ...c.skipped, ...c.hook, ...(last ? Object.values(s.endings).flatMap((e) => e.lines) : [])].map((l) => l.text), ...c.left.doing, ...c.right.doing, ...(chapter ? [] : [...s.intro.map((l) => l.text), ...s.crush, ...s.rest, ...s.brake])];
   return [...new Set(all.flatMap((x) => { const h = hingOf(x), u = h && clipOf(h); return u ? [u] : []; }))];
 }

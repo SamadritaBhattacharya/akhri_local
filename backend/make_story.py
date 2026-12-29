@@ -6,6 +6,7 @@ python make_story.py --record            records what is missing. --only c1_a1,c
 import asyncio
 import base64
 import json
+import re
 import sys
 
 from main import ROOT  # also loads the key
@@ -18,18 +19,25 @@ RUPEES = 20 / 10_000  # Bulbul v4 Flash, per character, before tax
 CAST = {"aunty": "roopa_hi_conversational", "tc": "ashok_hi_character", "conductor": "sunny_hi_reels", "chai": "rahul_hi_conversational", "bunty": "aditya_hi_conversational", "voice": "ratan_hi_latenight_warm", "you": "ratan_hi_latenight_warm", "text": "shubh_hi_stories_dramatic"}
 FEEL = {  # how a feeling is spoken
     "warm": {"pace": 0.98, "temperature": 0.7}, "tender": {"pace": 0.86, "loudness": 0.9, "temperature": 0.75}, "sad": {"pace": 0.8, "pitch": -0.04, "loudness": 0.9, "temperature": 0.8}, "urgent": {"pace": 1.15, "loudness": 1.3, "temperature": 0.8},
-    "comic": {"pace": 1.03, "temperature": 0.8}, "eerie": {"pace": 0.82, "pitch": -0.05, "loudness": 0.9, "temperature": 0.7}, "stern": {"pace": 0.88, "pitch": -0.04, "temperature": 0.65}, "joy": {"pace": 1.06, "pitch": 0.04, "loudness": 1.15, "temperature": 0.8},
+    "comic": {"pace": 1.04, "pitch": 0.03, "loudness": 1.1, "temperature": 0.85}, "eerie": {"pace": 0.82, "pitch": -0.05, "loudness": 0.9, "temperature": 0.7}, "stern": {"pace": 0.88, "pitch": -0.04, "temperature": 0.65}, "joy": {"pace": 1.06, "pitch": 0.04, "loudness": 1.15, "temperature": 0.8},
 }
 
 
+def spoken(text: str) -> str:
+    """Many "…" make Bulbul choppy (docs, best practices). After a full stop it adds nothing, inside a sentence a comma is enough. One stays for a voice that trails off."""
+    text = re.sub(r"([।?!])\s*…\s*|^…\s*", lambda m: f"{m[1]} " if m[1] else "", text)
+    first, dots, rest = text.partition("…")
+    return first + dots + re.sub(r"…(?=\s*$)", "।", rest).replace("…", ",")
+
+
 def body(line: dict) -> dict:
-    return {"model": "bulbul:v4-flash", "language_code": "hi-IN", "speaker": CAST[line["who"]], "text": line["speech"], "output_audio_codec": "mp3", "speech_sample_rate": 24000, **FEEL[line["feel"]]}
+    return {"model": "bulbul:v4-flash", "language_code": "hi-IN", "speaker": CAST[line["who"]], "text": spoken(line["speech"]), "output_audio_codec": "mp3", "speech_sample_rate": 24000, **FEEL[line["feel"]]}
 
 
 async def run() -> None:
     lines = json.loads((CORE / "saga.hinglish.json").read_text(encoding="utf-8"))["lines"]
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else [i for i in lines if not (OUT / f"{i}.mp3").exists()]
-    chars = sum(len(lines[i]["speech"]) for i in only)
+    chars = sum(len(spoken(lines[i]["speech"])) for i in only)
     print(f"{len(only)} lines, {chars} characters, about Rs {chars * RUPEES:.2f} before tax")
     if "--record" not in sys.argv:
         return

@@ -57,6 +57,7 @@ Keep all of these numbers in one config file so they are easy to tune.
 A second ride chosen in setup (`/play?story=1` is its sample, `&ch=0..4` starts at a chapter). Plan in `docs/STORY_MODE.md`, rules in `frontend/core/saga.ts`, lines in `saga.lines.ts`, screen in `frontend/game/StoryRide.tsx`, 3D in `frontend/three/story/`.
 
 - Hinglish by default (`frontend/core/saga.hinglish.json`: screen text, Devanagari for the voice, and a feeling per line). English is only for someone who picks English, in the browser's voice (`narrate`). The English line is the key, so change both.
+- The introduction (`SAGA.intro`, `frontend/game/Intro.tsx`) tells who is on the train and what to do, before the camera opens. Always skippable, not shown on "again" or with `&ch=`. Pictures are in `frontend/public/story/intro`.
 - No Sarvam calls during a ride. `backend/make_story.py` records the lines once into `frontend/public/story` (dry run by default, `--record` spends credits: ask first). A line without a recording uses the browser's voice.
 - The feeling sets the delivery, the silence after the line, Aunty's face and the music (`FEEL`, `Score` in `sound.ts`).
 - Jolt, Recast and Effekseer load only here, and each one may fail without stopping the ride.
@@ -118,7 +119,7 @@ A second ride chosen in setup (`/play?story=1` is its sample, `&ch=0..4` starts 
 - Grunts use loudness only. They give a small bonus and never penalise silence during a rep.
 - Commands: "easy karo", "aur tez", "bas", "dard ho raha hai". Stop must also work by button.
 - Mic and speaker are chosen in `frontend/game/AudioBar.tsx` and kept by `frontend/game/devices.ts`. Every sound and recording must follow that choice, also when headphones are pulled out mid-ride.
-- Lines marked `"device": true` in `lines.json` are read by the browser's own voice and never call Sarvam. After recording them with `make_audio.py`, remove the mark.
+- Lines marked `"device": true` in `lines.json` never call Sarvam during a ride. In Hinglish and Hindi they play their recording from `backend/audio` (`make_audio.py --device --record`), else the browser's voice. Keep the mark: without it other languages would call Sarvam.
 - Icons come from `lucide-react`.
 - Quiet mode offers tap replies for anyone who cannot use a mic.
 

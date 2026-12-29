@@ -6,9 +6,22 @@ export type Side = { label: string; why: string; doing: [string, string, string]
 export type Chapter = { title: string; place: string; scene: Say[]; ask: string; left: Side; right: Side; skipped: Say[]; hook: Say[] };
 export type EndingId = "passenger" | "secret" | "home" | "alone";
 export type Ending = { title: string; clock: string; lines: Say[]; share: string };
-export type SagaLines = { chapters: Chapter[]; crush: string[]; rest: string[]; brake: string[]; endings: Record<EndingId, Ending>; message: { half: string; whole: string } };
+/** Before chapter 1: who is on the train and what the player does. `pic` is a picture in public/story/intro. */
+export type Page = Say & { pic: string; title: string };
+export type SagaLines = { intro: Page[]; chapters: Chapter[]; crush: string[]; rest: string[]; brake: string[]; endings: Record<EndingId, Ending>; message: { half: string; whole: string } };
 
 export const SAGA: SagaLines = {
+  intro: [
+    { pic: "train", title: "The last local", who: "text", text: "This is Mumbai's last local. They say whoever fell asleep on it never got off." },
+    { pic: "box", title: "Your job", who: "text", text: "You must carry twelve ladoos to Borivali. A birthday is waiting there." },
+    { pic: "aunty", title: "Aunty", who: "aunty", text: "I am Aunty. One half squat, and I will tell the whole coach." },
+    { pic: "conductor", title: "Conductor", who: "conductor", text: "I am the conductor! No space, no time, no brakes. Welcome!" },
+    { pic: "tc", title: "Ticket checker", who: "tc", text: "Ticket checker. You may lie to me. I will remember it." },
+    { pic: "cat", title: "The cat", who: "text", text: "And one cat. She trusts nobody. After meeting you, even less." },
+    { pic: "coach", title: "What you do", who: "text", text: "At every turn, raise a hand to choose. Then exercise. Your effort moves the story." },
+    { pic: "loss", title: "What you can lose", who: "text", text: "Three wrong reps, and one ladoo is crushed. Five chapters, four endings. Yours is up to you." },
+    { pic: "aunty2", title: "Ready?", who: "aunty", text: "Come on, stand up, beta. The sofa will not miss you. Camera on, and let's go!" },
+  ],
   chapters: [
     {
       title: "Don't Stop",
